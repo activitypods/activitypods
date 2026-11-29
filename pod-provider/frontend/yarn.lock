@@ -5598,10 +5598,10 @@
   resolved "https://registry.yarnpkg.com/@rushstack/eslint-patch/-/eslint-patch-1.16.1.tgz#4f97581e114fc79f246cee3723a5c4edd3b62415"
   integrity sha512-TvZbIpeKqGQQ7X0zSCvPH9riMSFQFSggnfBjFZ1mEoILW+UuXCKwOoPcgjMwiUtRqFZ8jWhPJc4um14vC6I4ag==
 
-"@semapps/activitypub-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/activitypub-components/-/activitypub-components-1.2.2.tgz#9928a2c9673cb35663a7fcd5033387853cec5119"
-  integrity sha512-3mQo2bWxG4sHyhjKyUEHdxP+mKvrVxR/FTvbRGuDUJKWBtIAt1GSfZ3UrECZ+QXEMcPadDkk1Vr/Ne8VPB3WKA==
+"@semapps/activitypub-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/activitypub-components/-/activitypub-components-1.2.3.tgz#2a4e9201a922c86fe63af6e6457f01d5901d47c6"
+  integrity sha512-mn+etVNKUY1ybyZ/ZygxWaf3GWnpxPEkwjv8zqaiM0yj/GunnpWuTeXMH1hjv4qMJYVV7Wy4ydhevmDLmIP7xA==
   dependencies:
     "@activitypods/ldo-shapes" "^0.2.0"
     "@activitypods/shape-definitions" "^0.2.1"
@@ -5614,9 +5614,9 @@
     "@rdfjs/parser-jsonld" "^2.1.3"
     "@rdfjs/parser-n3" "^2.1.0"
     "@rdfjs/types" "^2.0.1"
-    "@semapps/auth-provider" "1.2.2"
-    "@semapps/field-components" "1.2.2"
-    "@semapps/semantic-data-provider" "1.2.2"
+    "@semapps/auth-provider" "1.2.3"
+    "@semapps/field-components" "1.2.3"
+    "@semapps/semantic-data-provider" "1.2.3"
     "@tanstack/react-query" "^5.79.0"
     "@tiptap/core" "^2.0.0-beta.95"
     "@tiptap/extension-mention" "^2.0.0-beta.95"
@@ -5636,12 +5636,12 @@
     tippy.js "^6.3.7"
     tss-react "^4.9.19"
 
-"@semapps/auth-provider@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/auth-provider/-/auth-provider-1.2.2.tgz#f418530810c7e3d389426bcdd9e033801b79b01b"
-  integrity sha512-6eECxly5TtmcPXV7FnAq75tYmTqXo0PNHjxWNru0UGqsn3INGv/0B1MvnnjNziK2iZAR4ih0T5pSxeTeYFhGOQ==
+"@semapps/auth-provider@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/auth-provider/-/auth-provider-1.2.3.tgz#69d4bc4f86ba2c70dbeaa1f6dffbf3758f830ac1"
+  integrity sha512-7H1QHMkqiGlMt+JiDX+8R4wdIoxC6hLd52OlYAYMrYQn4/fmt0PgLXT/euROS17GYM6Ip/M5kabiO9g3E7gdtQ==
   dependencies:
-    "@semapps/semantic-data-provider" "1.2.2"
+    "@semapps/semantic-data-provider" "1.2.3"
     classnames "^2.3.2"
     jwt-decode "^3.0.0"
     lodash "^4.17.21"
@@ -5651,10 +5651,10 @@
     tss-react "^4.9.19"
     url-join "^4.0.1"
 
-"@semapps/date-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/date-components/-/date-components-1.2.2.tgz#4db78992ca62cc7782386d9d524e5eed18077c7d"
-  integrity sha512-7OSDzVa3Xoy4/n47oZtr+xM95lQOr9eT/S+ETHdBuKauH76BupuPm2klNp+dFnuW7PTH23O09D1LhEoQapEMqg==
+"@semapps/date-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/date-components/-/date-components-1.2.3.tgz#7f6ef2d48fa189360c831c126c4071b4ed3379c9"
+  integrity sha512-WhSEBIc2tr+H14Qv8x2RVA8lhL4gd3QdzJUaC1cqFyDKOU+0ppUkMueAYBP8TYFobS/hGJ0+ejIZKyo5H9c92Q==
   dependencies:
     "@fullcalendar/core" "^5.7.2"
     "@fullcalendar/daygrid" "^5.7.2"
@@ -5664,20 +5664,20 @@
     date-fns "~2.8.1"
     tss-react "^4.9.19"
 
-"@semapps/field-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/field-components/-/field-components-1.2.2.tgz#3ed75b8c4d89f629743de7f2545416029944f8f6"
-  integrity sha512-jvj9IYOXWyePtHn/0itEkyaugrkw/npTCP9QecId9MKs+QrNh0P2dZxYBQrFxsvXQQZd8tFbk2emWpyf25mLxA==
+"@semapps/field-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/field-components/-/field-components-1.2.3.tgz#b85e539682b13d00b0c7d8831984218b20056af9"
+  integrity sha512-RT5yilhLlDMKhyMSQvpEhdQ+iqaoOaxhTxlwTz4C4M6frVPNwRxSeuT9Y7ewkqUg4P1odEsq7HYlc0Xd+l1lYQ==
   dependencies:
-    "@semapps/semantic-data-provider" "1.2.2"
+    "@semapps/semantic-data-provider" "1.2.3"
     lodash.debounce "^4.0.8"
     react-icons "^4.4.0"
     tss-react "^4.9.19"
 
-"@semapps/geo-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/geo-components/-/geo-components-1.2.2.tgz#58d1a8fd508093e87a7c843211857325a859e1b7"
-  integrity sha512-p0bj0uXLWe5FJ5aY1S13XvuZWi6Dz7fUfCJIA+HytmcgmKle9gu+RzHCQPKZGY0yE+dlTKHoOU4ezXVPvPs7kg==
+"@semapps/geo-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/geo-components/-/geo-components-1.2.3.tgz#cb7e2f69d44ad2ea067d7dd1acf2a9be38b6caf8"
+  integrity sha512-TEzQvFj6BmVCKdcXdOTFi+c3JwdiJ8syQw+ZSCj17vpqFxLN/HAQJOA8joHEX+YijOQwiEZDVzpVJrhNSbZFLQ==
   dependencies:
     "@react-leaflet/core" "^2.1.0"
     autosuggest-highlight "^3.1.1"
@@ -5685,26 +5685,26 @@
     react-leaflet "4.0.2"
     tss-react "^4.9.19"
 
-"@semapps/input-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/input-components/-/input-components-1.2.2.tgz#9f32412d1ca238c48ae7c51475338f04c87bf7e1"
-  integrity sha512-QwPURxN/yItJ9vdg/wBr9kh2aNPziX0gAlcnMH1M6mfEuSxv0YU3KY/50gg0Pu6nVLKeQYQbd915vd7svXV4GQ==
+"@semapps/input-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/input-components/-/input-components-1.2.3.tgz#322997e82b95a8a3210d76443d478f1bf7540a8b"
+  integrity sha512-0grhz6FCZGqVcRxaTwC2vESZAoz6sqz8s9MULS7cdjjYBCAz0xhvAbOVE9Z40i69+VVl8EdoTd1Z7s7X3fCPaw==
   dependencies:
-    "@semapps/semantic-data-provider" "1.2.2"
+    "@semapps/semantic-data-provider" "1.2.3"
 
-"@semapps/list-components@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/list-components/-/list-components-1.2.2.tgz#f94baad707a6533512b980fe87f62c20ad341b2e"
-  integrity sha512-5Dd0z7gYveRCatLEXvwfO876c9HH0lVQW/P/UnYkAV7mnE8fMAj9ENlBzmY6U44HGelKA3Qal84uocFjvsgYYA==
+"@semapps/list-components@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/list-components/-/list-components-1.2.3.tgz#e12f92f3e291f877fd84bb54f630c98d40a69b41"
+  integrity sha512-BszSrNNuk4QwCZxC3aUh62Y41+ZAID1gZb60OaqscL8zNmnMZ8q6C93ce6cWTabT5ZdS6ulcWDRJQKISaaTC4w==
   dependencies:
-    "@semapps/semantic-data-provider" "1.2.2"
+    "@semapps/semantic-data-provider" "1.2.3"
     react-masonry-css "^1.0.14"
     tss-react "^4.9.19"
 
-"@semapps/semantic-data-provider@1.2.2":
-  version "1.2.2"
-  resolved "https://registry.yarnpkg.com/@semapps/semantic-data-provider/-/semantic-data-provider-1.2.2.tgz#7419a9f4399ebc5bfe6f4db25967c6a9e2e8817b"
-  integrity sha512-VIX4jAC2MGiV9RpAhRfhBrCifKfGx+0nIa9I4j8mtjesDqbqItadWrtLB8NxkiTWrMotK2JYJBbqvZUv8rufaw==
+"@semapps/semantic-data-provider@1.2.3":
+  version "1.2.3"
+  resolved "https://registry.yarnpkg.com/@semapps/semantic-data-provider/-/semantic-data-provider-1.2.3.tgz#108eb4cc0adf915af61707eec17e989d9fb9e649"
+  integrity sha512-aPDKHHh8xZH59OPk5c3nh046V278Day50afpgFIDnbJtMjH2hgT1yAZ6gmJC9d8DMBiZOZKs/WYYFq+NF6NWWw==
   dependencies:
     "@ldo/connected" "^1.0.0-alpha.30"
     "@ldo/connected-solid" "^1.0.0-alpha.30"

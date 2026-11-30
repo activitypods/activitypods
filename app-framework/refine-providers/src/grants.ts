@@ -42,7 +42,12 @@ const watchAppRegistration = (session: AuthSession, appRegistrationUri: string) 
   if (appRegistrationWatchers.has(session.webId) || typeof WebSocket === 'undefined') return;
   appRegistrationWatchers.set(
     session.webId,
-    subscribeToTopic(appRegistrationUri, session, () => invalidateAppGrants(session.webId)).catch(e => {
+    subscribeToTopic(
+      appRegistrationUri,
+      session,
+      () => invalidateAppGrants(session.webId),
+      () => invalidateAppGrants(session.webId)
+    ).catch(e => {
       console.warn(`Could not watch ${appRegistrationUri}`, e);
       appRegistrationWatchers.delete(session.webId);
       return undefined;

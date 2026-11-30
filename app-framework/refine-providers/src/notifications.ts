@@ -1,4 +1,4 @@
-import { arrayOf, fetchJson, fetchWithSession } from './utils';
+import { arrayOf, fetchJson, fetchWithSession, whenIdle } from './utils';
 import { AuthSession, NotificationActivity, UnwatchFn } from './types';
 
 // The WebSocketChannel2023 subscription endpoint is the same for every Pod on a given origin
@@ -29,18 +29,36 @@ export const objectId = (object: NotificationActivity['object']): string | undef
 // A channel stays open a bit after its last listener left, so that it can be reused by a component
 // mounted again (navigation, React strict mode) instead of being deleted and created again.
 const CLOSE_DELAY = 5000;
+// After the connection is lost (e.g. the server restarted), a new channel is requested
+const MIN_RETRY_DELAY = 1000;
+const MAX_RETRY_DELAY = 60_000;
+// A connection which stayed open this long is considered stable, the retries start over
+const STABLE_CONNECTION = 30_000;
+
+type Listener = {
+  onActivity: (activity: NotificationActivity) => void;
+  onReconnect?: () => void;
+};
 
 type Channel = {
-  listeners: Set<(activity: NotificationActivity) => void>;
-  ready: Promise<{ socket: WebSocket; channelUri?: string }>;
+  listeners: Set<Listener>;
+  ready: Promise<void>;
   session: AuthSession;
+  socket?: WebSocket;
+  channelUri?: string;
+  openedAt?: number;
+  retryDelay: number;
+  closed?: boolean;
   closeTimeout?: ReturnType<typeof setTimeout>;
+  retryTimeout?: ReturnType<typeof setTimeout>;
 };
 
 // Shared by all the subscriptions to the same topic, as each channel is costly to create
 const channels = new Map<string, Channel>();
 
-const openChannel = async (key: string, topic: string, channel: Channel) => {
+const connect = async (key: string, topic: string, channel: Channel) => {
+  // The channels are not needed to display the data, so their creation must not slow its loading
+  await whenIdle();
   const endpoint = await discoverSubscriptionEndpoint(new URL(topic).origin);
 
   // Topics on other servers are subscribed through the user's Pod proxy
@@ -63,6 +81,12 @@ const openChannel = async (key: string, topic: string, channel: Channel) => {
   }
 
   const socket = new WebSocket(receiveFrom);
+  channel.socket = socket;
+  channel.channelUri = json.id || json['@id'];
+
+  socket.addEventListener('open', () => {
+    channel.openedAt = Date.now();
+  });
   socket.addEventListener('message', event => {
     let activity: NotificationActivity;
     try {
@@ -70,37 +94,58 @@ const openChannel = async (key: string, topic: string, channel: Channel) => {
     } catch {
       return; // Ignore malformed / non-JSON messages
     }
-    channel.listeners.forEach(listener => listener(activity));
+    channel.listeners.forEach(listener => listener.onActivity(activity));
   });
-  // If the Pod closes the channel (e.g. it expired), the next subscriptions will open a new one
   socket.addEventListener('close', () => {
-    if (channels.get(key) === channel) channels.delete(key);
+    if (channel.closed || channel.socket !== socket || channels.get(key) !== channel) return;
+    if (channel.listeners.size === 0) {
+      channels.delete(key);
+    } else {
+      if (channel.openedAt && Date.now() - channel.openedAt > STABLE_CONNECTION) channel.retryDelay = MIN_RETRY_DELAY;
+      reconnect(key, topic, channel);
+    }
   });
+};
 
-  return { socket, channelUri: json.id || json['@id'] };
+const reconnect = (key: string, topic: string, channel: Channel) => {
+  const delay = channel.retryDelay;
+  channel.retryDelay = Math.min(delay * 2, MAX_RETRY_DELAY);
+  channel.openedAt = undefined;
+  channel.retryTimeout = setTimeout(async () => {
+    if (channel.closed) return;
+    try {
+      await connect(key, topic, channel);
+      // Activities may have been missed while disconnected
+      channel.listeners.forEach(listener => listener.onReconnect?.());
+    } catch {
+      if (!channel.closed) reconnect(key, topic, channel);
+    }
+  }, delay);
 };
 
 const closeChannel = (key: string, channel: Channel) => {
+  channel.closed = true;
+  clearTimeout(channel.retryTimeout);
   channels.delete(key);
-  channel.ready
-    .then(({ socket, channelUri }) => {
-      socket.close();
-      // Best effort: unsubscribing is a courtesy, the channel will also expire server-side.
-      if (channelUri) fetchWithSession(channelUri, { method: 'DELETE' }, channel.session).catch(() => undefined);
-    })
-    .catch(() => undefined);
+  channel.socket?.close();
+  // Best effort: unsubscribing is a courtesy, the channel is also forgotten when the socket is closed.
+  if (channel.channelUri) {
+    fetchWithSession(channel.channelUri, { method: 'DELETE' }, channel.session).catch(() => undefined);
+  }
 };
 
 /**
  * Listen to a [Solid Notifications](https://solidproject.org/TR/notifications-protocol) WebSocket
  * channel for a single `topic` (a resource or a container URI), and call `onActivity` for every
- * activity the Pod sends over it. Resolves once the channel is created. The subscriptions of a user
- * to the same topic share a single channel.
+ * activity the Pod sends over it. The subscriptions of a user to the same topic share a single channel,
+ * which is opened once the requests in progress are done. Resolves once the channel is created.
+ * If the connection is lost, a new channel is opened and `onReconnect` is called.
  */
 export const subscribeToTopic = async (
   topic: string,
   session: AuthSession,
-  onActivity: (activity: NotificationActivity) => void
+  onActivity: (activity: NotificationActivity) => void,
+  onReconnect?: () => void
 ): Promise<UnwatchFn> => {
   const key = `${session.webId}|${topic}`;
   let channel = channels.get(key);
@@ -109,15 +154,15 @@ export const subscribeToTopic = async (
     clearTimeout(channel.closeTimeout);
     channel.session = session;
   } else {
-    const newChannel: Channel = { listeners: new Set(), session, ready: undefined as any };
-    newChannel.ready = openChannel(key, topic, newChannel);
+    const newChannel: Channel = { listeners: new Set(), session, retryDelay: MIN_RETRY_DELAY, ready: undefined as any };
+    newChannel.ready = connect(key, topic, newChannel);
     newChannel.ready.catch(() => channels.get(key) === newChannel && channels.delete(key));
     channels.set(key, newChannel);
     channel = newChannel;
   }
 
   // Each subscription has its own listener, even if the same function is given twice
-  const listener = (activity: NotificationActivity) => onActivity(activity);
+  const listener: Listener = { onActivity, onReconnect };
   channel.listeners.add(listener);
 
   try {

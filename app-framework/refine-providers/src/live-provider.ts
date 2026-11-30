@@ -25,15 +25,16 @@ const watchPublicRegistrations = async (
   const watchRegistrations = async () => {
     const storage = await fetchStorage(storageUri, session).catch(() => ({}) as Record<string, any>);
     for (const uri of PUBLIC_REGISTRATION_PREDICATES.map(p => storage[p]).filter(Boolean)) {
-      if (!watched.has(uri)) watched.set(uri, subscribeToTopic(uri, session, onChange));
+      if (!watched.has(uri)) watched.set(uri, subscribeToTopic(uri, session, onChange, onChange));
     }
   };
 
-  const unwatchStorage = await subscribeToTopic(storageUri, session, async () => {
+  const onStorageChange = async () => {
     invalidateStorage(storageUri);
     await watchRegistrations();
     onChange();
-  });
+  };
+  const unwatchStorage = await subscribeToTopic(storageUri, session, onStorageChange, onStorageChange);
   await watchRegistrations();
 
   return () => {
@@ -83,10 +84,15 @@ const liveProvider = ({
       if (ids.length > 0) {
         const unwatchFns = await Promise.all(
           ids.map(id =>
-            subscribeToTopic(id, session, activity => {
-              const type = ACTIVITY_TYPE_MAP[activity.type];
-              if (type) emit(type, [id], new Date(activity.published ?? Date.now()));
-            })
+            subscribeToTopic(
+              id,
+              session,
+              activity => {
+                const type = ACTIVITY_TYPE_MAP[activity.type];
+                if (type) emit(type, [id], new Date(activity.published ?? Date.now()));
+              },
+              () => emit('updated', [id], new Date())
+            )
           )
         );
         return () => unwatchFns.forEach(fn => fn());
@@ -103,11 +109,16 @@ const liveProvider = ({
 
         const results = await Promise.allSettled([
           ...containers.map(({ uri }) =>
-            subscribeToTopic(uri, session, activity => {
-              const type = ACTIVITY_TYPE_MAP[activity.type];
-              const id = objectId(activity.object);
-              if (type && id) emit(type, [id], new Date(activity.published ?? Date.now()));
-            })
+            subscribeToTopic(
+              uri,
+              session,
+              activity => {
+                const type = ACTIVITY_TYPE_MAP[activity.type];
+                const id = objectId(activity.object);
+                if (type && id) emit(type, [id], new Date(activity.published ?? Date.now()));
+              },
+              () => refreshList()
+            )
           ),
           // The grants given to everyone or to connected users change when data is made public or private
           ...[...new Set([...containers, ...resourcesSources].map(({ storage }) => storage))].map(storageUri =>

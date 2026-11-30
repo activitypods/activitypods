@@ -17,6 +17,31 @@ const isURI = (value: string): boolean =>
 
 export type FetchJsonResult = { status: number; headers: Headers; json: any };
 
+// Requests in progress, so that background tasks can wait for the data to be loaded
+let pendingRequests = 0;
+let idleWaiters: (() => void)[] = [];
+let idleTimeout: ReturnType<typeof setTimeout> | undefined;
+const IDLE_DELAY = 500;
+
+const checkIdle = () => {
+  clearTimeout(idleTimeout);
+  if (pendingRequests > 0 || idleWaiters.length === 0) return;
+  idleTimeout = setTimeout(() => {
+    if (pendingRequests > 0) return;
+    const waiters = idleWaiters;
+    idleWaiters = [];
+    waiters.forEach(resolve => resolve());
+  }, IDLE_DELAY);
+};
+
+/** Resolve once no request to a Pod has been made for a short while, or after `maxWait` ms */
+export const whenIdle = (maxWait = 10_000) =>
+  new Promise<void>(resolve => {
+    idleWaiters.push(resolve);
+    setTimeout(resolve, maxWait);
+    checkIdle();
+  });
+
 /**
  * A small `fetch` wrapper used for every call made to a Pod: sets the `Accept`/`Content-Type`
  * headers expected by ActivityPods servers, attaches the bearer token (if any), and parses
@@ -31,7 +56,17 @@ export const fetchJson = async (url: string, options: RequestInit = {}, token?: 
     headers.set('Content-Type', 'application/ld+json');
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(url, { ...options, headers });
+  pendingRequests++;
+  try {
+    return await sendRequest(url, { ...options, headers });
+  } finally {
+    pendingRequests--;
+    checkIdle();
+  }
+};
+
+const sendRequest = async (url: string, options: RequestInit): Promise<FetchJsonResult> => {
+  const response = await fetch(url, options);
 
   let json: any;
   if (response.status !== 204 && response.status !== 205) {

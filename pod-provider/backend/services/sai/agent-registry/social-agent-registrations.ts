@@ -157,12 +157,12 @@ const SocialAgentRegistrationsSchema = {
             actorUri: agentUri,
             webId: podOwner
           });
-          return agentProfile['vcard:given-name'];
+          if (agentProfile['vcard:given-name']) return agentProfile['vcard:given-name'];
         } catch (e) {
           // Can't get the private profile ? Use the webId
-          const agent = await ctx.call('activitypub.actor.get', { actorUri: agentUri });
-          return agent['foaf:name'] || agent.name || agent['foaf:nick'] || agent.preferredUsername;
         }
+        const agent = await ctx.call('activitypub.actor.get', { actorUri: agentUri });
+        return agent['foaf:name'] || agent.name || agent['foaf:nick'] || agent.preferredUsername;
       }
     },
 

@@ -45,8 +45,8 @@ const ContactsMessageSchema = {
           return await ctx.call('mail-notifications.notify', {
             template: {
               title: {
-                en: `{{#if activity.object.summary}}{{{activity.object.summary}}}{{else}}{{#if emitterProfile.vcard:given-name}}{{{emitterProfile.vcard:given-name}}}{{else}}{{{emitter.name}}}{{/if}} sent you a message{{/if}}`,
-                fr: `{{#if activity.object.summary}}{{{activity.object.summary}}}{{else}}{{#if emitterProfile.vcard:given-name}}{{{emitterProfile.vcard:given-name}}}{{else}}{{{emitter.name}}}{{/if}} vous a envoyé un message{{/if}}`
+                en: `{{#if activity.object.summary}}{{{activity.object.summary}}}{{else}}{{#if emitterProfile.vcard:given-name}}{{{emitterProfile.vcard:given-name}}}{{else}}{{#if emitter.name}}{{{emitter.name}}}{{else}}{{{emitter.preferredUsername}}}{{/if}}{{/if}} sent you a message{{/if}}`,
+                fr: `{{#if activity.object.summary}}{{{activity.object.summary}}}{{else}}{{#if emitterProfile.vcard:given-name}}{{{emitterProfile.vcard:given-name}}}{{else}}{{#if emitter.name}}{{{emitter.name}}}{{else}}{{{emitter.preferredUsername}}}{{/if}}{{/if}} vous a envoyé un message{{/if}}`
               },
               content: '{{removeHtmlTags activity.object.content}}',
               actions: [

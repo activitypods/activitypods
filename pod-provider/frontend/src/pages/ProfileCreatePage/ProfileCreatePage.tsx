@@ -27,14 +27,13 @@ const ProfileCreatePage = () => {
       resource="Profile"
       id={identity?.profileData?.id}
       mutationMode="pessimistic"
-      transform={async (data: any) =>
-        data['vcard:photo']?.rawFile
-          ? {
-              ...data,
-              'vcard:photo': { ...data['vcard:photo'], rawFile: await compressImage(data['vcard:photo'].rawFile) }
-            }
-          : data
-      }
+      transform={async (data: any) => ({
+        ...data,
+        'vcard:fn': data['vcard:given-name'],
+        'vcard:photo': data['vcard:photo']?.rawFile
+          ? { ...data['vcard:photo'], rawFile: await compressImage(data['vcard:photo'].rawFile) }
+          : data['vcard:photo']
+      })}
       mutationOptions={{
         onSuccess: () => {
           notify('ra.notification.updated', {

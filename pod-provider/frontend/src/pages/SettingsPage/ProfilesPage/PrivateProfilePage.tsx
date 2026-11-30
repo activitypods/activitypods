@@ -1,5 +1,14 @@
 import React, { useState, useCallback } from 'react';
-import { SimpleForm, TextInput, ImageField, useGetIdentity, useNotify, useTranslate, ShowButton } from 'react-admin';
+import {
+  SimpleForm,
+  TextInput,
+  ImageField,
+  useGetIdentity,
+  useNotify,
+  useTranslate,
+  ShowButton,
+  required
+} from 'react-admin';
 import { Link } from 'react-router-dom';
 import { Box, Alert } from '@mui/material';
 import { ImageInput } from '@semapps/input-components';
@@ -62,7 +71,7 @@ export const PrivateProfilePage = () => {
       >
         <SimpleForm toolbar={<ToolbarWithoutDelete />}>
           <PrivateProfileWarning />
-          <TextInput source="vcard:given-name" fullWidth />
+          <TextInput source="vcard:given-name" fullWidth validate={required()} />
           <TextInput source="vcard:note" fullWidth />
           <ImageInput source="vcard:photo" accept={{ 'image/*': [] }}>
             <ImageField source="src" />

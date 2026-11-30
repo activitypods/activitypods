@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import urlJoin from 'url-join';
-import { useDataProvider, useLocaleState, useTranslate } from 'react-admin';
+import { useAuthProvider, useDataProvider, useLocaleState, useTranslate } from 'react-admin';
 import { LocalLoginPage } from '@semapps/auth-provider';
 import { useSearchParams } from 'react-router-dom';
 import { Box, Button } from '@mui/material';
@@ -33,6 +33,7 @@ const LoginPageWrapper = ({ children }: any) => {
 
 const LoginPage = () => {
   const dataProvider = useDataProvider();
+  const authProvider = useAuthProvider();
   const [searchParams] = useSearchParams();
   const interactionId = searchParams.get('interaction_id');
   const [locale] = useLocaleState();
@@ -52,9 +53,15 @@ const LoginPage = () => {
   const onLogin = useCallback(
     async (redirectUrl: any) => {
       await finishInteraction();
-      window.location.href = redirectUrl;
+      // The profile form may have been skipped after signup (tab closed...)
+      const identity = await authProvider?.getIdentity?.();
+      if (identity?.profileData?.id && !identity.profileData['vcard:given-name']) {
+        window.location.href = `/initialize?redirect=${encodeURIComponent(redirectUrl)}`;
+      } else {
+        window.location.href = redirectUrl;
+      }
     },
-    [finishInteraction]
+    [finishInteraction, authProvider]
   );
 
   const onSignup = useCallback(

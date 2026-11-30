@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextInput, SimpleForm, Toolbar, SaveButton, useTranslate, ImageField } from 'react-admin';
+import { TextInput, SimpleForm, Toolbar, SaveButton, useTranslate, ImageField, required } from 'react-admin';
 import { ImageInput } from '@semapps/input-components';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import { Box, Button } from '@mui/material';
@@ -39,7 +39,7 @@ const ProfileCreatePageView = () => {
         // @ts-expect-error TS(2322): Type 'string' is not assignable to type 'Component... Remove this comment to see the full error message
         component="div"
       >
-        <TextInput source="vcard:given-name" fullWidth />
+        <TextInput source="vcard:given-name" fullWidth validate={required()} />
         <TextInput source="vcard:note" fullWidth />
         <ImageInput source="vcard:photo" accept="image/*">
           <ImageField source="src" />

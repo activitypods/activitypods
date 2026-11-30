@@ -114,7 +114,6 @@ const DataRegistrationsSchema = {
                 }
               `,
               accept: MIME_TYPES.JSON,
-              webId: 'system',
               dataset: getDatasetFromUri(podOwner)
             });
           }
@@ -135,7 +134,6 @@ const DataRegistrationsSchema = {
               }
             `,
             accept: MIME_TYPES.JSON,
-            webId: 'system',
             dataset: getDatasetFromUri(podOwner)
           });
         }
@@ -171,7 +169,6 @@ const DataRegistrationsSchema = {
             }
           `,
           accept: MIME_TYPES.JSON,
-          webId: 'system',
           dataset: getDatasetFromUri(podOwner)
         });
 
@@ -201,7 +198,6 @@ const DataRegistrationsSchema = {
               }
             `,
             accept: MIME_TYPES.JSON,
-            webId: 'system',
             dataset: getDatasetFromUri(resourceUri)
           });
 

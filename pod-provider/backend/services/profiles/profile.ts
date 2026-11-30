@@ -98,8 +98,7 @@ const ProfilesProfileSchema = {
               ?profile vcard:hasAddress <${locationUri}> .
             }
           `,
-          accept: MIME_TYPES.JSON,
-          webId: 'system'
+          accept: MIME_TYPES.JSON
         });
 
         for (const result of results) {

@@ -63,7 +63,6 @@ const clearSettingsDataset = (dataset: any) =>
     `,
     headers: {
       'Content-Type': 'application/sparql-update',
-      'X-SemappsUser': 'system',
       Authorization: jenaAuthorization
     }
   });
@@ -238,14 +237,12 @@ const createActor = async (podProvider: any, username = 'alice') => {
   await podProvider.call('triplestore.insert', {
     resource: defaultData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     dataset: username
   });
 
   await podProvider.call('triplestore.insert', {
     resource: aclData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     graphName: 'http://semapps.org/webacl',
     dataset: username
   });
@@ -253,7 +250,6 @@ const createActor = async (podProvider: any, username = 'alice') => {
   await podProvider.call('triplestore.insert', {
     resource: settingsData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     dataset: 'settings'
   });
 

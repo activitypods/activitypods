@@ -368,7 +368,6 @@ const ManagementService = {
       /** @type {object[]} */
       const datasetDump = await this.broker.call('triplestore.query', {
         query: `SELECT * { { ?s ?p ?o } UNION { GRAPH ?g { ?s ?p ?o } } }`,
-        webId: 'system',
         dataset,
         accept: MIME_TYPES.JSON
       });

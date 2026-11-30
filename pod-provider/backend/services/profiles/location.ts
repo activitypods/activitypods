@@ -30,8 +30,7 @@ const ProfilesLocationSchema = {
               ?profile vcard:hasAddress ?homeLocation .
             }
           `,
-          accept: MIME_TYPES.JSON,
-          webId
+          accept: MIME_TYPES.JSON
         });
 
         return results.length > 0 ? results[0].homeLocation.value : null;
@@ -58,8 +57,7 @@ const ProfilesLocationSchema = {
               ?hasGeo vcard:latitude ?latitude .
               ?hasGeo vcard:longitude ?longitude .
             }
-          `,
-          webId
+          `
         });
       }
     }

@@ -43,8 +43,7 @@ const AppOpenerSchema = {
                 <${uri}> a ?type .
               }
             `,
-            dataset: username,
-            webId: 'system'
+            dataset: username
           });
 
           if (results.length === 0) throw new Error('Resource not found ' + uri);
@@ -74,8 +73,7 @@ const AppOpenerSchema = {
                 ?registration interop:grantee ?appUri .
               }
             `,
-            dataset: username,
-            webId: 'system'
+            dataset: username
           });
 
           if (!results.length) throw new Error(`No app associated with type ${type}`);

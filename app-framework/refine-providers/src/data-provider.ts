@@ -7,6 +7,7 @@ import {
   applySorters,
   arrayOf,
   buildServerListQuery,
+  compactJson,
   DEFAULT_CONTEXT,
   fetchWithSession,
   findContainerUri,
@@ -55,8 +56,9 @@ const dataProvider = ({
   };
 
   const fetchOne = async (id: string) => {
-    const { json, headers } = await fetchWithSession(id, {}, authProvider.getSession());
+    const { json: raw, headers } = await fetchWithSession(id, {}, authProvider.getSession());
     rememberDataRegistration(id, getDataRegistrationFromHeaders(headers));
+    const json = await compactJson(raw, jsonContext);
     return normalizeRecord(json, json['@context']);
   };
 
@@ -122,11 +124,12 @@ const dataProvider = ({
 
     if (serverPaging) {
       const [{ uri, storage }] = sources.containers;
-      const { json: container, headers: responseHeaders } = await fetchWithSession(
+      const { json: rawContainer, headers: responseHeaders } = await fetchWithSession(
         withParams(uri),
         { headers },
         session
       );
+      const container = await compactJson(rawContainer, jsonContext);
       const records = arrayOf(container['ldp:contains']).map(item =>
         tag(normalizeRecord(item, container['@context']), storage, uri)
       );
@@ -151,9 +154,11 @@ const dataProvider = ({
 
     const results = await Promise.allSettled([
       ...sources.containers.map(({ uri, storage }) =>
-        fetchWithSession(withParams(uri), {}, session).then(({ json }) =>
-          arrayOf(json['ldp:contains']).map(item => tag(normalizeRecord(item, json['@context']), storage, uri))
-        )
+        fetchWithSession(withParams(uri), {}, session)
+          .then(({ json }) => compactJson(json, jsonContext))
+          .then(json =>
+            arrayOf(json['ldp:contains']).map(item => tag(normalizeRecord(item, json['@context']), storage, uri))
+          )
       ),
       ...sources.resources.map(({ uri, storage }) => fetchOne(uri).then(record => [tag(record, storage)]))
     ]);
@@ -242,7 +247,10 @@ const dataProvider = ({
             body: JSON.stringify({
               '@context': [...arrayOf(jsonContext), ...arrayOf(currentContext)],
               ...current,
-              ...variables,
+              // A cleared field must remove the current value, but undefined keys are dropped by JSON.stringify
+              ...Object.fromEntries(
+                Object.entries(variables as object).map(([k, v]) => [k, v === undefined ? null : v])
+              ),
               _storage: undefined
             })
           },

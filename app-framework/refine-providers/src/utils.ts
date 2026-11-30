@@ -1,4 +1,5 @@
 import jsonld from 'jsonld';
+import type { RemoteDocument } from 'jsonld/jsonld-spec';
 import LinkHeader from 'http-link-header';
 import type { ConditionalFilter, CrudFilter, CrudFilters, CrudSort, CrudSorting, LogicalFilter } from '@refinedev/core';
 import type { AppStatus, AuthSession, JsonContext, ResourceConfig } from './types';
@@ -139,11 +140,38 @@ export const fetchWithSession = async (
   return fetchJson(proxyUrl, { method: 'POST', body: formData }, session.token);
 };
 
+const contextCache = new Map<string, Promise<RemoteDocument>>();
+
+// Remote contexts (ActivityStreams, the Pod's...) are loaded once
+const documentLoader = (url: string): Promise<RemoteDocument> => {
+  if (!contextCache.has(url)) {
+    const promise = fetch(url, { headers: { Accept: 'application/ld+json, application/json' } }).then(
+      async response => {
+        if (!response.ok) throw new Error(`Could not load JSON-LD context ${url} (${response.status})`);
+        return { contextUrl: undefined, documentUrl: url, document: await response.json() };
+      }
+    );
+    promise.catch(() => contextCache.delete(url));
+    contextCache.set(url, promise);
+  }
+  return contextCache.get(url)!;
+};
+
+/**
+ * Compact data read from a Pod with the context of the app, so that the records don't depend on the context
+ * chosen by the Pod (e.g. a property unknown to it would be returned as `{ id }` instead of a URI).
+ * The context of the Pod is kept first, for the terms the app doesn't define.
+ */
+export const compactJson = async (json: Record<string, any>, jsonContext: JsonContext) => {
+  const context = [...arrayOf(json['@context']), ...arrayOf(jsonContext)];
+  return (await jsonld.compact(json, context as any, { documentLoader })) as Record<string, any>;
+};
+
 /** Expand CURIEs (e.g. `as:Event`) into full URIs, using a JSON-LD context. Full URIs are returned as-is. */
 export const expandTypes = async (types: string[], context: JsonContext): Promise<string[]> => {
   if (types.every(isURI)) return types;
 
-  const result = await jsonld.expand({ '@context': context, '@type': types } as any);
+  const result = await jsonld.expand({ '@context': context, '@type': types } as any, { documentLoader });
   const expanded = arrayOf<string>(result[0]?.['@type'] as any);
 
   if (expanded.length === 0 || !expanded.every(isURI)) {
@@ -656,7 +684,7 @@ export const applySorters = <T>(records: T[], sorters?: CrudSorting): T[] => {
 const expandPredicate = async (field: string, context: JsonContext): Promise<string | undefined> => {
   if (isURI(field)) return field;
   try {
-    const result = await jsonld.expand({ '@context': context, [field]: 'x' } as any);
+    const result = await jsonld.expand({ '@context': context, [field]: 'x' } as any, { documentLoader });
     return Object.keys(result[0] || {}).find(isURI);
   } catch {
     return undefined;

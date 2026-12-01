@@ -252,6 +252,16 @@ const DelegatedAccessGrantsSchema = {
           (ddg: any) => ddg['interop:dataOwner'] === grant['interop:dataOwner']
         );
 
+        const newDelegatedGrant = {
+          ...copyGrant(grant),
+          type: 'interop:DelegatedAccessGrant',
+          'interop:grantee': authorization['interop:grantee'],
+          'interop:granteeType': authorization['interop:granteeType'],
+          'interop:grantedBy': authorization['interop:grantedBy'],
+          'interop:satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
+          'interop:delegationOfGrant': getId(grant)
+        };
+
         if (delegatedGrant) {
           if (delegatedGrant['interop:delegationOfGrant'] === grant.id) {
             this.logger.info(`Access grant ${grant.id} has not changed, skipping generation of delegated grant...`);
@@ -261,16 +271,10 @@ const DelegatedAccessGrantsSchema = {
             await this.actions.remoteDelete({ delegatedGrant, skipAgentRegistration }, { parentCtx: ctx });
             deleted.push(delegatedGrant);
 
+            // The new grant may come from another role, with other access modes
             issued.push(
               await this.actions.remoteIssue(
-                {
-                  delegatedGrant: {
-                    ...copyGrant(delegatedGrant),
-                    'interop:hasDataInstance': grant['interop:hasDataInstance'],
-                    'interop:delegationOfGrant': getId(grant)
-                  },
-                  skipAgentRegistration
-                },
+                { delegatedGrant: newDelegatedGrant, skipAgentRegistration },
                 { parentCtx: ctx }
               )
             );
@@ -280,21 +284,27 @@ const DelegatedAccessGrantsSchema = {
 
           issued.push(
             await this.actions.remoteIssue(
-              {
-                delegatedGrant: {
-                  ...copyGrant(grant),
-                  type: 'interop:DelegatedAccessGrant',
-                  'interop:grantee': authorization['interop:grantee'],
-                  'interop:granteeType': authorization['interop:granteeType'],
-                  'interop:grantedBy': authorization['interop:grantedBy'],
-                  'interop:satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
-                  'interop:delegationOfGrant': getId(grant)
-                },
-                skipAgentRegistration
-              },
+              { delegatedGrant: newDelegatedGrant, skipAgentRegistration },
               { parentCtx: ctx }
             )
           );
+        }
+
+        // The authorization may have been deleted meanwhile (e.g. the app was removed), after its delegated grants were listed
+        if (
+          issued.length > 0 &&
+          !(await ctx.call('ldp.resource.exist', { resourceUri: getId(authorization), webId: 'system' }))
+        ) {
+          for (const uri of issued) {
+            await this.actions.remoteDelete(
+              {
+                delegatedGrant: { id: uri, 'interop:dataOwner': grant['interop:dataOwner'] },
+                skipAgentRegistration: true
+              },
+              { parentCtx: ctx }
+            );
+          }
+          return { issued: [], deleted };
         }
 
         return { issued, deleted };
@@ -595,7 +605,43 @@ const DelegatedAccessGrantsSchema = {
       }
     }
   },
+  hooks: {
+    before: {
+      async generateFromAllScopeAllAuthorizations(ctx) {
+        const { grant, podOwner } = ctx.params;
+        // Each grant received for the same data looks for the best one, then issues delegated grants
+        ctx.locals.unlock = await this.lock(
+          [podOwner, grant['interop:dataOwner'], grant['interop:hasDataRegistration']].join('|')
+        );
+      }
+    },
+    after: {
+      generateFromAllScopeAllAuthorizations(ctx, res) {
+        ctx.locals.unlock?.();
+        return res;
+      }
+    },
+    error: {
+      generateFromAllScopeAllAuthorizations(ctx, err) {
+        ctx.locals.unlock?.();
+        throw err;
+      }
+    }
+  },
   methods: {
+    async lock(key: string) {
+      if (!this.locks) this.locks = new Map();
+      const previous = this.locks.get(key) || Promise.resolve();
+      let release: () => void;
+      const released = new Promise<void>(resolve => (release = resolve));
+      const current = previous.then(() => released);
+      this.locks.set(key, current);
+      await previous;
+      return () => {
+        release();
+        if (this.locks.get(key) === current) this.locks.delete(key);
+      };
+    },
     // Among the grants received for the same data (e.g. through several roles), the one giving the most rights
     async getBestGrant(ctx, grant, podOwner) {
       const container = await ctx.call('access-grants.list', {

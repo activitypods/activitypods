@@ -8,7 +8,8 @@ const Schema = {
     url: CONFIG.SPARQL_ENDPOINT,
     user: CONFIG.JENA_USER,
     password: CONFIG.JENA_PASSWORD,
-    fusekiBase: CONFIG.FUSEKI_BASE
+    fusekiBase: CONFIG.FUSEKI_BASE,
+    type: CONFIG.TRIPLESTORE_TYPE
   }
 } satisfies Partial<ServiceSchema>;
 

@@ -6,6 +6,7 @@ export const SPARQL_ENDPOINT = process.env.SEMAPPS_SPARQL_ENDPOINT;
 export const JENA_USER = process.env.SEMAPPS_JENA_USER;
 export const JENA_PASSWORD = process.env.SEMAPPS_JENA_PASSWORD;
 export const FUSEKI_BASE = process.env.FUSEKI_BASE;
+export const TRIPLESTORE_TYPE = process.env.SEMAPPS_TRIPLESTORE_TYPE || 'fuseki';
 export const SHAPE_REPOSITORY_URL = process.env.SEMAPPS_SHAPE_REPOSITORY_URL;
 export const MAILCATCHER_API_URL = process.env.SEMAPPS_MAILCATCHER_API_URL;
 export const QUEUE_SERVICE_URL = process.env.SEMAPPS_QUEUE_SERVICE_URL;

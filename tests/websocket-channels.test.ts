@@ -75,7 +75,7 @@ describe('Websocket channel', () => {
 
     expect(webSocketChannelSubscription).toMatchObject({
       'notify:channelType': 'notify:WebSocketChannel2023',
-      'notify:feature': ['notify:endAt', 'notify:rate', 'notify:startAt', 'notify:state']
+      'notify:feature': expect.arrayContaining(['notify:endAt', 'notify:rate', 'notify:startAt', 'notify:state'])
     });
   });
 

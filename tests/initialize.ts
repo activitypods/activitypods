@@ -168,6 +168,7 @@ const initializeAppServer = async (
         user: CONFIG.JENA_USER,
         password: CONFIG.JENA_PASSWORD,
         fusekiBase: CONFIG.FUSEKI_BASE,
+        type: CONFIG.TRIPLESTORE_TYPE,
         mainDataset
       },
       keys: {

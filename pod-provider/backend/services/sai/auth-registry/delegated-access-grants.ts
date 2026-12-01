@@ -461,6 +461,11 @@ const DelegatedAccessGrantsSchema = {
                     arrayOf(grant['interop:accessMode']).includes(mode)
                   )
                 : authorization['interop:accessMode'],
+              'interop:creatorAccessMode': isFromRegistry
+                ? arrayOf(authorization['interop:creatorAccessMode']).filter(mode =>
+                    arrayOf(grant['interop:creatorAccessMode']).includes(mode)
+                  )
+                : authorization['interop:creatorAccessMode'],
               'interop:derivedFromRoleRegistration': authorization['interop:derivedFromRoleRegistration'],
               'interop:delegationAllowed': delegationAllowed ? true : undefined,
               'interop:delegationLimit':
@@ -555,6 +560,7 @@ const DelegatedAccessGrantsSchema = {
         return arrayOf(filteredContainer['ldp:contains']).find(
           (delegatedGrant: any) =>
             arraysEqual(delegatedGrant['interop:accessMode'], authorization['interop:accessMode']) &&
+            arraysEqual(delegatedGrant['interop:creatorAccessMode'], authorization['interop:creatorAccessMode']) &&
             (authorization['interop:scopeOfAuthorization'] !== 'interop:SelectedFromRegistry' ||
               arraysEqual(delegatedGrant['interop:hasDataInstance'], authorization['interop:hasDataInstance']))
         );

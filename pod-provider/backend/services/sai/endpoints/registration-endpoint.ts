@@ -463,6 +463,7 @@ const RegistrationEndpointSchema = {
             'interop:registeredShapeTree': accessNeed['interop:registeredShapeTree'],
             'interop:hasDataRegistration': dataRegistrationUri,
             'interop:accessMode': accessNeed['interop:accessMode'],
+            'interop:creatorAccessMode': accessNeed['interop:creatorAccessMode'],
             'interop:scopeOfAuthorization': 'interop:AllFromRegistry',
             'interop:satisfiesAccessNeed': accessNeedUri
           },

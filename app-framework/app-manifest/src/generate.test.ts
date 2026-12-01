@@ -53,6 +53,43 @@ test('no group is generated for an empty necessity', () => {
   assert.deepEqual(Object.keys(documents), ['app.json']);
 });
 
+test('the creator access modes are added to the access need, without changing the URIs of the other needs', () => {
+  const needPaths = (documents: Record<string, any>) =>
+    Object.keys(documents).filter(path => path.startsWith('access-needs/need-'));
+  const before = generateDocuments(manifest, BASE_URL);
+  const after = generateDocuments(
+    {
+      ...manifest,
+      accessNeeds: {
+        '@user': {
+          required: [
+            {
+              shapeTreeUri: NOTE,
+              accessMode: ['acl:Read', 'acl:Create'],
+              creatorAccessMode: ['acl:Update', 'acl:Delete']
+            },
+            { shapeTreeUri: PROFILE, accessMode: 'acl:Read' },
+            'apods:ReadInbox'
+          ]
+        }
+      }
+    },
+    BASE_URL
+  );
+  const notePath = needPaths(after).find(path => (after as any)[path]['interop:registeredShapeTree'] === NOTE)!;
+  assert.deepEqual((after as any)[notePath]['interop:creatorAccessMode'], ['acl:Delete', 'acl:Update']);
+  const profilePath = needPaths(after).find(path => (after as any)[path]['interop:registeredShapeTree'] === PROFILE);
+  assert.ok(needPaths(before).includes(profilePath!));
+});
+
+test('an invalid creator access mode is refused', () => {
+  assert.throws(() =>
+    parseManifest(
+      '{"name":"x","description":"x","accessNeeds":{"required":[{"shapeTreeUri":"https://a.b/c","accessMode":"acl:Read","creatorAccessMode":"write"}]}}'
+    )
+  );
+});
+
 test('changing an access need changes the URI of the group', () => {
   const changed = addNeed(manifest, { shapeTreeUri: NOTE, accessMode: 'acl:Read' }, 'required');
   assert.notDeepEqual(groups(generateDocuments(changed, BASE_URL)), groups(generateDocuments(manifest, BASE_URL)));

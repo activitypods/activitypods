@@ -48,6 +48,7 @@ const AccessAuthorizationsSchema = {
                   'interop:registeredShapeTree': accessNeed['interop:registeredShapeTree'],
                   'interop:hasDataRegistration': dataRegistrationUri,
                   'interop:accessMode': accessNeed['interop:accessMode'],
+                  'interop:creatorAccessMode': accessNeed['interop:creatorAccessMode'],
                   'interop:scopeOfAuthorization': accessNeed['interop:preferredScope'] || 'interop:All',
                   'interop:satisfiesAccessNeed': accessNeedUri
                 },
@@ -69,7 +70,8 @@ const AccessAuthorizationsSchema = {
     addForSingleResource: {
       // Add an authorization for a single resource
       async handler(ctx) {
-        const { resourceUri, grantee, accessModes, delegationAllowed, delegationLimit } = ctx.params;
+        const { resourceUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit } =
+          ctx.params;
         const webId = ctx.params.webId || ctx.meta.webId;
 
         const dataRegistration = await ctx.call('data-registrations.getByResourceUri', { resourceUri, webId });
@@ -116,6 +118,7 @@ const AccessAuthorizationsSchema = {
         if (authorizationForResource) {
           if (
             arraysEqual(authorizationForResource['interop:accessMode'], accessModes) &&
+            arraysEqual(authorizationForResource['interop:creatorAccessMode'], creatorAccessModes) &&
             delegationAllowed === authorizationForResource['interop:delegationAllowed'] &&
             delegationLimit === authorizationForResource['interop:delegationLimit']
           ) {
@@ -136,6 +139,7 @@ const AccessAuthorizationsSchema = {
         const authorizationForAccessModes = authorizations.find(
           auth =>
             arraysEqual(arrayOf(auth['interop:accessMode']), arrayOf(accessModes)) &&
+            arraysEqual(auth['interop:creatorAccessMode'], creatorAccessModes) &&
             delegationAllowed === auth['interop:delegationAllowed'] &&
             delegationLimit === auth['interop:delegationLimit']
         );
@@ -171,6 +175,7 @@ const AccessAuthorizationsSchema = {
                 'interop:hasDataRegistration': getId(dataRegistration),
                 'interop:hasDataInstance': resourceUri,
                 'interop:accessMode': accessModes,
+                'interop:creatorAccessMode': creatorAccessModes,
                 'interop:scopeOfAuthorization': 'interop:SelectedFromRegistry',
                 'interop:delegationAllowed': delegationAllowed,
                 'interop:delegationLimit': delegationLimit
@@ -235,7 +240,8 @@ const AccessAuthorizationsSchema = {
     addForShapeTree: {
       // Add an authorization for all the data of same shape tree
       async handler(ctx) {
-        const { shapeTreeUri, grantee, accessModes, delegationAllowed, delegationLimit } = ctx.params;
+        const { shapeTreeUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit } =
+          ctx.params;
         const webId = ctx.params.webId || ctx.meta.webId;
 
         const dataRegistrationUri = await ctx.call('data-registrations.generateFromShapeTree', {
@@ -251,6 +257,7 @@ const AccessAuthorizationsSchema = {
         if (authorization) {
           if (
             arraysEqual(arrayOf(authorization['interop:accessMode']), arrayOf(accessModes)) &&
+            arraysEqual(authorization['interop:creatorAccessMode'], creatorAccessModes) &&
             delegationAllowed === authorization['interop:delegationAllowed'] &&
             delegationLimit === authorization['interop:delegationLimit']
           ) {
@@ -261,6 +268,7 @@ const AccessAuthorizationsSchema = {
               resource: {
                 ...authorization,
                 'interop:accessMode': accessModes,
+                'interop:creatorAccessMode': creatorAccessModes,
                 'interop:delegationAllowed': delegationAllowed,
                 'interop:delegationLimit': delegationLimit
               },
@@ -283,6 +291,7 @@ const AccessAuthorizationsSchema = {
               'interop:registeredShapeTree': shapeTreeUri,
               'interop:hasDataRegistration': dataRegistrationUri,
               'interop:accessMode': accessModes,
+              'interop:creatorAccessMode': creatorAccessModes,
               'interop:scopeOfAuthorization': 'interop:All',
               'interop:delegationAllowed': delegationAllowed,
               'interop:delegationLimit': delegationLimit

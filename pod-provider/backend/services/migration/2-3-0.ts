@@ -150,8 +150,7 @@ const Migration230Schema = {
               FILTER STRSTARTS(STR(?resourceUri), "${webId}/") .
               OPTIONAL { ?resourceUri apods:announcers ?announcersCollectionUri . }
             }
-          `,
-          webId: 'system'
+          `
         });
 
         for (const node of results as any[]) {

@@ -150,7 +150,6 @@ const ContactsManagerSchema = {
               ?collection as:items <${actorToDelete}> .
             }
           `,
-          webId: 'system',
           dataset
         });
 
@@ -164,7 +163,6 @@ const ContactsManagerSchema = {
             }
           `,
           accept: MIME_TYPES.JSON,
-          webId: 'system',
           dataset
         });
 
@@ -189,7 +187,6 @@ const ContactsManagerSchema = {
               FILTER( STRSTARTS( STR(?activityUrl), "${urlJoin(storageUrl, '/')}" ) ) .
             }
           `,
-          webId: 'system',
           dataset
         });
 
@@ -203,7 +200,6 @@ const ContactsManagerSchema = {
               }
             }
           `,
-          webId: 'system',
           dataset
         });
 
@@ -217,7 +213,6 @@ const ContactsManagerSchema = {
               }
             }
           `,
-          webId: 'system',
           dataset
         });
 

@@ -23,12 +23,17 @@ const DEFAULT_ALLOWED_TYPES = [
 ];
 
 // TODO use cache to improve performances
-const getAllowedTypes = async (ctx: any, appUri: any, podOwner: any, accessMode: any) => {
+// The creator access modes are included, as the types only tell what the app may do on some resources
+const getAllowedTypes = async (ctx: any, appUri: any, podOwner: any, accessModes: string[]) => {
   const authorizations = await ctx.call('access-authorizations.listByGrantee', { grantee: appUri, webId: podOwner });
 
   let types = [...DEFAULT_ALLOWED_TYPES];
   for (const authorization of authorizations) {
-    if (arrayOf(authorization['interop:accessMode']).includes(accessMode)) {
+    const grantedModes = [
+      ...arrayOf(authorization['interop:accessMode']),
+      ...arrayOf(authorization['interop:creatorAccessMode'])
+    ];
+    if (grantedModes.some(mode => accessModes.includes(mode))) {
       const shapeUri = await ctx.call('shape-trees.getShapeUri', {
         resourceUri: authorization['interop:registeredShapeTree']
       });
@@ -150,10 +155,10 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
   const CONTROLS: Record<string, (ctx: any) => Promise<any>> = {
     'ldp.api.get': checkLdpRead,
     'ldp.api.head': checkLdpRead,
-    'ldp.api.post': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Append'),
-    'ldp.api.put': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Write'),
-    'ldp.api.patch': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Write'),
-    'ldp.api.delete': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Write'),
+    'ldp.api.post': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Create'),
+    'ldp.api.put': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Update'),
+    'ldp.api.patch': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Update'),
+    'ldp.api.delete': ctx => checkRight(ctx, getLdpUri(ctx.params), 'acl:Delete'),
     'webacl.resource.api_addRights': ctx => checkRight(ctx, getAclUri(ctx.params), 'acl:Control'),
     'webacl.resource.api_setRights': ctx => checkRight(ctx, getAclUri(ctx.params), 'acl:Control'),
     'webacl.resource.api_getRights': ctx => checkRight(ctx, getAclUri(ctx.params), 'acl:Read'),
@@ -270,7 +275,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             throw new E.ForbiddenError(`No ${ctx.params.method} call is allowed on the URL ${url}`);
           }
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, 'acl:Write');
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Write', 'acl:Update', 'acl:Delete']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -288,7 +293,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             context: resource['@context']
           });
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, 'acl:Write');
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Write', 'acl:Create']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -306,7 +311,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
 
         // Check if the application has the right to read this type of data
         if (result && ctx.params.method === 'GET') {
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, 'acl:Read');
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Read']);
 
           // TODO If the resource is a LDP container, ensure that all contained resources types are allowed
           let resourceTypes = result['@graph']
@@ -347,7 +352,10 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         }
 
         if (hasType(activity, 'Create') || hasType(activity, 'Update') || hasType(activity, 'Delete')) {
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, 'acl:Write');
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, [
+            'acl:Write',
+            hasType(activity, 'Create') ? 'acl:Create' : hasType(activity, 'Update') ? 'acl:Update' : 'acl:Delete'
+          ]);
           let resourceTypes;
 
           if (hasType(activity, 'Create')) {

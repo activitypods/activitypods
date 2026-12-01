@@ -356,7 +356,6 @@ describe('Test delegation features', () => {
       podProvider.call('triplestore.insert', {
         resource: resource.replace(/interop:(\w+)/g, '<http://www.w3.org/ns/solid/interop#$1>'),
         contentType: MIME_TYPES.TURTLE,
-        webId: 'system',
         dataset
       });
 
@@ -419,7 +418,6 @@ describe('Test delegation features', () => {
         SELECT ?grantUri WHERE { ?grantUri a interop:DelegatedAccessGrant ; interop:grantee <${craig.id}> }
       `,
       accept: MIME_TYPES.JSON,
-      webId: 'system',
       dataset: 'alice'
     });
     expect(issuedGrants).toHaveLength(1);

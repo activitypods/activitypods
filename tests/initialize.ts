@@ -63,7 +63,6 @@ const clearSettingsDataset = (dataset: any) =>
     `,
     headers: {
       'Content-Type': 'application/sparql-update',
-      'X-SemappsUser': 'system',
       Authorization: jenaAuthorization
     }
   });
@@ -175,6 +174,26 @@ const initializeAppServer = async (
         actorsKeyPairsDir: null
       },
       ontologies: [interop, oidc, apods, notify],
+      jsonld: {
+        cachedContextFiles: [
+          {
+            uri: 'https://www.w3.org/ns/activitystreams',
+            file: path.resolve(__dirname, '../pod-provider/backend/config/context-as.json')
+          },
+          {
+            uri: 'https://w3id.org/security/multikey/v1',
+            file: path.resolve(__dirname, '../pod-provider/backend/config/context-multikey.json')
+          },
+          {
+            uri: 'https://www.w3.org/ns/solid/oidc-context.jsonld',
+            file: path.resolve(__dirname, '../pod-provider/backend/config/context-oidc.json')
+          },
+          {
+            uri: 'https://www.w3.org/ns/solid/notifications-context/v1',
+            file: path.resolve(__dirname, '../pod-provider/backend/config/context-notifications.json')
+          }
+        ]
+      },
       activitypub: {
         queueServiceUrl
       },
@@ -238,14 +257,12 @@ const createActor = async (podProvider: any, username = 'alice') => {
   await podProvider.call('triplestore.insert', {
     resource: defaultData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     dataset: username
   });
 
   await podProvider.call('triplestore.insert', {
     resource: aclData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     graphName: 'http://semapps.org/webacl',
     dataset: username
   });
@@ -253,7 +270,6 @@ const createActor = async (podProvider: any, username = 'alice') => {
   await podProvider.call('triplestore.insert', {
     resource: settingsData,
     contentType: MIME_TYPES.TURTLE,
-    webId: 'system',
     dataset: 'settings'
   });
 

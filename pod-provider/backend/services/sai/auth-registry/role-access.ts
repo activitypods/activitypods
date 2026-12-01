@@ -77,6 +77,7 @@ const RoleAccessSchema = {
             'interop:hasDataRegistration': grant['interop:hasDataRegistration'],
             'interop:hasDataInstance': grant['interop:hasDataInstance'],
             'interop:accessMode': grant['interop:accessMode'],
+            'interop:creatorAccessMode': grant['interop:creatorAccessMode'],
             'interop:scopeOfAuthorization': grant['interop:scopeOfGrant']
           },
           contentType: MIME_TYPES.JSON,
@@ -148,6 +149,7 @@ const RoleAccessSchema = {
         (authorization: any) =>
           authorization['interop:scopeOfAuthorization'] === grant['interop:scopeOfGrant'] &&
           arraysEqual(authorization['interop:accessMode'], grant['interop:accessMode']) &&
+          arraysEqual(authorization['interop:creatorAccessMode'], grant['interop:creatorAccessMode']) &&
           arraysEqual(authorization['interop:hasDataInstance'], grant['interop:hasDataInstance'])
       );
     },
@@ -179,6 +181,7 @@ const RoleAccessSchema = {
         (grant: any) =>
           grant['interop:scopeOfGrant'] === getScopeOfGrant(authorization) &&
           arraysEqual(grant['interop:accessMode'], authorization['interop:accessMode']) &&
+          arraysEqual(grant['interop:creatorAccessMode'], authorization['interop:creatorAccessMode']) &&
           arraysEqual(grant['interop:hasDataInstance'], authorization['interop:hasDataInstance']) &&
           isDelegationAllowed(grant) === isDelegationAllowed(authorization) &&
           `${grant['interop:delegationLimit'] ?? ''}` === `${authorization['interop:delegationLimit'] ?? ''}`

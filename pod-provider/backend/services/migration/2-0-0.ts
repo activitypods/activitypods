@@ -177,7 +177,6 @@ const Migration200Schema = {
               ?collectionUri a as:Collection
             }
           `,
-          webId: 'system',
           dataset
         });
       }
@@ -352,8 +351,7 @@ const Migration200Schema = {
               INSERT { ?s a <https://mutual-aid.app/ns/core#${type}> . }
               WHERE { ?s a <http://virtual-assembly.org/ontologies/pair-mp#${type}> . }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
         }
 
@@ -404,8 +402,7 @@ const Migration200Schema = {
                 ?s a ?type . 
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           // Prevent maid:Offer to be in the pair:hasType
@@ -418,8 +415,7 @@ const Migration200Schema = {
                 ?s pair:hasType maid:Offer
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           await ctx.call('triplestore.update', {
@@ -438,8 +434,7 @@ const Migration200Schema = {
                 ?s a ?type . 
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           // Prevent maid:Request to be in the pair:hasType
@@ -452,8 +447,7 @@ const Migration200Schema = {
                 ?s pair:hasType maid:Request
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
         }
       }
@@ -483,8 +477,7 @@ const Migration200Schema = {
                 BIND(URI(REPLACE(STR(?format), "https://data.welcometomyplace.org/formats", "https://welcometomyplace.org/api", "i")) AS ?newFormat)
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
         }
       }
@@ -514,8 +507,7 @@ const Migration200Schema = {
                 BIND(URI(REPLACE(STR(?format), "https://data.bienvenuechezmoi.org/formats", "https://bienvenuechezmoi.org/api", "i")) AS ?newFormat)
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
         }
       }

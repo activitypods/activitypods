@@ -17,11 +17,21 @@ export const SPECIAL_RIGHTS = {
 
 export type SpecialRight = keyof typeof SPECIAL_RIGHTS;
 
-export const ACCESS_MODES = ['acl:Read', 'acl:Write', 'acl:Append', 'acl:Control'];
+export const ACCESS_MODES = [
+  'acl:Read',
+  'acl:Write',
+  'acl:Append',
+  'acl:Control',
+  'acl:Create',
+  'acl:Update',
+  'acl:Delete'
+];
 
 export interface ShapeTreeNeed {
   shapeTreeUri: string;
   accessMode: string | string[];
+  /** What the user may do on the data they created */
+  creatorAccessMode?: string | string[];
   preferredScope?: string;
 }
 
@@ -69,6 +79,12 @@ const validate = (manifest: any): string[] => {
           const modes = [need?.accessMode].flat();
           if (!modes.length || !modes.every(mode => ACCESS_MODES.includes(mode))) {
             errors.push(`Invalid accessMode for ${need?.shapeTreeUri}`);
+          }
+          if (need?.creatorAccessMode !== undefined) {
+            const creatorModes = [need.creatorAccessMode].flat();
+            if (!creatorModes.length || !creatorModes.every(mode => ACCESS_MODES.includes(mode))) {
+              errors.push(`Invalid creatorAccessMode for ${need?.shapeTreeUri}`);
+            }
           }
         }
       }

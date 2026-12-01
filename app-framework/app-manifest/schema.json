@@ -62,12 +62,20 @@
                   { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/accessMode" } }
                 ]
               },
+              "creatorAccessMode": {
+                "oneOf": [
+                  { "$ref": "#/definitions/accessMode" },
+                  { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/accessMode" } }
+                ]
+              },
               "preferredScope": { "type": "string" }
             }
           }
         ]
       }
     },
-    "accessMode": { "enum": ["acl:Read", "acl:Write", "acl:Append", "acl:Control"] }
+    "accessMode": {
+      "enum": ["acl:Read", "acl:Write", "acl:Append", "acl:Control", "acl:Create", "acl:Update", "acl:Delete"]
+    }
   }
 }

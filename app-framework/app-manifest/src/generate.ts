@@ -21,6 +21,7 @@ const NEED_CONTEXT = {
   type: '@type',
   'interop:registeredShapeTree': { '@type': '@id' },
   'interop:accessMode': { '@type': '@id' },
+  'interop:creatorAccessMode': { '@type': '@id' },
   'interop:accessNecessity': { '@type': '@id' },
   'interop:preferredScope': { '@type': '@id' }
 };
@@ -102,8 +103,16 @@ export const generateDocuments = (
       .filter((need): need is ShapeTreeNeed => !isSpecialRight(need))
       .map(need => {
         const accessMode = [need.accessMode].flat().sort();
+        const creatorAccessMode = need.creatorAccessMode ? [need.creatorAccessMode].flat().sort() : undefined;
         const preferredScope = need.preferredScope ?? 'interop:All';
-        const path = `access-needs/need-${hash([need.shapeTreeUri, accessMode, necessity, preferredScope])}.json`;
+        // The URIs of the existing needs must not change
+        const path = `access-needs/need-${hash([
+          need.shapeTreeUri,
+          accessMode,
+          necessity,
+          preferredScope,
+          ...(creatorAccessMode ? [creatorAccessMode] : [])
+        ])}.json`;
         documents[path] = {
           '@context': NEED_CONTEXT,
           '@id': url(path),
@@ -111,6 +120,7 @@ export const generateDocuments = (
           type: 'interop:AccessNeed',
           'interop:registeredShapeTree': need.shapeTreeUri,
           'interop:accessMode': accessMode,
+          ...(creatorAccessMode && { 'interop:creatorAccessMode': creatorAccessMode }),
           'interop:accessNecessity': NECESSITIES[necessity],
           'interop:preferredScope': preferredScope
         };

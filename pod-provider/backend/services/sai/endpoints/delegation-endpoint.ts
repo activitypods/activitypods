@@ -94,6 +94,9 @@ const DelegationEndpointSchema = {
           ) ||
           !arrayOf(delegatedGrant['interop:accessMode']).every(mode =>
             arrayOf(originalGrant['interop:accessMode']).includes(mode)
+          ) ||
+          !arrayOf(delegatedGrant['interop:creatorAccessMode']).every(mode =>
+            arrayOf(originalGrant['interop:creatorAccessMode']).includes(mode)
           )
         ) {
           throw new MoleculerError('Delegated grant does not match original grant', 400, 'BAD REQUEST');

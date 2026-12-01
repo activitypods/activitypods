@@ -39,7 +39,12 @@ const AuthorizationEndpointSchema = {
         const { resource: resourceUri, shapeTree: shapeTreeUri } = ctx.params;
 
         const podOwner = await this.getPodOwner(ctx, resourceUri, shapeTreeUri);
-        const { isGroup, delegateModes } = await this.checkAccess(ctx, podOwner, resourceUri, shapeTreeUri);
+        const { isGroup, delegateModes, delegateCreatorModes } = await this.checkAccess(
+          ctx,
+          podOwner,
+          resourceUri,
+          shapeTreeUri
+        );
 
         const authorizations = resourceUri
           ? await ctx.call('access-authorizations.listForSingleResource', { resourceUri, webId: podOwner })
@@ -49,10 +54,13 @@ const AuthorizationEndpointSchema = {
           ...(resourceUri ? { resourceUri } : { shapeTreeUri }),
           ...(isGroup && (await this.getGrantees(ctx, podOwner))),
           // The rights the user may give, if they are not an admin
-          ...(delegateModes && { delegateModes }),
+          ...(delegateModes && { delegateModes, delegateCreatorModes }),
           authorizations: authorizations.map((authorization: any) => ({
             grantee: expandPublicGrantee(authorization['interop:grantee']),
             accessModes: arrayOf(authorization['interop:accessMode']),
+            ...(arrayOf(authorization['interop:creatorAccessMode']).length > 0 && {
+              creatorAccessModes: arrayOf(authorization['interop:creatorAccessMode'])
+            }),
             ...(isTrue(authorization['interop:delegationAllowed']) && { delegationAllowed: true })
           }))
         };
@@ -71,13 +79,18 @@ const AuthorizationEndpointSchema = {
         }));
 
         const podOwner = await this.getPodOwner(ctx, resourceUri, shapeTreeUri);
-        const { isGroup, delegateModes } = await this.checkAccess(ctx, podOwner, resourceUri, shapeTreeUri);
+        const { isGroup, delegateModes, delegateCreatorModes } = await this.checkAccess(
+          ctx,
+          podOwner,
+          resourceUri,
+          shapeTreeUri
+        );
 
         // The data of a group can only be shared with its roles and its members
         if (isGroup) {
           const { roles, members } = await this.getGrantees(ctx, podOwner);
           const allowedGrantees = [...roles.map((role: any) => role.uri), ...members];
-          for (const { grantee, accessModes } of authorizations) {
+          for (const { grantee, accessModes, creatorAccessModes } of authorizations) {
             if (!allowedGrantees.includes(grantee) && !getPublicAgentClass(grantee))
               throw403(`${grantee} is neither a role nor a member of the group`);
 
@@ -86,14 +99,17 @@ const AuthorizationEndpointSchema = {
               if (getPublicAgentClass(grantee)) throw403('Only the admins can make the data of the group public');
               if (roles.some((role: any) => role.uri === grantee && role.isAdmin))
                 throw403('The access of the admins cannot be changed');
-              if (arrayOf(accessModes).some((mode: string) => !delegateModes.includes(mode)))
+              if (
+                arrayOf(accessModes).some((mode: string) => !delegateModes.includes(mode)) ||
+                arrayOf(creatorAccessModes).some((mode: string) => !delegateCreatorModes.includes(mode))
+              )
                 throw403('You cannot give more rights than yours');
             }
           }
         }
 
-        for (const { grantee, accessModes, delegationAllowed } of authorizations) {
-          const params: any = { resourceUri, shapeTreeUri, grantee, accessModes, webId: podOwner };
+        for (const { grantee, accessModes, creatorAccessModes, delegationAllowed } of authorizations) {
+          const params: any = { resourceUri, shapeTreeUri, grantee, accessModes, creatorAccessModes, webId: podOwner };
           // The grantee may share the data further
           if (delegationAllowed && !getPublicAgentClass(grantee)) params.delegationAllowed = true;
           if (accessModes.length > 0) {
@@ -140,7 +156,7 @@ const AuthorizationEndpointSchema = {
       podOwner,
       resourceUri,
       shapeTreeUri
-    ): Promise<{ isGroup: boolean; delegateModes?: string[] }> {
+    ): Promise<{ isGroup: boolean; delegateModes?: string[]; delegateCreatorModes?: string[] }> {
       const { webId } = ctx.meta;
 
       const account = await ctx.call('auth.account.findByWebId', { webId: podOwner });
@@ -163,7 +179,11 @@ const AuthorizationEndpointSchema = {
       const grant = await this.findDelegationGrant(ctx, webId, podOwner, resourceUri, shapeTreeUri);
       ctx.meta.dataset = account.username;
       if (!grant) throw403('You need the interop:ManageAccess right on this group, or the right to share this data');
-      return { isGroup: true, delegateModes: arrayOf(grant['interop:accessMode']) };
+      return {
+        isGroup: true,
+        delegateModes: arrayOf(grant['interop:accessMode']),
+        delegateCreatorModes: arrayOf(grant['interop:creatorAccessMode'])
+      };
     },
     // A grant given by the group to the user, allowing to share this data.
     // It is found in the pod of the group, as the user may be on another server.

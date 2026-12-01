@@ -165,7 +165,9 @@ const add = async (search?: string) => {
 const describe = (need: AccessNeed) =>
   isSpecialRight(need)
     ? `${need}: ${rightLabel(need)}`
-    : `${shortName(need.shapeTreeUri)}: ${[need.accessMode].flat().join(', ')}`;
+    : `${shortName(need.shapeTreeUri)}: ${[need.accessMode].flat().join(', ')}${
+        need.creatorAccessMode ? ` (creator: ${[need.creatorAccessMode].flat().join(', ')})` : ''
+      }`;
 
 const allNeeds = (manifest: AppManifest) =>
   (['required', 'optional'] as Necessity[]).flatMap(necessity =>

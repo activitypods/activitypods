@@ -1,8 +1,8 @@
 services:
-  fuseki_test:
-    image: semapps/jena-fuseki-webacl
+  oxigraph_test:
+    image: activitypods/oxigraph:1
     volumes:
-      - ./data/fuseki_test:/fuseki:z
+      - ./data/oxigraph_test:/data:z
     ports:
       - '3040:3030'
     expose:
@@ -26,7 +26,7 @@ services:
       context: .
       dockerfile: ./docker/backend.dockerfile
     depends_on:
-      - fuseki_test
+      - oxigraph_test
       - redis
     restart: always
     expose:
@@ -35,7 +35,7 @@ services:
       - '3000:3000'
     environment:
       NODE_ENV: test
-      SEMAPPS_SPARQL_ENDPOINT: http://fuseki_test:3030/
+      SEMAPPS_TRIPLESTORE_URL: http://oxigraph_test:3030/
       SEMAPPS_QUEUE_SERVICE_URL: redis://redis:6379/11
       SEMAPPS_REDIS_TRANSPORTER_URL: redis://redis:6379/12
       SEMAPPS_REDIS_OIDC_PROVIDER_URL: redis://redis:6379/13
@@ -67,7 +67,7 @@ services:
     image: mguihal/tripleadmin
     container_name: tripleadmin
     depends_on:
-      - fuseki_test
+      - oxigraph_test
     ports:
       - '3033:3033'
     extra_hosts:

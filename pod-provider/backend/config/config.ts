@@ -24,11 +24,11 @@ export const AVAILABLE_LOCALES = process.env.SEMAPPS_AVAILABLE_LOCALES.split(','
 export const DEFAULT_LOCALE = process.env.SEMAPPS_DEFAULT_LOCALE;
 export const ENABLE_GROUPS = process.env.SEMAPPS_ENABLE_GROUPS === 'true';
 export const MAPBOX_ACCESS_TOKEN = process.env.SEMAPPS_MAPBOX_ACCESS_TOKEN;
-export const SPARQL_ENDPOINT = process.env.SEMAPPS_SPARQL_ENDPOINT;
-export const JENA_USER = process.env.SEMAPPS_JENA_USER;
-export const JENA_PASSWORD = process.env.SEMAPPS_JENA_PASSWORD;
-export const FUSEKI_BASE = process.env.SEMAPPS_FUSEKI_BASE;
-export const TRIPLESTORE_TYPE = process.env.SEMAPPS_TRIPLESTORE_TYPE || 'fuseki';
+// The previous names are still accepted. They come first, since the new ones have default values in .env
+export const TRIPLESTORE_URL = process.env.SEMAPPS_SPARQL_ENDPOINT || process.env.SEMAPPS_TRIPLESTORE_URL;
+export const TRIPLESTORE_USER = process.env.SEMAPPS_JENA_USER || process.env.SEMAPPS_TRIPLESTORE_USER;
+export const TRIPLESTORE_PASSWORD = process.env.SEMAPPS_JENA_PASSWORD || process.env.SEMAPPS_TRIPLESTORE_PASSWORD;
+export const TRIPLESTORE_DIR = process.env.SEMAPPS_FUSEKI_BASE || process.env.SEMAPPS_TRIPLESTORE_DIR;
 export const REDIS_CACHE_URL = process.env.SEMAPPS_REDIS_CACHE_URL;
 export const REDIS_TRANSPORTER_URL = process.env.SEMAPPS_REDIS_TRANSPORTER_URL;
 export const QUEUE_SERVICE_URL = process.env.SEMAPPS_QUEUE_SERVICE_URL;

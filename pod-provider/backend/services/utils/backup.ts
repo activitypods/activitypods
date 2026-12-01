@@ -8,14 +8,14 @@ const Schema = {
   mixins: [BackupService],
   settings: {
     localServer: {
-      fusekiBase: CONFIG.FUSEKI_BASE,
+      triplestoreDir: CONFIG.TRIPLESTORE_DIR,
       otherDirsPaths: {
         jwt: path.resolve(__dirname, '../../jwt'),
         uploads: path.resolve(__dirname, '../../uploads')
       }
     },
     copyMethod: CONFIG.BACKUP_COPY_METHOD,
-    deleteFusekiBackupsAfterCopy: true,
+    deleteTriplestoreBackupsAfterCopy: true,
     remoteServer: {
       path: CONFIG.BACKUP_SERVER_PATH,
       host: CONFIG.BACKUP_SERVER_HOST,

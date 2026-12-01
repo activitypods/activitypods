@@ -4,7 +4,7 @@ This directory contains code to automatically test ActivityPods' [Pod provider](
 
 ## Launch the Pod provider
 
-Before running the tests, you need to launch the Pod provider, as well as various tools such as Jena Fuseki, Redis and Mailcatcher. The tests will run in an independent process and connect to the Pod provider [thanks to Moleculer networking abilities](https://moleculer.services/docs/0.14/networking). You will be able to interact with the ServiceBroker of the Pod provider, call any services, etc.
+Before running the tests, you need to launch the Pod provider, as well as various tools such as Oxigraph, Redis and Mailcatcher. The tests will run in an independent process and connect to the Pod provider [thanks to Moleculer networking abilities](https://moleculer.services/docs/0.14/networking). You will be able to interact with the ServiceBroker of the Pod provider, call any services, etc.
 
 There are two methods for launching the Pod provider for tests:
 
@@ -12,9 +12,9 @@ There are two methods for launching the Pod provider for tests:
 
 Call `make start-test` from the `/pod-provider` directory to start all Docker containers, except the Pod provider container.
 
-Call `yarn run test` from the `/pod-provider/backend` directory. This will use the `.env.test` file to start the Pod provider with the Jena Fuseki and Redis dataset (it is not the same one as if you run `yarn run dev`)
+Call `yarn run test` from the `/pod-provider/backend` directory. This will use the `.env.test` file to start the Pod provider with the Oxigraph and Redis datasets (they are not the same ones as if you run `yarn run dev`)
 
-It also starts a second Pod provider on port 3010 (logs prefixed with `[server2]`), needed by multi-server tests. It uses the same Jena Fuseki and Redis, with its own settings dataset, Redis databases and Moleculer namespace. Usernames must be different on both servers, as datasets are named after them.
+It also starts a second Pod provider on port 3010 (logs prefixed with `[server2]`), needed by multi-server tests. It uses the same Oxigraph and Redis, with its own settings dataset, Redis databases and Moleculer namespace. Usernames must be different on both servers, as datasets are named after them.
 
 Advantages:
 
@@ -88,13 +88,13 @@ BENCH_NUM_RESOURCES=200 BENCH_RUNS=3 yarn run bench ldp-container // Run a speci
 
 The available settings are described at the top of each benchmark. The results are printed as a table at the end.
 
-Benchmarks are heavy: limit the memory of Jena Fuseki (e.g. `docker run --memory 2g ...`), otherwise its JVM may use up to 65% of the RAM of your machine. Start the Pod provider without `SEMAPPS_REDIS_CACHE_URL` to measure without cache.
+Start the Pod provider without `SEMAPPS_REDIS_CACHE_URL` to measure without cache.
 
 ## Data visualization tools
 
 There are several tools that can help to explore the data that are produced during the tests. These data are cleared at the beginning of every test suites, but not at the end. So if you run a single test suite, all data will be here.
 
-- Jena Fuseki: Go to http://localhost:3040 and you will be able to explore the various datasets.
+- TripleAdmin: Go to http://localhost:3033 and you will be able to explore the various datasets of Oxigraph.
 - Mailcatcher: Go to http://localhost:1080 and you will see the mails that have been set
 - Arena: Go to http://localhost:4567 and you will see the jobs that have been run. Of particular interest are the jobs in the `processInbox` and `processOutbox` which lets you see the various activities that have been sent and received.
 
@@ -103,7 +103,7 @@ Finally, you can have a look at the log produced by the Pod provider.
 ## Restrictions
 
 - You should consider the Pod provider as a whole software to play with. You can, in theory, add other services, destroy services, but we don't recommend it as it may have unwanted effects on other tests (in that case, you should probably stop and restart the ServiceBroker)
-- Before running any test suite, Jest will clear all Jena Fuseki datasets, Redis databases, but it will not restart the PodProvider to increase speed. So you should avoid keeping information in memory (with the `this` variable) as it will not be cleared on the next.
+- Before running any test suite, Jest will clear all Oxigraph datasets, Redis databases, but it will not restart the PodProvider to increase speed. So you should avoid keeping information in memory (with the `this` variable) as it will not be cleared on the next.
   - To increase performance, prefer to use the builtin [Moleculer caching features](https://moleculer.services/docs/0.14/caching), which is not activated by default on tests.
   - If you cannot do without this in-memory information, you can create an action (eg. `clearCache`) and call it from within the `connectPodProvider` function just after the broker start.
 - To communicate with the Pod provider, data are serialized as JSON and stored in a Redis database. So you cannot (inside the tests), call an action or emit an event with a function or non-serializable objects. And indeed it is a bad practice in Moleculer, even if it works for local actions and events.

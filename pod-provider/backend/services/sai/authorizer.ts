@@ -39,7 +39,7 @@ const SaiAuthorizerSchema = {
     hasPermission: {
       async handler(ctx) {
         const { uri, mode, webId } = ctx.params;
-        const type: 'resource' | 'container' = ctx.params.type;
+        let type: 'resource' | 'container' = ctx.params.type;
         if (type !== 'resource' && type !== 'container') return undefined;
         if (!GRANTED_MODES[mode] || !isValidIri(uri)) return undefined;
 
@@ -53,12 +53,15 @@ const SaiAuthorizerSchema = {
         const creator = webId === ctx.meta.clientId ? ctx.meta.webId : webId !== 'anon' && webId;
 
         let dataRegistrationUri;
-        if (type === 'container') {
-          dataRegistrationUri = uri;
-        } else {
+        if (type === 'resource') {
           dataRegistrationUri = await ctx.call('data-registrations.getUriByResourceUri', { resourceUri: uri });
-          if (!dataRegistrationUri) return undefined;
+          // Some callers don't know if the URI is a container
+          if (!dataRegistrationUri) {
+            if (!(await this.isDataRegistration(ctx, uri))) return undefined;
+            type = 'container';
+          }
         }
+        if (type === 'container') dataRegistrationUri = uri;
 
         const podUri = getWebIdFromUri(uri);
 
@@ -107,6 +110,18 @@ const SaiAuthorizerSchema = {
           dataset: getDatasetFromUri(uri)
         });
       }
+    }
+  },
+  methods: {
+    async isDataRegistration(ctx, uri) {
+      return await ctx.call('triplestore.query', {
+        query: `
+          PREFIX interop: <http://www.w3.org/ns/solid/interop#>
+          ASK WHERE { <${uri}> a interop:DataRegistration }
+        `,
+        accept: MIME_TYPES.JSON,
+        dataset: getDatasetFromUri(uri)
+      });
     }
   }
 } satisfies ServiceSchema;

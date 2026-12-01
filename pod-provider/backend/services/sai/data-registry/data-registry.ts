@@ -93,7 +93,7 @@ const DataRegistrySchema = {
     after: {
       async post(ctx, res) {
         // Attach the registry to the registry set
-        const registrySetUri = await ctx.call('registry-set.getResourceUri', { webId: ctx.params.webId });
+        const registrySetUri = await ctx.call('registry-set.waitForResourceCreation', { webId: ctx.params.webId });
         await ctx.call('registry-set.patch', {
           resourceUri: registrySetUri,
           triplesToAdd: [

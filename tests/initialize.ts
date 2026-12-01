@@ -25,11 +25,11 @@ const logger = {
   }
 };
 
-const jenaAuthorization = `Basic ${Buffer.from(`${CONFIG.JENA_USER}:${CONFIG.JENA_PASSWORD}`).toString('base64')}`;
+const triplestoreAuthorization = `Basic ${Buffer.from(`${CONFIG.TRIPLESTORE_USER}:${CONFIG.TRIPLESTORE_PASSWORD}`).toString('base64')}`;
 
 const listDatasets = async () => {
-  const response = await fetch(`${CONFIG.SPARQL_ENDPOINT}$/datasets`, {
-    headers: { Authorization: jenaAuthorization }
+  const response = await fetch(`${CONFIG.TRIPLESTORE_URL}$/datasets`, {
+    headers: { Authorization: triplestoreAuthorization }
   });
 
   if (response.ok) {
@@ -40,18 +40,18 @@ const listDatasets = async () => {
 };
 
 const clearDataset = (dataset: any) =>
-  fetch(`${CONFIG.SPARQL_ENDPOINT + dataset}/update`, {
+  fetch(`${CONFIG.TRIPLESTORE_URL + dataset}/update`, {
     method: 'POST',
     body: 'update=CLEAR+ALL', // DROP+ALL is not working with WebACL datasets !
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: jenaAuthorization
+      Authorization: triplestoreAuthorization
     }
   });
 
 // Delete all data except special endpoints
 const clearSettingsDataset = (dataset: any) =>
-  fetch(`${CONFIG.SPARQL_ENDPOINT + dataset}/update`, {
+  fetch(`${CONFIG.TRIPLESTORE_URL + dataset}/update`, {
     method: 'POST',
     body: `
       DELETE {
@@ -63,7 +63,7 @@ const clearSettingsDataset = (dataset: any) =>
     `,
     headers: {
       'Content-Type': 'application/sparql-update',
-      Authorization: jenaAuthorization
+      Authorization: triplestoreAuthorization
     }
   });
 
@@ -73,7 +73,7 @@ const clearRedisDb = async (redisUrl: any) => {
   redisClient.disconnect();
 };
 
-// The second Pod provider, used by multi-server tests, shares the same Fuseki and Redis with other datasets and databases.
+// The second Pod provider, used by multi-server tests, shares the same triplestore and Redis with other datasets and databases.
 // The usernames must be different on both servers, as the datasets are named after them.
 // Redis pub/sub ignores the database number, so the brokers are separated by their namespace.
 const POD_PROVIDERS = [
@@ -164,10 +164,9 @@ const initializeAppServer = async (
       baseUrl,
       baseDir: path.resolve(__dirname),
       triplestore: {
-        url: CONFIG.SPARQL_ENDPOINT,
-        user: CONFIG.JENA_USER,
-        password: CONFIG.JENA_PASSWORD,
-        fusekiBase: CONFIG.FUSEKI_BASE,
+        url: CONFIG.TRIPLESTORE_URL,
+        user: CONFIG.TRIPLESTORE_USER,
+        password: CONFIG.TRIPLESTORE_PASSWORD,
         mainDataset
       },
       keys: {

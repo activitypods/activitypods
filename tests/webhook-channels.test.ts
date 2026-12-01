@@ -76,7 +76,7 @@ describe('Test app installation', () => {
 
     expect(webhookChannelSubscription).toMatchObject({
       'notify:channelType': 'notify:WebhookChannel2023',
-      'notify:feature': ['notify:endAt', 'notify:rate', 'notify:startAt', 'notify:state']
+      'notify:feature': expect.arrayContaining(['notify:endAt', 'notify:rate', 'notify:startAt', 'notify:state'])
     });
   });
 

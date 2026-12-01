@@ -1,9 +1,9 @@
 services:
-  fuseki:
-    image: semapps/jena-fuseki-webacl
-    container_name: fuseki
+  oxigraph:
+    image: activitypods/oxigraph:1
+    container_name: oxigraph
     volumes:
-      - ./data/fuseki:/fuseki:z
+      - ./data/oxigraph:/data:z
     ports:
       - '3030:3030'
     expose:
@@ -49,7 +49,7 @@ services:
     image: mguihal/tripleadmin
     container_name: tripleadmin
     depends_on:
-      - fuseki
+      - oxigraph
     ports:
       - '3033:3033'
     extra_hosts:

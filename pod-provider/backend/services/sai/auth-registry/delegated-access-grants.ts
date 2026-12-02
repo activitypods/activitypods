@@ -6,7 +6,7 @@ import AccessGrantsMixin from '../../../mixins/access-grants.ts';
 import QueueService from 'moleculer-bull';
 import { ServiceSchema } from 'moleculer';
 import * as CONFIG from '../../../config/config.ts';
-import { arraysEqual } from '../../../utils.ts';
+import { arraysEqual, intersectModes } from '../../../utils.ts';
 import { getScopeOfGrant } from './access-grants.ts';
 
 const scopeAllJobOptions = {
@@ -467,14 +467,13 @@ const DelegatedAccessGrantsSchema = {
                 'interop:hasDataInstance': authorization['interop:hasDataInstance']
               }),
               'interop:accessMode': isFromRegistry
-                ? arrayOf(authorization['interop:accessMode']).filter(mode =>
-                    arrayOf(grant['interop:accessMode']).includes(mode)
-                  )
+                ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
                 : authorization['interop:accessMode'],
               'interop:creatorAccessMode': isFromRegistry
-                ? arrayOf(authorization['interop:creatorAccessMode']).filter(mode =>
-                    arrayOf(grant['interop:creatorAccessMode']).includes(mode)
-                  )
+                ? intersectModes(arrayOf(authorization['interop:creatorAccessMode']), [
+                    ...arrayOf(grant['interop:accessMode']),
+                    ...arrayOf(grant['interop:creatorAccessMode'])
+                  ])
                 : authorization['interop:creatorAccessMode'],
               'interop:derivedFromRoleRegistration': authorization['interop:derivedFromRoleRegistration'],
               'interop:delegationAllowed': delegationAllowed ? true : undefined,

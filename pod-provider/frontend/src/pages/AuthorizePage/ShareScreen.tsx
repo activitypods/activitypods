@@ -27,7 +27,9 @@ import {
   TextField,
   Dialog,
   DialogTitle,
-  DialogContent
+  DialogContent,
+  Tooltip,
+  Typography
 } from '@mui/material';
 import { useContainerByUri, useCompactPredicate } from '@semapps/semantic-data-provider';
 import ShareIcon from '@mui/icons-material/Share';
@@ -36,23 +38,41 @@ import PublicIcon from '@mui/icons-material/Public';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SimpleBox from '../../layout/SimpleBox';
 import Header from '../../common/Header';
 import useResource from '../../hooks/useResource';
 import useRoleLabel from '../../hooks/useRoleLabel';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
-import { arrayOf, formatUsername, isGroupActor, withoutOwnerRole } from '../../utils';
+import { arrayOf, formatUsername, getRights, isGroupActor, withoutOwnerRole, Rights } from '../../utils';
 
-// Writing and sharing imply reading
-type Access = { read?: boolean; write?: boolean; share?: boolean };
+// All the rights imply reading
+type Access = Partial<Rights> & { share?: boolean };
 type Right = keyof Access;
-const RIGHTS: Right[] = ['read', 'write', 'share'];
+const RIGHTS: Right[] = ['read', 'create', 'update', 'delete', 'share'];
+const FULL_ACCESS: Access = { read: true, create: true, update: true, delete: true, share: true };
 
-const toAccess = (accessModes: string[], delegationAllowed?: boolean): Access => ({
-  read: accessModes.length > 0,
-  write: accessModes.includes('acl:Write'),
+const toAccess = (accessModes: string[], onContainer: boolean, delegationAllowed?: boolean): Access => ({
+  ...getRights(accessModes, onContainer),
   share: !!delegationAllowed && accessModes.length > 0
 });
+
+// Who may create resources may also update and delete them
+const CREATOR_MODES = ['acl:Update', 'acl:Delete'];
+
+const toModes = (access: Access = {}) => {
+  if (!access.read) return { accessModes: [], creatorAccessModes: [] };
+  const accessModes = [
+    'acl:Read',
+    ...(access.create ? ['acl:Create'] : []),
+    ...(access.update ? ['acl:Update'] : []),
+    ...(access.delete ? ['acl:Delete'] : [])
+  ];
+  return {
+    accessModes,
+    creatorAccessModes: access.create ? CREATOR_MODES.filter(mode => !accessModes.includes(mode)) : []
+  };
+};
 
 const toggleRight = (access: Access = {}, right: Right): Access => {
   const value = !access[right];
@@ -65,7 +85,8 @@ const sameAccess = (a: Access = {}, b: Access = {}) => RIGHTS.every(right => !!a
 // The authorizations are managed by the server of the data owner, which may be another one (e.g. a remote group).
 // The data provider reaches it through the proxy of the user's Pod.
 const getAuthorizationsEndpoint = (ownerUri?: string | null) => {
-  const serverUrl = !ownerUri || ownerUri.startsWith(CONFIG.BACKEND_URL) ? CONFIG.BACKEND_URL : new URL(ownerUri).origin;
+  const serverUrl =
+    !ownerUri || ownerUri.startsWith(CONFIG.BACKEND_URL) ? CONFIG.BACKEND_URL : new URL(ownerUri).origin;
   return urlJoin(serverUrl, '.auth-agent/authorizations');
 };
 
@@ -211,12 +232,12 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
         const currentAccess = Object.fromEntries([
           ...json.authorizations.map((auth: any) => [
             auth.grantee,
-            toAccess(arrayOf(auth.accessModes), auth.delegationAllowed)
+            toAccess(arrayOf(auth.accessModes), !resourceUri, auth.delegationAllowed)
           ]),
           // The admins have full access to all the data of the group, which can't be changed
           ...(json.roles || [])
             .filter((role: any) => role.isAdmin)
-            .map((role: any) => [role.uri, { read: true, write: true, share: true }])
+            .map((role: any) => [role.uri, { ...FULL_ACCESS, create: !resourceUri }])
         ]);
         setAuthorizations(json);
         setInitialAccess(currentAccess);
@@ -236,7 +257,7 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
           ...(resourceUri ? { resourceUri } : { shapeTreeUri, podOwner }),
           authorizations: changed.map(grantee => ({
             grantee,
-            accessModes: access[grantee]?.read ? ['acl:Read', ...(access[grantee].write ? ['acl:Write'] : [])] : [],
+            ...toModes(access[grantee]),
             delegationAllowed: !!access[grantee]?.share
           }))
         })
@@ -254,17 +275,19 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
         resourceName: (labelPredicate && resource?.[labelPredicate]) || resource?.name || ''
       });
 
-  return { authorizations, grantees, access, setAccess, onShare, text, isGroup };
+  return { authorizations, grantees, access, setAccess, onShare, text, isGroup, onContainer: !resourceUri };
 };
 
 // The rights of a grantee, changed through a menu
 const AccessMenu = ({
   access,
   rights,
+  onContainer,
   onChange
 }: {
   access?: Access;
   rights: Right[];
+  onContainer: boolean;
   onChange: (access: Access) => void;
 }) => {
   const translate = useTranslate();
@@ -278,7 +301,19 @@ const AccessMenu = ({
         {rights.map(right => (
           <MenuItem key={right} onClick={() => onChange(toggleRight(access, right))} sx={{ minHeight: 44 }}>
             <ListItemIcon>{access?.[right] && <CheckIcon fontSize="small" />}</ListItemIcon>
-            {translate(`app.share.${right}`)}
+            {translate(
+              onContainer && right !== 'read' && right !== 'share' ? `app.share.${right}_items` : `app.share.${right}`
+            )}
+            {/* Touch screens cannot show the tooltip */}
+            {right === 'create' && (
+              <Tooltip title={translate('app.share.create_info')}>
+                <InfoOutlinedIcon
+                  fontSize="small"
+                  color="action"
+                  sx={{ ml: 1, '@media (hover: none)': { display: 'none' } }}
+                />
+              </Tooltip>
+            )}
           </MenuItem>
         ))}
         {access?.read && <Divider />}
@@ -301,13 +336,18 @@ const AccessMenu = ({
 
 const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) => {
   const translate = useTranslate();
-  const { authorizations, grantees, access, setAccess, isGroup } = form;
+  const { authorizations, grantees, access, setAccess, isGroup, onContainer } = form;
 
   if (!authorizations) return null;
 
   // A member allowed to share the data cannot give more than their own rights, nor make it public
   const delegateModes: string[] | undefined = authorizations.delegateModes;
-  const rights = RIGHTS.filter(right => right !== 'write' || !delegateModes || delegateModes.includes('acl:Write'));
+  const delegateRights = delegateModes && getRights(delegateModes, onContainer);
+  const rights = RIGHTS.filter(
+    right =>
+      (right !== 'create' || onContainer) &&
+      (!delegateRights || right === 'read' || right === 'share' || delegateRights[right])
+  );
   const summary = (granteeAccess?: Access) =>
     granteeAccess?.read
       ? RIGHTS.filter(right => granteeAccess[right])
@@ -360,6 +400,7 @@ const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) =
                 <AccessMenu
                   access={access[uri]}
                   rights={rights.filter(right => right !== 'share')}
+                  onContainer={onContainer}
                   onChange={setGranteeAccess(uri)}
                 />
               }
@@ -377,7 +418,12 @@ const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) =
             secondaryAction={
               // The access of the admins cannot be changed
               !grantee.isAdmin && (
-                <AccessMenu access={access[grantee.uri]} rights={rights} onChange={setGranteeAccess(grantee.uri)} />
+                <AccessMenu
+                  access={access[grantee.uri]}
+                  rights={rights}
+                  onContainer={onContainer}
+                  onChange={setGranteeAccess(grantee.uri)}
+                />
               )
             }
           >
@@ -385,8 +431,15 @@ const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) =
               <GranteeAvatar grantee={grantee} />
             </ListItemAvatar>
             <ListItemText
-              primary={grantee.label}
-              secondary={[grantee.secondary, summary(access[grantee.uri])].filter(Boolean).join(' · ')}
+              primary={
+                <Box display="flex" alignItems="baseline" gap={1}>
+                  {grantee.label}
+                  <Typography variant="body2" color="text.secondary" noWrap>
+                    {grantee.secondary}
+                  </Typography>
+                </Box>
+              }
+              secondary={summary(access[grantee.uri])}
               sx={{ pr: 5 }}
             />
           </ListItem>

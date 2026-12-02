@@ -1,24 +1,7 @@
 import { getWebIdFromUri, getDatasetFromUri, isValidIri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
-
-// The access modes of the grants giving the requested mode
-// acl:Append is used to add triples to a resource, or to add a resource to a container
-const GRANTED_MODES: Record<string, { resource: string[]; container: string[] }> = {
-  'acl:Read': { resource: ['acl:Read'], container: ['acl:Read'] },
-  'acl:Append': {
-    resource: ['acl:Append', 'acl:Update', 'acl:Write'],
-    container: ['acl:Append', 'acl:Create', 'acl:Write']
-  },
-  'acl:Create': {
-    resource: ['acl:Create', 'acl:Append', 'acl:Write'],
-    container: ['acl:Create', 'acl:Append', 'acl:Write']
-  },
-  'acl:Update': { resource: ['acl:Update', 'acl:Write'], container: ['acl:Update', 'acl:Write'] },
-  'acl:Delete': { resource: ['acl:Delete', 'acl:Write'], container: ['acl:Delete', 'acl:Write'] },
-  'acl:Write': { resource: ['acl:Write'], container: ['acl:Write'] },
-  'acl:Control': { resource: ['acl:Control'], container: ['acl:Control'] }
-};
+import { GRANTED_MODES } from '../../utils.ts';
 
 const PUBLIC_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
 const AUTHENTICATED_AGENT = 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent';

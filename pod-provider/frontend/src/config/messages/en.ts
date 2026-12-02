@@ -164,7 +164,10 @@ export default {
       create: 'Create',
       update: 'Edit',
       delete: 'Delete',
-      write: 'Edit',
+      create_items: 'Create new items',
+      update_items: 'Edit existing items',
+      delete_items: 'Delete items',
+      create_info: 'Also allows to edit and delete the items one created',
       share: 'Share',
       edit: 'Edit the rights'
     },

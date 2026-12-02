@@ -211,6 +211,12 @@ describe('Test the authorization endpoint', () => {
     await update({ grantee: alice.id, accessModes: [] });
     await expect(getAuthorizations(alice, { resource: groupEvent2Uri })).resolves.toMatchObject({ authorizations: [] });
 
+    // The SAI modes are covered by acl:Write
+    await update({ grantee: alice.id, accessModes: ['acl:Read', 'acl:Update', 'acl:Delete'] });
+    const { authorizations } = await getAuthorizations(alice, { resource: groupEvent2Uri });
+    expect(authorizations[0].accessModes.sort()).toEqual(['acl:Delete', 'acl:Read', 'acl:Update']);
+    await update({ grantee: alice.id, accessModes: [] });
+
     // Within the limits of their own rights
     await expect(update({ grantee: alice.id, accessModes: ['acl:Read', 'acl:Control'] })).rejects.toMatchObject({
       code: 403

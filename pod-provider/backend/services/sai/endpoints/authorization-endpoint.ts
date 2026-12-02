@@ -2,7 +2,7 @@ import path from 'path';
 import { arrayOf, getId, getDatasetFromUri, getSlugFromUri } from '@semapps/ldp';
 import { throw400, throw403 } from '@semapps/middlewares';
 import { ServiceSchema } from 'moleculer';
-import { expandPublicGrantee, getPublicAgentClass } from '../../../utils.ts';
+import { expandPublicGrantee, getPublicAgentClass, isModeGranted } from '../../../utils.ts';
 
 // May be returned as a string by the triplestore
 const isTrue = (value: any) => `${value}` === 'true';
@@ -100,8 +100,10 @@ const AuthorizationEndpointSchema = {
               if (roles.some((role: any) => role.uri === grantee && role.isAdmin))
                 throw403('The access of the admins cannot be changed');
               if (
-                arrayOf(accessModes).some((mode: string) => !delegateModes.includes(mode)) ||
-                arrayOf(creatorAccessModes).some((mode: string) => !delegateCreatorModes.includes(mode))
+                arrayOf(accessModes).some((mode: string) => !isModeGranted(mode, delegateModes)) ||
+                arrayOf(creatorAccessModes).some(
+                  (mode: string) => !isModeGranted(mode, [...delegateModes, ...delegateCreatorModes!])
+                )
               )
                 throw403('You cannot give more rights than yours');
             }

@@ -163,7 +163,10 @@ export default {
       create: 'Créer',
       update: 'Modifier',
       delete: 'Supprimer',
-      write: 'Modifier',
+      create_items: 'Créer de nouveaux éléments',
+      update_items: 'Modifier les éléments existants',
+      delete_items: 'Supprimer des éléments',
+      create_info: "Permet aussi de modifier et supprimer les éléments qu'on a créés",
       share: 'Partager',
       edit: 'Modifier les droits'
     },

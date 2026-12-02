@@ -149,11 +149,33 @@ describe('Applications registered on a group, used by its members', () => {
     await waitForExpect(async () => {
       const grants = await getAppGrants(bob);
       expect(grants).toHaveLength(1);
-      expect(grants[0]).toMatchObject({ 'interop:grantedBy': bob.id, 'interop:scopeOfGrant': 'interop:AllFromRegistry' });
+      expect(grants[0]).toMatchObject({
+        'interop:grantedBy': bob.id,
+        'interop:scopeOfGrant': 'interop:AllFromRegistry'
+      });
     });
 
     const res = await fetchWithApp(bob, eventUri);
     expect(res.status).toBe(200);
+  });
+
+  test('An app requesting acl:Write gets the SAI modes given to the role', async () => {
+    await podProvider.call(
+      'access-authorizations.addForShapeTree',
+      {
+        shapeTreeUri: EVENT_SHAPE_TREE,
+        grantee: await getRoleUri('member'),
+        accessModes: ['acl:Read', 'acl:Create', 'acl:Update'],
+        webId: groupWebId
+      },
+      { meta: { webId: groupWebId, dataset: 'acme' } }
+    );
+
+    await waitForExpect(async () => {
+      const grants = await getAppGrants(bob);
+      expect(grants).toHaveLength(1);
+      expect(arrayOf(grants[0]['interop:accessMode']).sort()).toEqual(['acl:Create', 'acl:Read', 'acl:Update']);
+    });
   });
 
   test('The app loses the write access when the role is given read access only', async () => {

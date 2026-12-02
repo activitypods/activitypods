@@ -4,6 +4,7 @@ import { arrayOf, getDatasetFromUri, getId, getParentContainerUri } from '@semap
 import { MIME_TYPES } from '@semapps/mime-types';
 import { parseHeader, negotiateContentType, parseJson, parseTurtle } from '@semapps/middlewares';
 import { ServiceSchema } from 'moleculer';
+import { isModeGranted } from '../../../utils.ts';
 
 const DelegationEndpointSchema = {
   name: 'delegation-endpoint' as const,
@@ -93,10 +94,13 @@ const DelegationEndpointSchema = {
               : arrayOf(originalGrant['interop:hasDataInstance']).includes(uri)
           ) ||
           !arrayOf(delegatedGrant['interop:accessMode']).every(mode =>
-            arrayOf(originalGrant['interop:accessMode']).includes(mode)
+            isModeGranted(mode, arrayOf(originalGrant['interop:accessMode']))
           ) ||
           !arrayOf(delegatedGrant['interop:creatorAccessMode']).every(mode =>
-            arrayOf(originalGrant['interop:creatorAccessMode']).includes(mode)
+            isModeGranted(mode, [
+              ...arrayOf(originalGrant['interop:accessMode']),
+              ...arrayOf(originalGrant['interop:creatorAccessMode'])
+            ])
           )
         ) {
           throw new MoleculerError('Delegated grant does not match original grant', 400, 'BAD REQUEST');

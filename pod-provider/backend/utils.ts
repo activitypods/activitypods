@@ -118,3 +118,41 @@ export {
   getPublicAgentClass,
   PUBLIC_REGISTRATION_PREDICATES
 };
+
+// The access modes of the grants giving the requested mode
+// acl:Append is used to add triples to a resource, or to add a resource to a container
+// acl:Write and acl:Append will be removed once all grants and authorizations use the SAI modes
+export const GRANTED_MODES: Record<string, { resource: string[]; container: string[] }> = {
+  'acl:Read': { resource: ['acl:Read'], container: ['acl:Read'] },
+  'acl:Append': {
+    resource: ['acl:Append', 'acl:Update', 'acl:Write'],
+    container: ['acl:Append', 'acl:Create', 'acl:Write']
+  },
+  'acl:Create': {
+    resource: ['acl:Create', 'acl:Append', 'acl:Write'],
+    container: ['acl:Create', 'acl:Append', 'acl:Write']
+  },
+  'acl:Update': { resource: ['acl:Update', 'acl:Write'], container: ['acl:Update', 'acl:Write'] },
+  'acl:Delete': { resource: ['acl:Delete', 'acl:Write'], container: ['acl:Delete', 'acl:Write'] },
+  'acl:Write': { resource: ['acl:Write'], container: ['acl:Write'] },
+  'acl:Control': { resource: ['acl:Control'], container: ['acl:Control'] }
+};
+
+const WRITE_MODES = ['acl:Create', 'acl:Update', 'acl:Delete'];
+
+export const isModeGranted = (mode: string, grantedModes: string[]) =>
+  !!GRANTED_MODES[mode] &&
+  [...GRANTED_MODES[mode].resource, ...GRANTED_MODES[mode].container].some(m => grantedModes.includes(m));
+
+// The requested modes which are granted. If acl:Write is not, the SAI modes it covers may be.
+export const intersectModes = (requestedModes: string[], grantedModes: string[]) => [
+  ...new Set(
+    requestedModes.flatMap(mode =>
+      isModeGranted(mode, grantedModes)
+        ? [mode]
+        : mode === 'acl:Write'
+          ? WRITE_MODES.filter(m => isModeGranted(m, grantedModes))
+          : []
+    )
+  )
+];

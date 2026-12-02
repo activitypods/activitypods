@@ -4,7 +4,7 @@ import { OBJECT_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
 import ExampleAppService from './apps/example3.app.ts';
-import { arrayOf } from './utils.ts';
+import { arrayOf, hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 
@@ -41,8 +41,7 @@ describe('Test the access of the applications of the members to the data of a gr
     return arrayOf(container['ldp:contains']);
   };
 
-  const appRights = (rights: any) =>
-    podProvider.call('webacl.resource.hasRights', { resourceUri: eventUri, rights, webId: APP_URI });
+  const appRights = (rights: any) => hasPermissions(podProvider, eventUri, rights, APP_URI);
 
   beforeAll(async () => {
     await clearAllData();

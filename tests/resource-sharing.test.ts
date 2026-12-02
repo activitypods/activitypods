@@ -7,6 +7,7 @@ import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData, createActor, initializeAppServer, installApp } from './initialize.ts';
 
 import ExampleAppService from './apps/example3.app.ts';
+import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
@@ -398,11 +399,7 @@ describe('Test resource sharing features', () => {
     });
 
     const hasRights = (resourceUri: string) =>
-      podProvider.call('webacl.resource.hasRights', {
-        resourceUri,
-        rights: { read: true, write: true },
-        webId: bob.id
-      });
+      hasPermissions(podProvider, resourceUri, { read: true, write: true }, bob.id);
 
     await waitForExpect(async () => {
       await expect(hasRights(eventUri)).resolves.toMatchObject({ read: true, write: false });

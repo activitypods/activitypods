@@ -204,15 +204,9 @@ describe('Rights of the members on the data they created in a group', () => {
 
     const eventUri = await postEvent(bob, 'Event to delete');
     await callOnGroup(bob, 'ldp.resource.delete', { resourceUri: eventUri });
-    await waitForExpect(async () => {
-      await expect(
-        podProvider.call(
-          'ldp.resource.get',
-          { resourceUri: eventUri, accept: MIME_TYPES.JSON, webId: 'system' },
-          { meta: { dataset: 'acme' } }
-        )
-      ).resolves.toMatchObject({ type: 'Tombstone' });
-    });
+    await expect(
+      podProvider.call('ldp.resource.exist', { resourceUri: eventUri, webId: 'system' }, { meta: { dataset: 'acme' } })
+    ).resolves.toBe(false);
   });
 
   test('An app used by a member gets the creator rights it requested', async () => {

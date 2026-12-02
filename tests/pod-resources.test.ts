@@ -292,10 +292,8 @@ describe('Test Pod resources handling', () => {
         actorUri: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: 'Tombstone',
-        formerType: 'as:Event'
-      }
+      ok: false,
+      status: 404
     });
   });
 });

@@ -3,7 +3,7 @@ import waitForExpect from 'wait-for-expect';
 import { OBJECT_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData } from './initialize.ts';
-import { arrayOf } from './utils.ts';
+import { arrayOf, hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(100000);
 
@@ -21,7 +21,7 @@ describe('Test access to groups data through roles', () => {
     podProvider.call(actionName, params, { meta: { webId: groupWebId, dataset: 'acme' } });
 
   const hasRights = async (actor: any, rights: any, resourceUri = eventUri) =>
-    podProvider.call('webacl.resource.hasRights', { resourceUri, rights, webId: actor.id });
+    hasPermissions(podProvider, resourceUri, rights, actor.id);
 
   const getRoleGrants = async () => {
     const container = await podProvider.call('access-grants.list', {

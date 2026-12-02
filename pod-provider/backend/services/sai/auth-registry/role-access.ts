@@ -14,7 +14,7 @@ const isDelegationAllowed = (resource: any) => `${resource['interop:delegationAl
 
 const RoleAccessSchema = {
   name: 'role-access' as const,
-  dependencies: ['role-registrations', 'access-authorizations', 'access-grants', 'permissions-mapper'],
+  dependencies: ['role-registrations', 'access-authorizations', 'access-grants'],
   actions: {
     addFromAuthorization: {
       async handler(ctx) {
@@ -22,15 +22,11 @@ const RoleAccessSchema = {
         const groupWebId = authorization['interop:grantedBy'];
 
         let replacedAuthorization;
-        if (this.isOwnData(authorization)) {
-          if (authorization['interop:replaces']) {
-            replacedAuthorization = await ctx.call('access-authorizations.get', {
-              resourceUri: authorization['interop:replaces'],
-              webId: groupWebId
-            });
-            await this.setPermissions(ctx, replacedAuthorization, false);
-          }
-          await this.setPermissions(ctx, authorization, true);
+        if (this.isOwnData(authorization) && authorization['interop:replaces']) {
+          replacedAuthorization = await ctx.call('access-authorizations.get', {
+            resourceUri: authorization['interop:replaces'],
+            webId: groupWebId
+          });
         }
 
         const members = await ctx.call('role-registrations.getEffectiveMembers', { groupWebId });
@@ -46,8 +42,6 @@ const RoleAccessSchema = {
     removeFromAuthorization: {
       async handler(ctx) {
         const { authorization, isReplacing } = ctx.params;
-
-        if (this.isOwnData(authorization) && !isReplacing) await this.setPermissions(ctx, authorization, false);
 
         for (const grant of await this.listGrants(ctx, authorization)) {
           await this.deleteGrant(ctx, authorization, grant, isReplacing);
@@ -236,17 +230,6 @@ const RoleAccessSchema = {
       for (const grant of grants) {
         if (!members.includes(grant['interop:grantee'])) await this.deleteGrant(ctx, authorization, grant);
       }
-    },
-    async setPermissions(ctx, authorization, granted: boolean) {
-      const groupUri = await ctx.call('role-registrations.getWacGroupUri', {
-        groupWebId: authorization['interop:dataOwner'],
-        roleRegistrationUri: authorization['interop:grantee']
-      });
-
-      await ctx.call(
-        granted ? 'permissions-mapper.addPermissionsFromGrant' : 'permissions-mapper.removePermissionsFromGrant',
-        { grant: { ...authorization, 'interop:scopeOfGrant': getScopeOfGrant(authorization) }, groupUri }
-      );
     }
   }
 } satisfies ServiceSchema;

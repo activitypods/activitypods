@@ -3,7 +3,7 @@ import waitForExpect from 'wait-for-expect';
 import { OBJECT_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData, createActor } from './initialize.ts';
-import { arrayOf } from './utils.ts';
+import { arrayOf, hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(100000);
 
@@ -21,7 +21,7 @@ describe('Test sharing all the data of a given type', () => {
     authorizationUri: string;
 
   const hasRights = async (actor: any, resourceUri: string, rights: any) =>
-    podProvider.call('webacl.resource.hasRights', { resourceUri, rights, webId: actor.id });
+    hasPermissions(podProvider, resourceUri, rights, actor.id);
 
   const createEvent = async (actor: any, containerUri: string, name: string) =>
     actor.call('ldp.container.post', {

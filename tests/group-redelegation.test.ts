@@ -3,7 +3,7 @@ import waitForExpect from 'wait-for-expect';
 import { OBJECT_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData } from './initialize.ts';
-import { arrayOf } from './utils.ts';
+import { arrayOf, hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(100000);
 
@@ -26,7 +26,7 @@ describe('Test private data of members shared with a group', () => {
     podProvider.call(actionName, params, { meta: { webId: actor.id, dataset: actor.preferredUsername } });
 
   const hasRights = async (actor: any, resourceUri: string, rights: any) =>
-    podProvider.call('webacl.resource.hasRights', { resourceUri, rights, webId: actor.id });
+    hasPermissions(podProvider, resourceUri, rights, actor.id);
 
   const getGroupAuthorizations = async () => {
     const container = await podProvider.call(

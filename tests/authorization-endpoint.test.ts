@@ -4,7 +4,7 @@ import { OBJECT_TYPES } from '@semapps/activitypub';
 import fetch from 'node-fetch';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData } from './initialize.ts';
-import { arrayOf } from './utils.ts';
+import { arrayOf, hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(100000);
 
@@ -35,7 +35,7 @@ describe('Test the authorization endpoint', () => {
   const fetchAnonymously = async (uri: string) => (await fetch(uri, { headers: { Accept: MIME_TYPES.JSON } })).json();
 
   const hasRights = async (actor: any, resourceUri: string, rights: any) =>
-    podProvider.call('webacl.resource.hasRights', { resourceUri, rights, webId: actor.id });
+    hasPermissions(podProvider, resourceUri, rights, actor.id);
 
   const createEvent = async (webId: string, dataset: string, name: string) => {
     const containerUri = await podProvider.call(

@@ -7,6 +7,7 @@ import { arrayOf } from '@semapps/ldp';
 import { connectPodProvider, clearAllData, createActor, initializeAppServer, installApp } from './initialize.ts';
 
 import ExampleAppService from './apps/example3.app.ts';
+import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
@@ -466,9 +467,7 @@ describe('Test delegation features', () => {
       [eventUri, false],
       [secondEventUri, true]
     ]) {
-      await expect(
-        podProvider.call('webacl.resource.hasRights', { resourceUri, rights: { read: true }, webId: craig.id })
-      ).resolves.toMatchObject({ read });
+      await expect(hasPermissions(podProvider, resourceUri, { read: true }, craig.id)).resolves.toMatchObject({ read });
     }
   });
 
@@ -491,9 +490,9 @@ describe('Test delegation features', () => {
     });
 
     for (const webId of [craig.id, APP_URI]) {
-      await expect(
-        podProvider.call('webacl.resource.hasRights', { resourceUri: secondEventUri, rights: { read: true }, webId })
-      ).resolves.toMatchObject({ read: false });
+      await expect(hasPermissions(podProvider, secondEventUri, { read: true }, webId)).resolves.toMatchObject({
+        read: false
+      });
     }
   });
 });

@@ -1,4 +1,4 @@
-import { getWebIdFromUri, getDatasetFromUri, isValidIri, hasType, cleanCacheByUri } from '@semapps/ldp';
+import { arrayOf, getWebIdFromUri, getDatasetFromUri, isValidIri, hasType, cleanCacheByUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
 import { GRANTED_MODES } from '../../utils.ts';
@@ -12,7 +12,7 @@ type Grant = { allFromRegistry: boolean; instances: string[]; modes: string[]; c
 
 /**
  * Give the rights of the access grants and delegated access grants stored on the Pod
- * Runs after the WebACL authorizer, so it is only called for the rights not mapped to WAC permissions
+ * The grants are not mapped to WAC permissions anymore (only older grants still have WAC rules)
  * The grants are immutable: the cache is cleaned when they are created or deleted
  */
 const SaiAuthorizerSchema = {
@@ -175,12 +175,12 @@ const SaiAuthorizerSchema = {
   events: {
     'ldp.resource.created': {
       async handler(ctx) {
-        await this.invalidate(ctx.params.resourceUri, ctx.params.newData);
+        await this.invalidate(ctx, ctx.params.resourceUri, ctx.params.newData);
       }
     },
     'ldp.resource.deleted': {
       async handler(ctx) {
-        await this.invalidate(ctx.params.resourceUri, ctx.params.oldData);
+        await this.invalidate(ctx, ctx.params.resourceUri, ctx.params.oldData, true);
       }
     },
     'ldp.container.attached': {
@@ -193,11 +193,23 @@ const SaiAuthorizerSchema = {
     async cleanByUri(actionName, uri) {
       if (this.broker.cacher && uri) await cleanCacheByUri(this.broker.cacher, `${this.name}.${actionName}`, uri);
     },
-    async invalidate(resourceUri, data) {
+    async invalidate(ctx, resourceUri, data, deleted = false) {
       await this.cleanByUri('getDataRegistration', resourceUri);
       await this.cleanByUri('getCreator', resourceUri);
       if (data && (hasType(data, 'interop:AccessGrant') || hasType(data, 'interop:DelegatedAccessGrant'))) {
-        await this.cleanByUri('getGrants', data['interop:hasDataRegistration']);
+        const dataRegistrationUri = data['interop:hasDataRegistration'];
+        await this.cleanByUri('getGrants', dataRegistrationUri);
+        // The resources read with a deleted grant are still in the cache of the grantee
+        if (deleted && this.broker.cacher) {
+          if (data['interop:scopeOfGrant'] === 'interop:AllFromRegistry') {
+            await ctx.call('ldp.cache.invalidateContainer', { containerUri: dataRegistrationUri });
+            await this.broker.cacher.clean(`ldp.resource.get:${dataRegistrationUri}/**`);
+          } else {
+            for (const uri of arrayOf(data['interop:hasDataInstance'])) {
+              await ctx.call('ldp.cache.invalidateResource', { resourceUri: uri });
+            }
+          }
+        }
       }
     }
   }

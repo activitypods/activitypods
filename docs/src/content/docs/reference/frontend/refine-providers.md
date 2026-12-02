@@ -159,10 +159,11 @@ Create a Refine [access control provider](https://refine.dev/core/docs/4.xx.xx/a
 const apAccessControlProvider = accessControlProvider({ authProvider: apAuthProvider, resources, jsonContext });
 ```
 
-Reading is always allowed, as the Pod decides what it returns. The other actions depend on the access grants given to the app:
+Reading is allowed, as the Pod decides what it returns, except `list` for a resource listed in configured storages only. The other actions depend on the access grants given to the app:
 
 | Action             | Allowed if                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`             | The app can read all or some resources of the container (`acl:Read`), or some are public                                                                            |
 | `create`, `clone`  | The app can create resources in the container (`acl:Create`)                                                                                                        |
 | `edit`             | The app can update the resource (`params.id`) with `acl:Update`, also as a creator access mode if the user created it                                               |
 | `delete`           | The app can delete the resource (`params.id`) with `acl:Delete`, also as a creator access mode if the user created it                                               |

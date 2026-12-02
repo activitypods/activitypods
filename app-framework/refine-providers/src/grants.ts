@@ -169,6 +169,7 @@ const loadResource = async (resourceUri: string, session: AuthSession) => {
 
 // acl:Write and acl:Append are still given by older grants
 const GRANTED_MODES: Record<string, string[]> = {
+  Read: ['Read'],
   Create: ['Create', 'Append', 'Write'],
   Update: ['Update', 'Write'],
   Delete: ['Delete', 'Write']
@@ -180,13 +181,13 @@ const hasAccessMode = (grant: Record<string, any>, mode: string, predicate = 'in
   );
 
 // The grants of the app, and those given to everyone or to all connected users on the storages
-const getGrants = async (session: AuthSession, storageUris: string[]) => {
+const getGrants = async (session: AuthSession | undefined, storageUris: string[]) => {
   const publicGrants = await Promise.all(
     storageUris.map(async storageUri =>
       getPublicGrants(storageUri, await fetchStorage(storageUri, session), session).catch(() => [])
     )
   );
-  return [...(await getAppGrants(session)), ...publicGrants.flat()];
+  return [...(session ? await getAppGrants(session) : []), ...publicGrants.flat()];
 };
 
 const canModifyResource = async (
@@ -238,6 +239,19 @@ export const canWriteContainer = async (
       grant['interop:hasDataRegistration'] === containerUri
   );
 };
+
+/**
+ * Whether the app may read all or some of the resources of a container, on behalf of the logged-in user
+ * or, without session, of anyone. Pass the storages which may have public grants on the container.
+ */
+export const canReadContainer = async (
+  containerUri: string,
+  session?: AuthSession,
+  storageUris: string[] = []
+): Promise<boolean> =>
+  (await getGrants(session, storageUris)).some(
+    grant => hasAccessMode(grant, 'Read') && grant['interop:hasDataRegistration'] === containerUri
+  );
 
 // The owner of the data, or a grantee allowed to delegate it, may change who can access it
 const canShare = (grant: Record<string, any>, session: AuthSession) =>

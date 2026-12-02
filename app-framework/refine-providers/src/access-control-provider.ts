@@ -1,7 +1,8 @@
 import type { AccessControlProvider } from '@refinedev/core';
 import { storagesResolver } from './storages';
-import { DEFAULT_CONTEXT, findContainerUri, resolveResourceTypes } from './utils';
+import { arrayOf, DEFAULT_CONTEXT, findContainerUri, findPublicResources, resolveResourceTypes } from './utils';
 import {
+  canReadContainer,
   canShareContainer,
   canShareResource,
   canDeleteResource,
@@ -11,14 +12,19 @@ import {
 } from './grants';
 import { DataProviderConfig } from './types';
 
-const CONTROLLED_ACTIONS = ['create', 'edit', 'delete', 'clone', 'share'];
+const CONTROLLED_ACTIONS = ['list', 'create', 'edit', 'delete', 'clone', 'share'];
+
+// The data of the user and the data shared with them are not known in advance
+const OPEN_LIST_STORAGES = ['@user', '@all', '@shared'];
 
 /**
  * Refine access control provider for ActivityPods, to be given the same config as the data provider.
- * Reading is always allowed, as the Pod decides what is returned. Writing is allowed if the access grants
- * of the app, given by the logged-in user, include `acl:Create` on the container (`create`, `clone`),
- * `acl:Update` (`edit`) or `acl:Delete` (`delete`) on the resource, or as creator access modes if the
- * user created the resource. Managing the access (`share`, on a resource with `params.id`,
+ * Listing a resource listed in configured storages only (not `@user`, `@shared` or `@all`) is allowed if the
+ * access grants of the app, or the public grants of these storages, include `acl:Read` on all or some
+ * resources of its container. Other reads are always allowed, as the Pod decides what is returned.
+ * Writing is allowed if the access grants of the app, given by the logged-in user, include `acl:Create` on
+ * the container (`create`, `clone`), `acl:Update` (`edit`) or `acl:Delete` (`delete`) on the resource, or as
+ * creator access modes if the user created the resource. Managing the access (`share`, on a resource with `params.id`,
  * otherwise on the container where the resource is created) is allowed to the owner of the data, and to
  * the grantees allowed to delegate it.
  */
@@ -34,6 +40,23 @@ const accessControlProvider = ({
     can: async ({ resource, action, params }) => {
       if (!CONTROLLED_ACTIONS.includes(action)) return { can: true };
       const session = authProvider.getSession();
+
+      if (action === 'list') {
+        const resourceConfig = resource ? resources[resource] : undefined;
+        const storageKeys = arrayOf(resourceConfig?.list?.storages ?? '@all');
+        if (!resourceConfig || storageKeys.some(key => OPEN_LIST_STORAGES.includes(key))) return { can: true };
+        const types = await resolveResourceTypes(resourceConfig, jsonContext);
+        for (const storageUri of storageKeys.map(key => getStorageUri(key, session)!)) {
+          const containerUri = await findContainerUri(storageUri, resourceConfig, types, session).catch(
+            () => undefined
+          );
+          if (containerUri && (await canReadContainer(containerUri, session, [storageUri]))) return { can: true };
+          const publicResources = await findPublicResources(storageUri, resourceConfig, types, session).catch(() => []);
+          if (publicResources.length > 0) return { can: true };
+        }
+        return { can: false };
+      }
+
       if (!session) return { can: false, reason: 'Not authenticated' };
 
       if (action === 'share' && params?.id) {

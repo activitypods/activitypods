@@ -75,7 +75,12 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
                     g['interop:registeredShapeTree'] === accessNeed['interop:registeredShapeTree'] &&
                     // Every mode in the access need must be in the existing grant.
                     // If the existing grant has more access mode, we will not ask user consent to remove it
-                    arrayOf(accessNeed['interop:accessMode']).every(m => arrayOf(g['interop:accessMode']).includes(m))
+                    arrayOf(accessNeed['interop:accessMode']).every(m =>
+                      arrayOf(g['interop:accessMode']).includes(m)
+                    ) &&
+                    arrayOf(accessNeed['interop:creatorAccessMode']).every(m =>
+                      arrayOf(g['interop:creatorAccessMode']).includes(m)
+                    )
                 );
 
           if (matchingGrant) {

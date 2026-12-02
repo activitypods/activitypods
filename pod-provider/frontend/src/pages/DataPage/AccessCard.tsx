@@ -10,7 +10,7 @@ import useGroupMembers, { GroupRole } from '../../hooks/useGroupMembers';
 import usePodAuthorizations from '../../hooks/usePodAuthorizations';
 import useRealmContext from '../../hooks/useRealmContext';
 import { ShareDialog, getPublicGrantee } from '../AuthorizePage/ShareScreen';
-import { arrayOf, withoutOwnerRole } from '../../utils';
+import { arrayOf, getRights, withoutOwnerRole } from '../../utils';
 
 const GranteeItem = ({ authorization, roles, via }: { authorization: any; roles?: GroupRole[]; via?: string }) => {
   const translate = useTranslate();
@@ -19,10 +19,14 @@ const GranteeItem = ({ authorization, roles, via }: { authorization: any; roles?
   const role = roles?.find(r => r.uri === grantee);
   const publicGrantee = getPublicGrantee(grantee);
   const actor = useActor(role || publicGrantee ? undefined : grantee);
-  const modes = arrayOf(authorization['interop:accessMode']);
+  const rights = getRights(
+    arrayOf(authorization['interop:accessMode']),
+    authorization['interop:scopeOfAuthorization'] === 'interop:All'
+  );
   const access = [
-    translate('app.share.read'),
-    ...(modes.includes('acl:Write') ? [translate('app.share.write')] : []),
+    ...(['read', 'create', 'update', 'delete'] as const)
+      .filter(right => rights[right])
+      .map(right => translate(`app.share.${right}`)),
     // May be returned as a string
     ...(`${authorization['interop:delegationAllowed']}` === 'true' ? [translate('app.share.share')] : [])
   ].join(', ');

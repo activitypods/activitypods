@@ -485,6 +485,19 @@ export const createPresentation = async ({
   return presentation;
 };
 
+export type Rights = { read: boolean; create: boolean; update: boolean; delete: boolean };
+
+// acl:Write and acl:Append are still read until all grants and authorizations use the SAI modes
+export const getRights = (accessModes: string[], onContainer: boolean): Rights => {
+  const write = accessModes.includes('acl:Write');
+  return {
+    read: accessModes.length > 0,
+    create: onContainer && (write || accessModes.includes('acl:Create') || accessModes.includes('acl:Append')),
+    update: write || accessModes.includes('acl:Update'),
+    delete: write || accessModes.includes('acl:Delete')
+  };
+};
+
 // An IRI is compacted as a node reference if the predicate is not typed as @id in our context
 export const getUri = (value: any): string | undefined =>
   typeof value === 'string' ? value : value?.['@id'] || value?.id;

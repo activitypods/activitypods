@@ -24,6 +24,11 @@ const byRights = (a: any, b: any) =>
   Number(`${b['interop:delegationAllowed']}` === 'true') - Number(`${a['interop:delegationAllowed']}` === 'true') ||
   arrayOf(b['interop:accessMode']).length - arrayOf(a['interop:accessMode']).length;
 
+// An authorization on all the data of a registration is first satisfied by a grant on all of it
+const byScopeAndRights = (a: any, b: any) =>
+  Number(b['interop:scopeOfGrant'] === 'interop:AllFromRegistry') -
+    Number(a['interop:scopeOfGrant'] === 'interop:AllFromRegistry') || byRights(a, b);
+
 const copyGrant = (grant: any) => {
   const {
     id,
@@ -410,7 +415,7 @@ const DelegatedAccessGrantsSchema = {
         const grants = arrayOf(grantsContainer['ldp:contains']);
         const includes = (a: any, b: any) => arrayOf(b).every(item => arrayOf(a).includes(item));
         // With several roles, a member gets several grants: the app gets the one giving the most rights
-        if (isFromRegistry) grants.sort(byRights);
+        if (isFromRegistry) grants.sort(byScopeAndRights);
         const grant =
           grants.find(
             (g: any) =>
@@ -452,6 +457,17 @@ const DelegatedAccessGrantsSchema = {
           grant['interop:delegationAllowed'] &&
           (grant['interop:delegationLimit'] === undefined || grant['interop:delegationLimit'] > 1);
 
+        const accessModes = isFromRegistry
+          ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
+          : authorization['interop:accessMode'];
+        // An app authorized to modify all the data may also modify what the user created
+        const creatorAccessModes = isFromRegistry
+          ? intersectModes(
+              [...arrayOf(authorization['interop:accessMode']), ...arrayOf(authorization['interop:creatorAccessMode'])],
+              [...arrayOf(grant['interop:accessMode']), ...arrayOf(grant['interop:creatorAccessMode'])]
+            ).filter(mode => !accessModes.includes(mode))
+          : authorization['interop:creatorAccessMode'];
+
         const delegateGrantUri = await this.actions.remoteIssue(
           {
             delegatedGrant: {
@@ -466,15 +482,8 @@ const DelegatedAccessGrantsSchema = {
                 'interop:scopeOfGrant': 'interop:SelectedFromRegistry',
                 'interop:hasDataInstance': authorization['interop:hasDataInstance']
               }),
-              'interop:accessMode': isFromRegistry
-                ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
-                : authorization['interop:accessMode'],
-              'interop:creatorAccessMode': isFromRegistry
-                ? intersectModes(arrayOf(authorization['interop:creatorAccessMode']), [
-                    ...arrayOf(grant['interop:accessMode']),
-                    ...arrayOf(grant['interop:creatorAccessMode'])
-                  ])
-                : authorization['interop:creatorAccessMode'],
+              'interop:accessMode': accessModes,
+              'interop:creatorAccessMode': creatorAccessModes,
               'interop:derivedFromRoleRegistration': authorization['interop:derivedFromRoleRegistration'],
               'interop:delegationAllowed': delegationAllowed ? true : undefined,
               'interop:delegationLimit':

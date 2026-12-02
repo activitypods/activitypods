@@ -10,6 +10,7 @@ export const MAILCATCHER_API_URL = process.env.SEMAPPS_MAILCATCHER_API_URL;
 export const QUEUE_SERVICE_URL = process.env.SEMAPPS_QUEUE_SERVICE_URL;
 export const REDIS_TRANSPORTER_URL = process.env.SEMAPPS_REDIS_TRANSPORTER_URL;
 export const REDIS_OIDC_PROVIDER_URL = process.env.SEMAPPS_REDIS_OIDC_PROVIDER_URL;
+export const REDIS_CACHE_URL = process.env.SEMAPPS_REDIS_CACHE_URL;
 export const FROM_EMAIL = process.env.SEMAPPS_FROM_EMAIL;
 export const FROM_NAME = process.env.SEMAPPS_FROM_NAME;
 export const SMTP_HOST = process.env.SEMAPPS_SMTP_HOST;

@@ -106,6 +106,8 @@ const clearAllData = async () => {
     await clearRedisDb(queueServiceUrl);
     await clearRedisDb(oidcProviderUrl);
   }
+  // When the tests are run with a cache
+  if (CONFIG.REDIS_CACHE_URL) await clearRedisDb(CONFIG.REDIS_CACHE_URL);
 
   await clearMails();
 };

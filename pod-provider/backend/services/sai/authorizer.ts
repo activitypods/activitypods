@@ -1,16 +1,19 @@
-import { getWebIdFromUri, getDatasetFromUri, isValidIri } from '@semapps/ldp';
+import { getWebIdFromUri, getDatasetFromUri, isValidIri, hasType, cleanCacheByUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
 import { GRANTED_MODES } from '../../utils.ts';
 
 const PUBLIC_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
 const AUTHENTICATED_AGENT = 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent';
+const ACL = 'http://www.w3.org/ns/auth/acl#';
+const INTEROP = 'http://www.w3.org/ns/solid/interop#';
 
-const toValues = (uris: string[]) => uris.map(uri => (uri.startsWith('acl:') ? uri : `<${uri}>`)).join(' ');
+type Grant = { allFromRegistry: boolean; instances: string[]; modes: string[]; creatorModes: string[] };
 
 /**
  * Give the rights of the access grants and delegated access grants stored on the Pod
  * Runs after the WebACL authorizer, so it is only called for the rights not mapped to WAC permissions
+ * The grants are immutable: the cache is cleaned when they are created or deleted
  */
 const SaiAuthorizerSchema = {
   name: 'sai.authorizer' as const,
@@ -28,83 +31,174 @@ const SaiAuthorizerSchema = {
 
         const baseUrl = await ctx.call('ldp.getBaseUrl');
         if (!uri.startsWith(baseUrl)) return undefined;
+        if (webId !== 'anon' && !isValidIri(webId)) return undefined;
 
-        const grantees = webId === 'anon' ? [PUBLIC_AGENT] : [webId, AUTHENTICATED_AGENT, PUBLIC_AGENT];
-        if (!grantees.every(isValidIri)) return undefined;
+        const { dataRegistrationUri, isDataRegistration } = await ctx.call('sai.authorizer.getDataRegistration', {
+          uri
+        });
+        if (!dataRegistrationUri) return undefined;
+        // Some callers don't know if the URI is a container
+        if (isDataRegistration) type = 'container';
+
+        const grants: Grant[] = (await ctx.call('sai.authorizer.getGrants', { dataRegistrationUri, webId })).filter(
+          (grant: Grant) => grant.allFromRegistry || (type === 'resource' && grant.instances.includes(uri))
+        );
+
+        if (grants.some(grant => grant.modes.some(m => GRANTED_MODES[mode][type].includes(m)))) return true;
 
         // An application has the creator rights when acting for the creator
         const creator = webId === ctx.meta.clientId ? ctx.meta.webId : webId !== 'anon' && webId;
-
-        let dataRegistrationUri;
-        if (type === 'resource') {
-          dataRegistrationUri = await ctx.call('data-registrations.getUriByResourceUri', { resourceUri: uri });
-          // Some callers don't know if the URI is a container
-          if (!dataRegistrationUri) {
-            if (!(await this.isDataRegistration(ctx, uri))) return undefined;
-            type = 'container';
-          }
+        if (
+          type === 'resource' &&
+          creator &&
+          grants.some(grant => grant.creatorModes.some(m => GRANTED_MODES[mode].resource.includes(m)))
+        ) {
+          const { creatorUri } = await ctx.call('sai.authorizer.getCreator', { resourceUri: uri });
+          return creatorUri === creator;
         }
-        if (type === 'container') dataRegistrationUri = uri;
 
-        const podUri = getWebIdFromUri(uri);
+        return false;
+      }
+    },
 
-        return await ctx.call('triplestore.query', {
+    getDataRegistration: {
+      cache: { keys: ['uri'] },
+      async handler(ctx) {
+        const { uri } = ctx.params;
+        const results = await ctx.call('triplestore.query', {
           query: `
+            PREFIX ldp: <http://www.w3.org/ns/ldp#>
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
-            PREFIX acl: <http://www.w3.org/ns/auth/acl#>
-            PREFIX dc: <http://purl.org/dc/terms/>
-            ASK
+            SELECT ?dataRegistrationUri ?isDataRegistration
             WHERE {
-              VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
-              VALUES ?grantee { ${toValues(grantees)} }
-              ?grant a ?type ;
-                interop:grantee ?grantee ;
-                interop:hasDataRegistration <${dataRegistrationUri}> .
-              # Copies of grants issued by other Pods are ignored
-              FILTER(STRSTARTS(STR(?grant), "${podUri}/"))
-              ${
-                type === 'container'
-                  ? `?grant interop:scopeOfGrant interop:AllFromRegistry .`
-                  : `
-                    { ?grant interop:scopeOfGrant interop:AllFromRegistry . }
-                    UNION
-                    { ?grant interop:scopeOfGrant interop:SelectedFromRegistry ; interop:hasDataInstance <${uri}> . }
-                  `
-              }
               {
-                VALUES ?mode { ${toValues(GRANTED_MODES[mode][type])} }
-                ?grant interop:accessMode ?mode .
+                <${uri}> a interop:DataRegistration .
+                BIND(<${uri}> AS ?dataRegistrationUri)
+                BIND(true AS ?isDataRegistration)
               }
-              ${
-                type === 'resource' && creator && isValidIri(creator)
-                  ? `
-                    UNION
-                    {
-                      VALUES ?creatorMode { ${toValues(GRANTED_MODES[mode].resource)} }
-                      ?grant interop:creatorAccessMode ?creatorMode .
-                      <${uri}> dc:creator <${creator}> .
-                    }
-                  `
-                  : ''
+              UNION
+              {
+                ?dataRegistrationUri ldp:contains <${uri}> ; a interop:DataRegistration .
               }
             }
           `,
           accept: MIME_TYPES.JSON,
           dataset: getDatasetFromUri(uri)
         });
+        // An object, as null values are not cached
+        return {
+          dataRegistrationUri: results[0]?.dataRegistrationUri?.value || null,
+          isDataRegistration: !!results[0]?.isDataRegistration
+        };
+      }
+    },
+
+    getGrants: {
+      cache: { keys: ['dataRegistrationUri', 'webId'] },
+      async handler(ctx): Promise<Grant[]> {
+        const { dataRegistrationUri, webId } = ctx.params;
+        const grantees = webId === 'anon' ? [PUBLIC_AGENT] : [webId, AUTHENTICATED_AGENT, PUBLIC_AGENT];
+        const podUri = getWebIdFromUri(dataRegistrationUri);
+
+        const results = await ctx.call('triplestore.query', {
+          query: `
+            PREFIX interop: <http://www.w3.org/ns/solid/interop#>
+            SELECT ?grant ?scope ?instance ?mode ?creatorMode
+            WHERE {
+              VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
+              VALUES ?grantee { ${grantees.map(uri => `<${uri}>`).join(' ')} }
+              ?grant a ?type ;
+                interop:grantee ?grantee ;
+                interop:hasDataRegistration <${dataRegistrationUri}> ;
+                interop:scopeOfGrant ?scope .
+              # Copies of grants issued by other Pods are ignored
+              FILTER(STRSTARTS(STR(?grant), "${podUri}/"))
+              OPTIONAL { ?grant interop:hasDataInstance ?instance }
+              OPTIONAL { ?grant interop:accessMode ?mode }
+              OPTIONAL { ?grant interop:creatorAccessMode ?creatorMode }
+            }
+          `,
+          accept: MIME_TYPES.JSON,
+          dataset: getDatasetFromUri(dataRegistrationUri)
+        });
+
+        const grants: Record<string, Grant> = {};
+        const add = (values: string[], value?: string) => {
+          if (value && !values.includes(value)) values.push(value);
+        };
+        for (const { grant, scope, instance, mode, creatorMode } of results) {
+          grants[grant.value] ??= {
+            allFromRegistry: scope.value === `${INTEROP}AllFromRegistry`,
+            instances: [],
+            modes: [],
+            creatorModes: []
+          };
+          add(grants[grant.value].instances, instance?.value);
+          add(grants[grant.value].modes, mode?.value.replace(ACL, 'acl:'));
+          add(grants[grant.value].creatorModes, creatorMode?.value.replace(ACL, 'acl:'));
+        }
+        return Object.values(grants);
+      }
+    },
+
+    getCreator: {
+      cache: { keys: ['resourceUri'] },
+      async handler(ctx) {
+        const { resourceUri } = ctx.params;
+        const results = await ctx.call('triplestore.query', {
+          query: `
+            PREFIX dc: <http://purl.org/dc/terms/>
+            SELECT ?creator WHERE { <${resourceUri}> dc:creator ?creator }
+          `,
+          accept: MIME_TYPES.JSON,
+          dataset: getDatasetFromUri(resourceUri)
+        });
+        return { creatorUri: results[0]?.creator?.value || null };
+      }
+    },
+
+    // To be called after the grants or the data registrations have been modified directly in the triplestore
+    clearCache: {
+      async handler() {
+        if (this.broker.cacher) await this.broker.cacher.clean(`${this.name}.**`);
+      }
+    },
+
+    invalidateUri: {
+      async handler(ctx) {
+        const { uri } = ctx.params;
+        await this.cleanByUri('getDataRegistration', uri);
+        await this.cleanByUri('getCreator', uri);
+      }
+    }
+  },
+  events: {
+    'ldp.resource.created': {
+      async handler(ctx) {
+        await this.invalidate(ctx.params.resourceUri, ctx.params.newData);
+      }
+    },
+    'ldp.resource.deleted': {
+      async handler(ctx) {
+        await this.invalidate(ctx.params.resourceUri, ctx.params.oldData);
+      }
+    },
+    'ldp.container.attached': {
+      async handler(ctx) {
+        await this.cleanByUri('getDataRegistration', ctx.params.resourceUri);
       }
     }
   },
   methods: {
-    async isDataRegistration(ctx, uri) {
-      return await ctx.call('triplestore.query', {
-        query: `
-          PREFIX interop: <http://www.w3.org/ns/solid/interop#>
-          ASK WHERE { <${uri}> a interop:DataRegistration }
-        `,
-        accept: MIME_TYPES.JSON,
-        dataset: getDatasetFromUri(uri)
-      });
+    async cleanByUri(actionName, uri) {
+      if (this.broker.cacher && uri) await cleanCacheByUri(this.broker.cacher, `${this.name}.${actionName}`, uri);
+    },
+    async invalidate(resourceUri, data) {
+      await this.cleanByUri('getDataRegistration', resourceUri);
+      await this.cleanByUri('getCreator', resourceUri);
+      if (data && (hasType(data, 'interop:AccessGrant') || hasType(data, 'interop:DelegatedAccessGrant'))) {
+        await this.cleanByUri('getGrants', data['interop:hasDataRegistration']);
+      }
     }
   }
 } satisfies ServiceSchema;

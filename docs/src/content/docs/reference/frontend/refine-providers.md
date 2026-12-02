@@ -126,8 +126,9 @@ Reading is always allowed, as the Pod decides what it returns. The other actions
 
 | Action             | Allowed if                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `create`, `clone`  | The app can write in the container of the resource                                                                                                                  |
-| `edit`, `delete`   | The app can write the resource (`params.id`)                                                                                                                        |
+| `create`, `clone`  | The app can create resources in the container (`acl:Create`)                                                                                                        |
+| `edit`             | The app can update the resource (`params.id`) with `acl:Update`, also as a creator access mode if the user created it                                               |
+| `delete`           | The app can delete the resource (`params.id`) with `acl:Delete`, also as a creator access mode if the user created it                                               |
 | `share` with an ID | The resource is in the user's Pod, or the grant of the app allows to delegate it (`interop:delegationAllowed`)                                                      |
 | `share` without ID | All the resources of the type, which must have a `shapeTreeUri`: in the user's Pod, or in the Pod of a group if the user has the `interop:ManageAccess` right on it |
 

@@ -1,7 +1,12 @@
 import type { DataProvider } from '@refinedev/core';
 import LinkHeader from 'http-link-header';
 import { storagesResolver } from './storages';
-import { getDataRegistrationFromHeaders, invalidateAppGrants, rememberDataRegistration } from './grants';
+import {
+  getDataRegistrationFromHeaders,
+  invalidateAppGrants,
+  rememberCreator,
+  rememberDataRegistration
+} from './grants';
 import {
   applyFilters,
   applySorters,
@@ -58,6 +63,7 @@ const dataProvider = ({
   const fetchOne = async (id: string) => {
     const { json: raw, headers } = await fetchWithSession(id, {}, authProvider.getSession());
     rememberDataRegistration(id, getDataRegistrationFromHeaders(headers));
+    rememberCreator(id, raw);
     const json = await compactJson(raw, jsonContext);
     return normalizeRecord(json, json['@context']);
   };
@@ -110,6 +116,7 @@ const dataProvider = ({
     // In ActivityPods, the containers are the data registrations
     const tag = (record: Record<string, any>, storage: string, containerUri?: string): Record<string, any> => {
       rememberDataRegistration(record.id, containerUri);
+      rememberCreator(record.id, record);
       return { ...record, _storage: storage };
     };
 

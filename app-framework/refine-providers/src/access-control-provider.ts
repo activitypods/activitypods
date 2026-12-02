@@ -4,6 +4,7 @@ import { DEFAULT_CONTEXT, findContainerUri, resolveResourceTypes } from './utils
 import {
   canShareContainer,
   canShareResource,
+  canDeleteResource,
   canWriteContainer,
   canWriteResource,
   getGroupSpecialRights
@@ -15,8 +16,9 @@ const CONTROLLED_ACTIONS = ['create', 'edit', 'delete', 'clone', 'share'];
 /**
  * Refine access control provider for ActivityPods, to be given the same config as the data provider.
  * Reading is always allowed, as the Pod decides what is returned. Writing is allowed if the access grants
- * of the app, given by the logged-in user, include `acl:Write` on the container (`create`, `clone`)
- * or on the resource (`edit`, `delete`). Managing the access (`share`, on a resource with `params.id`,
+ * of the app, given by the logged-in user, include `acl:Create` on the container (`create`, `clone`),
+ * `acl:Update` (`edit`) or `acl:Delete` (`delete`) on the resource, or as creator access modes if the
+ * user created the resource. Managing the access (`share`, on a resource with `params.id`,
  * otherwise on the container where the resource is created) is allowed to the owner of the data, and to
  * the grantees allowed to delegate it.
  */
@@ -39,8 +41,10 @@ const accessControlProvider = ({
       }
 
       if (action === 'edit' || action === 'delete') {
+        if (!params?.id) return { can: false };
         const storageUris = [session.webId, ...Object.values(storages).map(({ uri }) => uri)];
-        return { can: !!params?.id && (await canWriteResource(`${params.id}`, session, storageUris)) };
+        const check = action === 'edit' ? canWriteResource : canDeleteResource;
+        return { can: await check(`${params.id}`, session, storageUris) };
       }
 
       const resourceConfig = resource ? resources[resource] : undefined;

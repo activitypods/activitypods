@@ -139,8 +139,9 @@ export const discoverSharedSources = async (
   return sources;
 };
 
-// Filled by the data provider, to avoid fetching a resource to know its data registration
+// Filled by the data provider, to avoid fetching a resource to know its data registration and creator
 const dataRegistrations = new Map<string, string>();
+const creators = new Map<string, string | null>();
 
 export const rememberDataRegistration = (resourceUri: string, dataRegistrationUri?: string) => {
   if (dataRegistrationUri) dataRegistrations.set(resourceUri, dataRegistrationUri);
@@ -149,9 +150,33 @@ export const rememberDataRegistration = (resourceUri: string, dataRegistrationUr
 export const getDataRegistrationFromHeaders = (headers: Headers) =>
   LinkHeader.parse(headers.get('Link') || '').rel('http://www.w3.org/ns/solid/interop#hasDataRegistration')[0]?.uri;
 
-const hasAccessMode = (grant: Record<string, any>, mode: string) =>
-  arrayOf<string>(grant['interop:accessMode']).some(
-    m => m === `acl:${mode}` || m === `http://www.w3.org/ns/auth/acl#${mode}`
+const getCreator = (resource: Record<string, any>): string | undefined => {
+  const [creator] = arrayOf<any>(resource['dc:creator'] ?? resource['http://purl.org/dc/terms/creator']);
+  return typeof creator === 'string' ? creator : creator?.['@id'] || creator?.id;
+};
+
+/** Remember the creator of a resource (`dc:creator`, set by the Pod), on which the rights may depend */
+export const rememberCreator = (resourceUri: string, resource: Record<string, any>) => {
+  const creator = getCreator(resource);
+  if (creator) creators.set(resourceUri, creator);
+};
+
+const loadResource = async (resourceUri: string, session: AuthSession) => {
+  const { json, headers } = await fetchWithSession(resourceUri, {}, session);
+  rememberDataRegistration(resourceUri, getDataRegistrationFromHeaders(headers));
+  creators.set(resourceUri, getCreator(json || {}) ?? null);
+};
+
+// acl:Write and acl:Append are still given by older grants
+const GRANTED_MODES: Record<string, string[]> = {
+  Create: ['Create', 'Append', 'Write'],
+  Update: ['Update', 'Write'],
+  Delete: ['Delete', 'Write']
+};
+
+const hasAccessMode = (grant: Record<string, any>, mode: string, predicate = 'interop:accessMode') =>
+  arrayOf<string>(grant[predicate]).some(m =>
+    GRANTED_MODES[mode].some(granted => m === `acl:${granted}` || m === `http://www.w3.org/ns/auth/acl#${granted}`)
   );
 
 // The grants of the app, and those given to everyone or to all connected users on the storages
@@ -164,31 +189,40 @@ const getGrants = async (session: AuthSession, storageUris: string[]) => {
   return [...(await getAppGrants(session)), ...publicGrants.flat()];
 };
 
-/**
- * Whether the app may modify a resource on behalf of the logged-in user. The Pod only allows the app what
- * both the user and the app's access grants allow, and the grants are derived from the user's own rights.
- * Pass the storages which may have public grants on the resource.
- */
-export const canWriteResource = async (
+const canModifyResource = async (
+  mode: 'Update' | 'Delete',
   resourceUri: string,
   session?: AuthSession,
   storageUris: string[] = []
 ): Promise<boolean> => {
   if (!session) return false;
-  if (!dataRegistrations.has(resourceUri)) {
-    const { headers } = await fetchWithSession(resourceUri, {}, session);
-    rememberDataRegistration(resourceUri, getDataRegistrationFromHeaders(headers));
-  }
+  if (!dataRegistrations.has(resourceUri)) await loadResource(resourceUri, session);
   const dataRegistrationUri = dataRegistrations.get(resourceUri);
 
-  return (await getGrants(session, storageUris)).some(
-    grant =>
-      hasAccessMode(grant, 'Write') &&
-      (isScope(grant, 'AllFromRegistry')
-        ? !!dataRegistrationUri && grant['interop:hasDataRegistration'] === dataRegistrationUri
-        : arrayOf<string>(grant['interop:hasDataInstance']).includes(resourceUri))
+  const grants = (await getGrants(session, storageUris)).filter(grant =>
+    isScope(grant, 'AllFromRegistry')
+      ? !!dataRegistrationUri && grant['interop:hasDataRegistration'] === dataRegistrationUri
+      : arrayOf<string>(grant['interop:hasDataInstance']).includes(resourceUri)
   );
+  if (grants.some(grant => hasAccessMode(grant, mode))) return true;
+  if (!grants.some(grant => hasAccessMode(grant, mode, 'interop:creatorAccessMode'))) return false;
+
+  if (!creators.has(resourceUri)) await loadResource(resourceUri, session);
+  return creators.get(resourceUri) === session.webId;
 };
+
+/**
+ * Whether the app may modify a resource on behalf of the logged-in user. The Pod only allows the app what
+ * both the user and the app's access grants allow, and the grants are derived from the user's own rights.
+ * The creator access modes of the grants apply if the user created the resource.
+ * Pass the storages which may have public grants on the resource.
+ */
+export const canWriteResource = (resourceUri: string, session?: AuthSession, storageUris: string[] = []) =>
+  canModifyResource('Update', resourceUri, session, storageUris);
+
+/** Whether the app may delete a resource on behalf of the logged-in user (see `canWriteResource`) */
+export const canDeleteResource = (resourceUri: string, session?: AuthSession, storageUris: string[] = []) =>
+  canModifyResource('Delete', resourceUri, session, storageUris);
 
 /** Whether the app may create resources in a container on behalf of the logged-in user (see `canWriteResource`) */
 export const canWriteContainer = async (
@@ -199,7 +233,7 @@ export const canWriteContainer = async (
   if (!session) return false;
   return (await getGrants(session, storageUris)).some(
     grant =>
-      (hasAccessMode(grant, 'Write') || hasAccessMode(grant, 'Append')) &&
+      hasAccessMode(grant, 'Create') &&
       isScope(grant, 'AllFromRegistry') &&
       grant['interop:hasDataRegistration'] === containerUri
   );
@@ -212,10 +246,7 @@ const canShare = (grant: Record<string, any>, session: AuthSession) =>
 /** Whether the logged-in user may manage the access to a resource (see `canWriteResource`) */
 export const canShareResource = async (resourceUri: string, session?: AuthSession): Promise<boolean> => {
   if (!session) return false;
-  if (!dataRegistrations.has(resourceUri)) {
-    const { headers } = await fetchWithSession(resourceUri, {}, session);
-    rememberDataRegistration(resourceUri, getDataRegistrationFromHeaders(headers));
-  }
+  if (!dataRegistrations.has(resourceUri)) await loadResource(resourceUri, session);
   const dataRegistrationUri = dataRegistrations.get(resourceUri);
 
   return (await getAppGrants(session)).some(

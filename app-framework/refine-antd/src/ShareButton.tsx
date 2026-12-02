@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useCan, useTranslate } from '@refinedev/core';
-import { DEFAULT_CONTEXT, resolveAuthAgent, STORAGE_KEY_REDIRECT, storagesResolver } from '@activitypods/refine-providers';
+import {
+  DEFAULT_CONTEXT,
+  resolveAuthAgent,
+  STORAGE_KEY_REDIRECT,
+  storagesResolver
+} from '@activitypods/refine-providers';
 import { useAuthProvider, useDataProviderConfig } from '@activitypods/refine-hooks';
 import { Button, type ButtonProps } from 'antd';
 import { ShareAltOutlined } from '@ant-design/icons';
@@ -43,7 +48,7 @@ const ShareButton = ({ clientId, resource, recordItemId, children, ...props }: S
         const resourceConfig = resources[resource!];
         const { getStorageUri } = storagesResolver({ resources, storages, jsonContext });
         url.searchParams.set('shapeTree', resourceConfig.shapeTreeUri!);
-        url.searchParams.set('podOwner', getStorageUri(resourceConfig.create?.storage ?? '@user', session)!);
+        url.searchParams.set('podWebId', getStorageUri(resourceConfig.create?.storage ?? '@user', session)!);
       }
       // To come back to the current page once the access is changed
       localStorage.setItem(STORAGE_KEY_REDIRECT, window.location.pathname + window.location.search);

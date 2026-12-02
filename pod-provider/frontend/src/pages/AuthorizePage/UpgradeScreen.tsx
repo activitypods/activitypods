@@ -13,7 +13,7 @@ import { arrayOf } from '../../utils';
 import useRemoveApp from '../../hooks/useRemoveApp';
 import useUpgradeApp from '../../hooks/useUpgradeApp';
 
-const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) => {
+const UpgradeScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) => {
   const [step, setStep] = useState();
   const [rejectDialogOpen, setRejectDialogOpen] = React.useState(false);
   const [allowedAccessNeeds, setAllowedAccessNeeds] = useState([]);
@@ -24,7 +24,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
   const removeApp = useRemoveApp();
   const upgradeApp = useUpgradeApp();
 
-  const { requiredAccessNeeds, optionalAccessNeeds, loaded: accessNeedsLoaded } = useAccessNeeds(application, podOwner);
+  const { requiredAccessNeeds, optionalAccessNeeds, loaded: accessNeedsLoaded } = useAccessNeeds(application, podWebId);
   const { accessGrants, loaded: accessGrantsLoaded } = useAccessGrants(application.id);
   const { agentRegistration, loaded: agentRegistrationLoaded } = useAgentRegistration(application.id);
 
@@ -38,7 +38,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
           await upgradeApp({
             appUri: application.id,
             grantedAccessNeeds: [...grantedAccessNeeds, ...allowedAccessNeeds],
-            podOwner
+            podWebId
           });
 
           await accessApp();
@@ -50,7 +50,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
         }
       }
     })();
-  }, [application, upgradeApp, allowedAccessNeeds, grantedAccessNeeds, accessApp, step, setStep, podOwner]);
+  }, [application, upgradeApp, allowedAccessNeeds, grantedAccessNeeds, accessApp, step, setStep, podWebId]);
 
   useEffect(() => {
     if (accessNeedsLoaded && accessGrantsLoaded && agentRegistrationLoaded && !step) {
@@ -67,7 +67,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
         for (const accessNeed of accessNeeds) {
           // The grants and registration of a group are not read: everything is asked again
           const matchingGrant =
-            !podOwner && typeof accessNeed === 'string'
+            !podWebId && typeof accessNeed === 'string'
               ? arrayOf(agentRegistration['apods:hasSpecialRights']).find(specialRight => specialRight === accessNeed)
               : accessGrants.find(
                   g =>
@@ -128,7 +128,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) 
     setMissingAccessNeeds,
     step,
     setStep,
-    podOwner
+    podWebId
   ]);
 
   const onRemove = useCallback(() => {

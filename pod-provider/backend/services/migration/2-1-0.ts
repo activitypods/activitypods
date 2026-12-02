@@ -116,7 +116,7 @@ const Migration210Schema = {
               // @ts-expect-error TS(18046): 'options' is of type 'unknown'.
               shapeTreeUri: options.shapeTreeUri,
               containerUri,
-              podOwner: webId
+              podWebId: webId
             });
           }
         }

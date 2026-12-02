@@ -123,13 +123,13 @@ describe('Rights of the members on the data they created in a group', () => {
 
     await call(alice, 'registration-endpoint.register', {
       appUri: APP_URI,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       acceptAllRequirements: true
     });
 
     containerUri = await podProvider.call('data-registrations.getByShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
 
     for (const member of [bob, craig]) {

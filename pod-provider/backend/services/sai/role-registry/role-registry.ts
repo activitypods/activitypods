@@ -33,9 +33,9 @@ const RoleRegistrySchema = {
 
     add: {
       async handler(ctx) {
-        const { podOwner, roleRegistrationUri } = ctx.params;
+        const { podWebId, roleRegistrationUri } = ctx.params;
 
-        const roleRegistryUri = await this.actions.waitForResourceCreation({ webId: podOwner }, { parentCtx: ctx });
+        const roleRegistryUri = await this.actions.waitForResourceCreation({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -56,9 +56,9 @@ const RoleRegistrySchema = {
 
     remove: {
       async handler(ctx) {
-        const { podOwner, roleRegistrationUri } = ctx.params;
+        const { podWebId, roleRegistrationUri } = ctx.params;
 
-        const roleRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const roleRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {

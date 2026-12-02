@@ -169,7 +169,7 @@ describe('Test access to groups data through roles', () => {
   test('A resource of the group can be shared with a role', async () => {
     containerUri = await callAsGroup('data-registrations.generateFromShapeTree', {
       shapeTreeUri: urlJoin(CONFIG.SHAPE_REPOSITORY_URL!, 'shapetrees/as/Event'),
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
     eventUri = await callAsGroup('ldp.container.post', {
       containerUri,
@@ -208,7 +208,7 @@ describe('Test access to groups data through roles', () => {
     const bobGrant = grants.find((grant: any) => grant['interop:grantee'] === bob.id);
     const registration = await podProvider.call('social-agent-registrations.getForAgent', {
       agentUri: bob.id,
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
     expect(arrayOf(registration['interop:hasAccessGrant'])).toContain(bobGrant.id);
   });
@@ -317,7 +317,7 @@ describe('Test access to groups data through roles', () => {
     await waitForExpect(async () => {
       const registration = await podProvider.call('social-agent-registrations.getForAgent', {
         agentUri: craig.id,
-        podOwner: groupWebId
+        podWebId: groupWebId
       });
       expect(arrayOf(registration?.['interop:hasAccessGrant'])).toHaveLength(0);
     });

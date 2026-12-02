@@ -142,7 +142,7 @@ const AccessGrantsMixin = {
         if (grant['interop:replaces']) {
           await ctx.call('role-access.removeFromReceivedGrant', {
             grantUri: grant['interop:replaces'],
-            podOwner: recipientUri
+            podWebId: recipientUri
           });
 
           try {
@@ -161,11 +161,11 @@ const AccessGrantsMixin = {
         // Generate delegated grants for all authorizations with `interop:All` scope
         await ctx.call('delegated-access-grants.generateFromAllScopeAllAuthorizations', {
           grant,
-          podOwner: recipientUri
+          podWebId: recipientUri
         });
 
         if (getType(grant) === 'interop:AccessGrant') {
-          await ctx.call('role-access.addFromReceivedGrant', { grant, podOwner: recipientUri });
+          await ctx.call('role-access.addFromReceivedGrant', { grant, podWebId: recipientUri });
         }
       }
     },
@@ -187,7 +187,7 @@ const AccessGrantsMixin = {
       async onReceive(ctx: any, activity: any, recipientUri: any) {
         await ctx.call('role-access.removeFromReceivedGrant', {
           grantUri: getId(activity.object),
-          podOwner: recipientUri
+          podWebId: recipientUri
         });
 
         // Delete all delegated access grants linked with this grant

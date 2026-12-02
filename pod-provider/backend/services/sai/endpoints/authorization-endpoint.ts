@@ -38,21 +38,21 @@ const AuthorizationEndpointSchema = {
       async handler(ctx) {
         const { resource: resourceUri, shapeTree: shapeTreeUri } = ctx.params;
 
-        const podOwner = await this.getPodOwner(ctx, resourceUri, shapeTreeUri);
+        const podWebId = await this.getPodWebId(ctx, resourceUri, shapeTreeUri);
         const { isGroup, delegateModes, delegateCreatorModes } = await this.checkAccess(
           ctx,
-          podOwner,
+          podWebId,
           resourceUri,
           shapeTreeUri
         );
 
         const authorizations = resourceUri
-          ? await ctx.call('access-authorizations.listForSingleResource', { resourceUri, webId: podOwner })
-          : await ctx.call('access-authorizations.listForShapeTree', { shapeTreeUri, webId: podOwner });
+          ? await ctx.call('access-authorizations.listForSingleResource', { resourceUri, webId: podWebId })
+          : await ctx.call('access-authorizations.listForShapeTree', { shapeTreeUri, webId: podWebId });
 
         return {
           ...(resourceUri ? { resourceUri } : { shapeTreeUri }),
-          ...(isGroup && (await this.getGrantees(ctx, podOwner))),
+          ...(isGroup && (await this.getGrantees(ctx, podWebId))),
           // The rights the user may give, if they are not an admin
           ...(delegateModes && { delegateModes, delegateCreatorModes }),
           authorizations: authorizations.map((authorization: any) => ({
@@ -78,17 +78,17 @@ const AuthorizationEndpointSchema = {
           grantee: expandPublicGrantee(authorization.grantee)
         }));
 
-        const podOwner = await this.getPodOwner(ctx, resourceUri, shapeTreeUri);
+        const podWebId = await this.getPodWebId(ctx, resourceUri, shapeTreeUri);
         const { isGroup, delegateModes, delegateCreatorModes } = await this.checkAccess(
           ctx,
-          podOwner,
+          podWebId,
           resourceUri,
           shapeTreeUri
         );
 
         // The data of a group can only be shared with its roles and its members
         if (isGroup) {
-          const { roles, members } = await this.getGrantees(ctx, podOwner);
+          const { roles, members } = await this.getGrantees(ctx, podWebId);
           const allowedGrantees = [...roles.map((role: any) => role.uri), ...members];
           for (const { grantee, accessModes, creatorAccessModes } of authorizations) {
             if (!allowedGrantees.includes(grantee) && !getPublicAgentClass(grantee))
@@ -111,7 +111,7 @@ const AuthorizationEndpointSchema = {
         }
 
         for (const { grantee, accessModes, creatorAccessModes, delegationAllowed } of authorizations) {
-          const params: any = { resourceUri, shapeTreeUri, grantee, accessModes, creatorAccessModes, webId: podOwner };
+          const params: any = { resourceUri, shapeTreeUri, grantee, accessModes, creatorAccessModes, webId: podWebId };
           // The grantee may share the data further
           if (delegationAllowed && !getPublicAgentClass(grantee)) params.delegationAllowed = true;
           if (accessModes.length > 0) {
@@ -137,7 +137,7 @@ const AuthorizationEndpointSchema = {
     }
   },
   methods: {
-    async getPodOwner(ctx, resourceUri, shapeTreeUri) {
+    async getPodWebId(ctx, resourceUri, shapeTreeUri) {
       if (!resourceUri === !shapeTreeUri) throw400('A resource or a shape tree must be provided');
 
       if (resourceUri) {
@@ -147,7 +147,8 @@ const AuthorizationEndpointSchema = {
         return account.webId;
       }
 
-      return ctx.params.podOwner || ctx.meta.webId;
+      // podOwner is still sent by older applications
+      return ctx.params.podWebId || ctx.params.podOwner || ctx.meta.webId;
     },
     /**
      * Whether the pod is a group, and the rights of the user if they are only allowed to share this data
@@ -155,21 +156,21 @@ const AuthorizationEndpointSchema = {
      */
     async checkAccess(
       ctx,
-      podOwner,
+      podWebId,
       resourceUri,
       shapeTreeUri
     ): Promise<{ isGroup: boolean; delegateModes?: string[]; delegateCreatorModes?: string[] }> {
       const { webId } = ctx.meta;
 
-      const account = await ctx.call('auth.account.findByWebId', { webId: podOwner });
+      const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
       if (!account) throw403('Only the pod owner can manage its authorizations');
       ctx.meta.dataset = account.username;
 
-      if (webId === podOwner) return { isGroup: !!account.group };
+      if (webId === podWebId) return { isGroup: !!account.group };
       if (!account.group) throw403('Only the pod owner can manage its authorizations');
 
       const hasRight = await ctx.call('role-registrations.hasSpecialRight', {
-        groupWebId: podOwner,
+        groupWebId: podWebId,
         agentUri: webId,
         right: 'interop:ManageAccess'
       });
@@ -178,7 +179,7 @@ const AuthorizationEndpointSchema = {
       // The right to share all the data of a type allows to share them one by one, not to manage this right
       if (!resourceUri) throw403('You need the interop:ManageAccess right on this group');
 
-      const grant = await this.findDelegationGrant(ctx, webId, podOwner, resourceUri, shapeTreeUri);
+      const grant = await this.findDelegationGrant(ctx, webId, podWebId, resourceUri, shapeTreeUri);
       ctx.meta.dataset = account.username;
       if (!grant) throw403('You need the interop:ManageAccess right on this group, or the right to share this data');
       return {
@@ -189,10 +190,10 @@ const AuthorizationEndpointSchema = {
     },
     // A grant given by the group to the user, allowing to share this data.
     // It is found in the pod of the group, as the user may be on another server.
-    async findDelegationGrant(ctx, webId, podOwner, resourceUri, shapeTreeUri) {
+    async findDelegationGrant(ctx, webId, podWebId, resourceUri, shapeTreeUri) {
       const dataRegistrationUri = resourceUri
-        ? getId(await ctx.call('data-registrations.getByResourceUri', { resourceUri, webId: podOwner }))
-        : await ctx.call('data-registrations.getByShapeTree', { shapeTreeUri, podOwner });
+        ? getId(await ctx.call('data-registrations.getByResourceUri', { resourceUri, webId: podWebId }))
+        : await ctx.call('data-registrations.getByShapeTree', { shapeTreeUri, podWebId });
       if (!dataRegistrationUri) return undefined;
 
       const container = await ctx.call(
@@ -200,12 +201,12 @@ const AuthorizationEndpointSchema = {
         {
           filters: {
             'http://www.w3.org/ns/solid/interop#grantee': webId,
-            'http://www.w3.org/ns/solid/interop#dataOwner': podOwner,
+            'http://www.w3.org/ns/solid/interop#dataOwner': podWebId,
             'http://www.w3.org/ns/solid/interop#hasDataRegistration': dataRegistrationUri
           },
-          webId: podOwner
+          webId: podWebId
         },
-        { meta: { dataset: getDatasetFromUri(podOwner) } }
+        { meta: { dataset: getDatasetFromUri(podWebId) } }
       );
       return arrayOf(container['ldp:contains'])
         .filter(

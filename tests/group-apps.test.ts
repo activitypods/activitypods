@@ -77,7 +77,7 @@ describe('Test the access of the applications of the members to the data of a gr
 
     containerUri = await callAsGroup('data-registrations.generateFromShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
     eventUri = await callAsGroup('ldp.container.post', {
       containerUri,

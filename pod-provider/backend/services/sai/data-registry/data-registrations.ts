@@ -38,9 +38,9 @@ const DataRegistrationsSchema = {
        * Create a DataRegistration AND a LDP container in a given storage
        */
       async handler(ctx) {
-        const { shapeTreeUri, podOwner } = ctx.params;
+        const { shapeTreeUri, podWebId } = ctx.params;
 
-        const existingDataRegistration = await this.actions.getByShapeTree({ shapeTreeUri, podOwner });
+        const existingDataRegistration = await this.actions.getByShapeTree({ shapeTreeUri, podWebId });
         if (existingDataRegistration) return existingDataRegistration;
 
         // Get registered class from shapeTree
@@ -56,9 +56,9 @@ const DataRegistrationsSchema = {
         const containerPath = await ctx.call('ldp.container.getPath', { resourceType: registeredClass });
 
         // Create the container and attach it to its parent(s)
-        const podUrl = await ctx.call('solid-storage.getUrl', { webId: podOwner });
+        const podUrl = await ctx.call('solid-storage.getUrl', { webId: podWebId });
         const containerUri = urlJoin(podUrl, containerPath);
-        await ctx.call('ldp.container.createAndAttach', { containerUri, webId: podOwner });
+        await ctx.call('ldp.container.createAndAttach', { containerUri, webId: podWebId });
 
         // Register the class on the type index
         const services = await this.broker.call('$node.services');
@@ -66,12 +66,12 @@ const DataRegistrationsSchema = {
           await ctx.call('type-registrations.register', {
             types: [registeredClass],
             containerUri,
-            webId: podOwner,
+            webId: podWebId,
             private: false
           });
         }
 
-        await this.actions.attachToContainer({ shapeTreeUri, containerUri, podOwner }, { parentCtx: ctx });
+        await this.actions.attachToContainer({ shapeTreeUri, containerUri, podWebId }, { parentCtx: ctx });
 
         return containerUri;
       }
@@ -82,7 +82,7 @@ const DataRegistrationsSchema = {
        * Attach the DataRegistration predicates to an existing LDP container
        */
       async handler(ctx) {
-        const { shapeTreeUri, containerUri, podOwner } = ctx.params;
+        const { shapeTreeUri, containerUri, podWebId } = ctx.params;
 
         const container = await ctx.call('ldp.container.get', {
           containerUri,
@@ -114,11 +114,11 @@ const DataRegistrationsSchema = {
                 }
               `,
               accept: MIME_TYPES.JSON,
-              dataset: getDatasetFromUri(podOwner)
+              dataset: getDatasetFromUri(podWebId)
             });
           }
         } else {
-          const authAgentUri = await ctx.call('auth-agent.waitForResourceCreation', { webId: podOwner });
+          const authAgentUri = await ctx.call('auth-agent.waitForResourceCreation', { webId: podWebId });
 
           await ctx.call('triplestore.update', {
             query: `
@@ -126,7 +126,7 @@ const DataRegistrationsSchema = {
               PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
               INSERT DATA {
                 <${containerUri}> a interop:DataRegistration .
-                <${containerUri}> interop:registeredBy <${podOwner}> . 
+                <${containerUri}> interop:registeredBy <${podWebId}> . 
                 <${containerUri}> interop:registeredWith <${authAgentUri}> .
                 <${containerUri}> interop:registeredAt "${currentData}"^^xsd:dateTime .
                 <${containerUri}> interop:updatedAt "${currentData}"^^xsd:dateTime .
@@ -134,7 +134,7 @@ const DataRegistrationsSchema = {
               }
             `,
             accept: MIME_TYPES.JSON,
-            dataset: getDatasetFromUri(podOwner)
+            dataset: getDatasetFromUri(podWebId)
           });
         }
 
@@ -148,7 +148,7 @@ const DataRegistrationsSchema = {
 
         // Attach the DataRegistration to the DataRegistry
         await ctx.call('data-registry.add', {
-          podOwner,
+          podWebId,
           dataRegistrationUri: containerUri
         });
       }
@@ -159,7 +159,7 @@ const DataRegistrationsSchema = {
        * Get the DataRegistration URI linked with a shape tree
        */
       async handler(ctx) {
-        const { shapeTreeUri, podOwner } = ctx.params;
+        const { shapeTreeUri, podWebId } = ctx.params;
 
         const results = await ctx.call('triplestore.query', {
           query: `
@@ -167,12 +167,12 @@ const DataRegistrationsSchema = {
             SELECT ?dataRegistrationUri
             WHERE {
               ?dataRegistrationUri interop:registeredShapeTree <${shapeTreeUri}> .
-              ?dataRegistrationUri interop:registeredBy <${podOwner}> .
+              ?dataRegistrationUri interop:registeredBy <${podWebId}> .
               ?dataRegistrationUri a interop:DataRegistration .
             }
           `,
           accept: MIME_TYPES.JSON,
-          dataset: getDatasetFromUri(podOwner)
+          dataset: getDatasetFromUri(podWebId)
         });
 
         return results[0]?.dataRegistrationUri?.value;
@@ -311,7 +311,7 @@ const DataRegistrationsSchema = {
             {
               shapeTreeUri: options.shapeTreeUri,
               containerUri,
-              podOwner: webId
+              podWebId: webId
             },
             { parentCtx: ctx }
           );

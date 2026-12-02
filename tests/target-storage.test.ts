@@ -42,7 +42,7 @@ describe('Access needs targeting the storage of a group', () => {
   const getSpecialRights = async (webId: string, dataset: string) => {
     const registration = await podProvider.call(
       'app-registrations.getForAgent',
-      { agentUri: APP_URI, podOwner: webId },
+      { agentUri: APP_URI, podWebId: webId },
       { meta: { webId, dataset } }
     );
     return arrayOf(registration['apods:hasSpecialRights']);
@@ -100,7 +100,7 @@ describe('Access needs targeting the storage of a group', () => {
   test('The group only accepts the needs targeting its storage', async () => {
     await call(alice, 'registration-endpoint.register', {
       appUri: APP_URI,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       acceptAllRequirements: true
     });
 

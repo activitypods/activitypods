@@ -24,8 +24,8 @@ const DEFAULT_ALLOWED_TYPES = [
 
 // TODO use cache to improve performances
 // The creator access modes are included, as the types only tell what the app may do on some resources
-const getAllowedTypes = async (ctx: any, appUri: any, podOwner: any, accessModes: string[]) => {
-  const authorizations = await ctx.call('access-authorizations.listByGrantee', { grantee: appUri, webId: podOwner });
+const getAllowedTypes = async (ctx: any, appUri: any, podWebId: any, accessModes: string[]) => {
+  const authorizations = await ctx.call('access-authorizations.listByGrantee', { grantee: appUri, webId: podWebId });
 
   let types = [...DEFAULT_ALLOWED_TYPES];
   for (const authorization of authorizations) {
@@ -49,13 +49,13 @@ const getAllowedTypes = async (ctx: any, appUri: any, podOwner: any, accessModes
 
 // The registration may be on another Pod than the one of the request
 // The meta is shared with the caller, so the dataset must be restored
-const getRegistration = async (ctx: any, appUri: string, podOwner: string) => {
+const getRegistration = async (ctx: any, appUri: string, podWebId: string) => {
   const { dataset } = ctx.meta;
   try {
     return await ctx.call(
       'app-registrations.getForAgent',
-      { agentUri: appUri, podOwner },
-      { meta: { dataset: getDatasetFromUri(podOwner) } }
+      { agentUri: appUri, podWebId },
+      { meta: { dataset: getDatasetFromUri(podWebId) } }
     );
   } finally {
     ctx.meta.dataset = dataset;
@@ -101,9 +101,9 @@ const WRAPPED_ACTIONS = [
 
 // Return the application acting on the Pod, if any
 // Without clientId, the application is identified by its webId
-const getAppUri = (ctx: any, podOwner: string) => {
-  if (ctx.meta.clientId) return ctx.meta.webId === podOwner ? ctx.meta.clientId : undefined;
-  return ctx.meta.webId === podOwner ? undefined : ctx.meta.webId;
+const getAppUri = (ctx: any, podWebId: string) => {
+  if (ctx.meta.clientId) return ctx.meta.webId === podWebId ? ctx.meta.clientId : undefined;
+  return ctx.meta.webId === podWebId ? undefined : ctx.meta.webId;
 };
 
 const ClientControlMiddleware = ({ baseUrl }: any) => {
@@ -118,25 +118,25 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     }
   };
 
-  const checkSpecialRight = async (ctx: any, podOwner: string, right: string) => {
-    if (!hasSpecialRight(await getRegistration(ctx, ctx.meta.clientId, podOwner), right)) {
-      throw new E.ForbiddenError('FORBIDDEN', `The application has no permission ${right} on ${podOwner}`);
+  const checkSpecialRight = async (ctx: any, podWebId: string, right: string) => {
+    if (!hasSpecialRight(await getRegistration(ctx, ctx.meta.clientId, podWebId), right)) {
+      throw new E.ForbiddenError('FORBIDDEN', `The application has no permission ${right} on ${podWebId}`);
     }
   };
 
   const checkLdpRead = async (ctx: any) => {
     const uri = getLdpUri(ctx.params);
-    const podOwner = getWebIdFromUri(uri);
-    if (uri === urlJoin(podOwner, 'inbox')) return checkSpecialRight(ctx, podOwner, 'apods:ReadInbox');
-    if (uri === urlJoin(podOwner, 'outbox')) return checkSpecialRight(ctx, podOwner, 'apods:ReadOutbox');
+    const podWebId = getWebIdFromUri(uri);
+    if (uri === urlJoin(podWebId, 'inbox')) return checkSpecialRight(ctx, podWebId, 'apods:ReadInbox');
+    if (uri === urlJoin(podWebId, 'outbox')) return checkSpecialRight(ctx, podWebId, 'apods:ReadOutbox');
     return checkRight(ctx, uri, 'acl:Read');
   };
 
   const checkWacGroups = async (ctx: any) => {
-    const podOwner = urlJoin(baseUrl, ctx.params.username);
-    if (podOwner !== ctx.meta.webId)
+    const podWebId = urlJoin(baseUrl, ctx.params.username);
+    if (podWebId !== ctx.meta.webId)
       throw new E.ForbiddenError('FORBIDDEN', 'Only the Pod owner may handle ACL groups');
-    return checkSpecialRight(ctx, podOwner, 'apods:CreateWacGroup');
+    return checkSpecialRight(ctx, podWebId, 'apods:CreateWacGroup');
   };
 
   const getTopic = (ctx: any) => ctx.params.topic || ctx.params['notify:topic'];
@@ -233,11 +233,11 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
   function wrapAction(next: any, action: any) {
     if (action.name === 'signature.proxy.api_query') {
       return async (ctx: any) => {
-        const podOwner = urlJoin(baseUrl, ctx.params.username);
+        const podWebId = urlJoin(baseUrl, ctx.params.username);
         const url = ctx.params.id;
 
         // Bypass checks if user is querying his own pod
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
         const webId = ctx.meta.webId;
@@ -246,17 +246,17 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         // Bypass checks if user is querying the app backend
         // Can happen if the app needs the user to be authenticated
         if (url.startsWith(appBaseUrl)) {
-          ctx.meta.webId = podOwner;
+          ctx.meta.webId = podWebId;
           return next(ctx);
         }
 
         // Ensure we are fetching remote data (otherwise this could be a security issue)
-        if (url.startsWith(podOwner)) {
+        if (url.startsWith(podWebId)) {
           throw new E.ForbiddenError(`The proxy cannot be used to fetch local data`);
         }
 
         // Ensure the webId is a registered application
-        if (!(await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podOwner }))) {
+        if (!(await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podWebId }))) {
           throw new E.ForbiddenError(`Only registered applications may fetch the proxy endpoint`);
         }
 
@@ -265,7 +265,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
           let resourceTypes = [];
           try {
             // Fetch the resource to have its type
-            const resource = await ctx.call('ldp.remote.get', { resourceUri: url, webId: podOwner });
+            const resource = await ctx.call('ldp.remote.get', { resourceUri: url, webId: podWebId });
             resourceTypes = await ctx.call('jsonld.parser.expandTypes', {
               types: resource.type || resource['@type'],
               context: resource['@context']
@@ -275,7 +275,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             throw new E.ForbiddenError(`No ${ctx.params.method} call is allowed on the URL ${url}`);
           }
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Write', 'acl:Update', 'acl:Delete']);
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Write', 'acl:Update', 'acl:Delete']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -293,7 +293,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             context: resource['@context']
           });
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Write', 'acl:Create']);
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Write', 'acl:Create']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -303,7 +303,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         }
 
         // Impersonate the user so that signature.proxy.api_query can be called
-        ctx.meta.webId = podOwner;
+        ctx.meta.webId = podWebId;
 
         const result = await next(ctx);
 
@@ -311,7 +311,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
 
         // Check if the application has the right to read this type of data
         if (result && ctx.params.method === 'GET') {
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, ['acl:Read']);
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Read']);
 
           // TODO If the resource is a LDP container, ensure that all contained resources types are allowed
           let resourceTypes = result['@graph']
@@ -335,13 +335,13 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     } else if (action.name === 'activitypub.api.outbox') {
       return async (ctx: any) => {
         const { username, ...activity } = ctx.params;
-        const podOwner = urlJoin(baseUrl, username);
+        const podWebId = urlJoin(baseUrl, username);
 
         // Bypass checks if user is posting to their outbox
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podOwner);
+        const appRegistration = await getRegistration(ctx, appUri, podWebId);
 
         // Ensure the webId is a registered application
         if (!appRegistration)
@@ -352,7 +352,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         }
 
         if (hasType(activity, 'Create') || hasType(activity, 'Update') || hasType(activity, 'Delete')) {
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podOwner, [
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, [
             'acl:Write',
             hasType(activity, 'Create') ? 'acl:Create' : hasType(activity, 'Update') ? 'acl:Update' : 'acl:Delete'
           ]);
@@ -386,7 +386,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         }
 
         // Impersonate the user so that the activity can be posted to their outbox
-        ctx.meta.webId = podOwner;
+        ctx.meta.webId = podWebId;
 
         ctx.params.generator = appUri;
 
@@ -395,16 +395,16 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     } else if (action.name === 'webacl.group.api_create') {
       return async (ctx: any) => {
         const { username } = ctx.params;
-        const podOwner = urlJoin(baseUrl, username);
+        const podWebId = urlJoin(baseUrl, username);
 
         // Bypass checks if user is acting on their own pod
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) {
-          if (ctx.meta.webId !== podOwner) throw new E.ForbiddenError(`Only the Pod owner may handle ACL groups`);
+          if (ctx.meta.webId !== podWebId) throw new E.ForbiddenError(`Only the Pod owner may handle ACL groups`);
           return next(ctx);
         }
 
-        const appRegistration = await getRegistration(ctx, appUri, podOwner);
+        const appRegistration = await getRegistration(ctx, appUri, podWebId);
 
         // Ensure the webId is a registered application
         if (!appRegistration) {
@@ -420,13 +420,13 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     } else if (action.name === 'webacl.group.api_addMember') {
       return async (ctx: any) => {
         const { username } = ctx.params;
-        const podOwner = urlJoin(baseUrl, username);
+        const podWebId = urlJoin(baseUrl, username);
 
         // Bypass checks if user is acting on their own Pod
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podOwner);
+        const appRegistration = await getRegistration(ctx, appUri, podWebId);
 
         // If the webId is a registered application, use the system webId to bypass WAC checks
         if (appRegistration) {
@@ -449,13 +449,13 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     } else if (action.name === 'sparqlEndpoint.query') {
       return async (ctx: any) => {
         const { username } = ctx.params;
-        const podOwner = urlJoin(baseUrl, username);
+        const podWebId = urlJoin(baseUrl, username);
 
         // Bypass checks if user is acting on their own
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podOwner);
+        const appRegistration = await getRegistration(ctx, appUri, podWebId);
 
         // If the webId is a registered application, check it has the special right
         if (appUri !== 'anon' && appUri !== 'system' && appRegistration) {
@@ -467,7 +467,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
 
           // Temporarily disable WAC permissions check on public SPARQL endpoint to see how it impacts performances
           // (In the WebaclMiddleware, for all triplestore actions, we set the webId to "system" if the webId is the Pod owner)
-          ctx.meta.webId = podOwner;
+          ctx.meta.webId = podWebId;
         }
 
         return next(ctx);
@@ -475,22 +475,22 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     } else if (action.name === 'activitypub.collection.get') {
       return async (ctx: any) => {
         const { resourceUri: collectionUri } = ctx.params;
-        const podOwner = getWebIdFromUri(collectionUri);
+        const podWebId = getWebIdFromUri(collectionUri);
 
         // Bypass checks if user is acting on their own
-        const appUri = getAppUri(ctx, podOwner);
+        const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podOwner);
+        const appRegistration = await getRegistration(ctx, appUri, podWebId);
 
         // If the webId is a registered application
         if (appRegistration) {
           // If the app is trying to get the outbox or inbox, use webId system to improve performances
-          if (collectionUri === urlJoin(podOwner, 'outbox')) {
+          if (collectionUri === urlJoin(podWebId, 'outbox')) {
             if (arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:ReadOutbox')) {
               ctx.params.webId = 'system';
             }
-          } else if (collectionUri === urlJoin(podOwner, 'inbox')) {
+          } else if (collectionUri === urlJoin(podWebId, 'inbox')) {
             if (arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:ReadInbox')) {
               ctx.params.webId = 'system';
             }

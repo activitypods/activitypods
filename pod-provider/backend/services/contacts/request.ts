@@ -89,7 +89,7 @@ const ContactsRequestSchema = {
           });
 
           // Create the SocialAgentRegistration
-          await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: targetUri, podOwner: emitterUri });
+          await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: targetUri, podWebId: emitterUri });
 
           // Share profile
           // TODO setup a contacts group in SAI
@@ -250,7 +250,7 @@ const ContactsRequestSchema = {
         });
 
         // Create a Social Agent Registration
-        await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: activity.to, podOwner: emitterUri });
+        await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: activity.to, podWebId: emitterUri });
 
         // Share profile
         // TODO setup a contacts group in SAI
@@ -367,7 +367,7 @@ const ContactsRequestSchema = {
         // This will also delete all authorizations and grants associated with the user
         const agentRegistration = await ctx.call('social-agent-registrations.getForAgent', {
           agentUri: activity.actor,
-          podOwner: recipientUri
+          podWebId: recipientUri
         });
 
         if (agentRegistration) {

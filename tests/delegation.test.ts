@@ -49,7 +49,7 @@ describe('Test delegation features', () => {
     // Create container manually so that we don't need to install the app
     eventContainerUri = await alice.call('data-registrations.generateFromShapeTree', {
       shapeTreeUri: urlJoin(CONFIG.SHAPE_REPOSITORY_URL!, 'shapetrees/as/Event'),
-      podOwner: alice.id
+      podWebId: alice.id
     });
 
     eventUri = await alice.call('ldp.container.post', {
@@ -95,13 +95,13 @@ describe('Test delegation features', () => {
     await waitForExpect(async () => {
       const bobRegistration = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: bob.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
 
       await expect(
         alice.call('social-agent-registrations.getGrants', {
           agentRegistration: bobRegistration,
-          podOwner: alice.id
+          podWebId: alice.id
         })
       ).resolves.toEqual(
         expect.arrayContaining([
@@ -174,13 +174,13 @@ describe('Test delegation features', () => {
     await waitForExpect(async () => {
       const craigRegistration = await bob.call('social-agent-registrations.getForAgent', {
         agentUri: craig.id,
-        podOwner: bob.id
+        podWebId: bob.id
       });
 
       await expect(
         bob.call('social-agent-registrations.getGrants', {
           agentRegistration: craigRegistration,
-          podOwner: bob.id
+          podWebId: bob.id
         })
       ).resolves.toEqual(
         expect.arrayContaining([
@@ -206,7 +206,7 @@ describe('Test delegation features', () => {
 
       const grants = await craig.call('app-registrations.getGrants', {
         agentRegistration: craigAppRegistration,
-        podOwner: craig.id
+        podWebId: craig.id
       });
 
       expect(grants).toEqual(
@@ -263,11 +263,11 @@ describe('Test delegation features', () => {
     // Craig delegates his own grant, which doesn't allow delegation
     const craigRegistration = await bob.call('social-agent-registrations.getForAgent', {
       agentUri: craig.id,
-      podOwner: bob.id
+      podWebId: bob.id
     });
     const [craigGrant] = await bob.call('social-agent-registrations.getGrants', {
       agentRegistration: craigRegistration,
-      podOwner: bob.id
+      podWebId: bob.id
     });
     expect(craigGrant['interop:delegationAllowed']).toBeUndefined();
     await expect(issueAsCraig(craigGrant, alice)).rejects.toMatchObject({ code: 403 });
@@ -326,12 +326,12 @@ describe('Test delegation features', () => {
     await waitForExpect(async () => {
       const craigRegistration = await bob.call('social-agent-registrations.getForAgent', {
         agentUri: craig.id,
-        podOwner: bob.id
+        podWebId: bob.id
       });
 
       const grants = await bob.call('social-agent-registrations.getGrants', {
         agentRegistration: craigRegistration,
-        podOwner: bob.id
+        podWebId: bob.id
       });
 
       const delegatedGrant = grants.find((grant: any) =>

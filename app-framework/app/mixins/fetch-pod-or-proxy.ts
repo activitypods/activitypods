@@ -72,13 +72,13 @@ const Schema = {
   },
   methods: {
     // Return true if the resource is on the Pod of the actor
-    isLocal(url, podOwner) {
-      const { origin, pathname } = new URL(podOwner);
+    isLocal(url, podWebId) {
+      const { origin, pathname } = new URL(podWebId);
       const aclBase = `${origin}/_acl${pathname}`; // URL of type http://localhost:3000/_acl/alice
       const aclGroupBase = `${origin}/_groups${pathname}`; // URL of type http://localhost:3000/_groups/alice
       return (
-        url === podOwner ||
-        url.startsWith(podOwner + '/') ||
+        url === podWebId ||
+        url.startsWith(podWebId + '/') ||
         url === aclBase ||
         url.startsWith(aclBase + '/') ||
         url === aclGroupBase ||

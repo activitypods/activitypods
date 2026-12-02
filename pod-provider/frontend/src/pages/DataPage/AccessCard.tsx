@@ -117,7 +117,7 @@ const AccessCard = ({ container, resourceUri }: { container: any; resourceUri?: 
         open={open}
         resourceUri={resourceUri}
         shapeTreeUri={resourceUri ? undefined : container.shapeTreeUri}
-        podOwner={pod?.id}
+        podWebId={pod?.id}
         onClose={() => {
           setOpen(false);
           queryClient.invalidateQueries({ queryKey: ['podAuthorizations'] });

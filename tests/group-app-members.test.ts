@@ -79,13 +79,13 @@ describe('Applications registered on a group, used by its members', () => {
     // Alice registers the app on the group
     await call(alice, 'registration-endpoint.register', {
       appUri: APP_URI,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       acceptAllRequirements: true
     });
 
     containerUri = await podProvider.call('data-registrations.getByShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
     eventUri = await podProvider.call(
       'ldp.container.post',
@@ -118,7 +118,7 @@ describe('Applications registered on a group, used by its members', () => {
     await call(bob, 'registration-endpoint.register', { appUri: APP_URI, storages: [groupWebId] });
 
     await expect(
-      call(bob, 'app-registrations.getForAgent', { agentUri: APP_URI, podOwner: bob.id })
+      call(bob, 'app-registrations.getForAgent', { agentUri: APP_URI, podWebId: bob.id })
     ).resolves.toMatchObject({ 'interop:registeredBy': bob.id });
 
     // The app only gets access to the data of the group

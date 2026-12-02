@@ -29,15 +29,15 @@ const AuthAgentSchema = {
         if (ctx.meta.clientId) {
           // The fetch is made by a registered app
           const agentUri = ctx.meta.clientId;
-          const podOwner = ctx.meta.webId;
-          agentRegistration = await ctx.call('app-registrations.getForAgent', { agentUri, podOwner });
+          const podWebId = ctx.meta.webId;
+          agentRegistration = await ctx.call('app-registrations.getForAgent', { agentUri, podWebId });
         } else {
           // The fetch is made by a social agent, or by the backend of an app with a HTTP signature
           const agentUri = ctx.meta.webId;
-          const podOwner = getWebIdFromUri(ctx.params.uri);
+          const podWebId = getWebIdFromUri(ctx.params.uri);
           agentRegistration =
-            (await ctx.call('app-registrations.getForAgent', { agentUri, podOwner })) ||
-            (await ctx.call('social-agent-registrations.getForAgent', { agentUri, podOwner }));
+            (await ctx.call('app-registrations.getForAgent', { agentUri, podWebId })) ||
+            (await ctx.call('social-agent-registrations.getForAgent', { agentUri, podWebId }));
         }
 
         if (agentRegistration) {

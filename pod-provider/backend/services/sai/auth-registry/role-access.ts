@@ -52,19 +52,19 @@ const RoleAccessSchema = {
     addFromReceivedGrant: {
       // Data shared with a group with the right to delegate it is shared with the members of its default role
       async handler(ctx) {
-        const { grant, podOwner } = ctx.params;
+        const { grant, podWebId } = ctx.params;
 
-        const roleUri = await this.getRoleForReceivedGrant(ctx, grant, podOwner);
+        const roleUri = await this.getRoleForReceivedGrant(ctx, grant, podWebId);
         if (!roleUri) return;
 
-        const authorizations = await this.listFromReceivedGrant(ctx, grant, roleUri, podOwner);
+        const authorizations = await this.listFromReceivedGrant(ctx, grant, roleUri, podWebId);
         if (authorizations.length > 0) return;
 
         await ctx.call('access-authorizations.post', {
           resource: {
             type: 'interop:AccessAuthorization',
             'interop:dataOwner': grant['interop:dataOwner'],
-            'interop:grantedBy': podOwner,
+            'interop:grantedBy': podWebId,
             'interop:grantee': roleUri,
             'interop:granteeType': 'interop:SocialAgent',
             'interop:registeredShapeTree': grant['interop:registeredShapeTree'],
@@ -75,7 +75,7 @@ const RoleAccessSchema = {
             'interop:scopeOfAuthorization': grant['interop:scopeOfGrant']
           },
           contentType: MIME_TYPES.JSON,
-          webId: podOwner
+          webId: podWebId
         });
       }
     },
@@ -83,20 +83,20 @@ const RoleAccessSchema = {
     removeFromReceivedGrant: {
       // Called when a received grant is deleted or replaced, before its local copy is deleted
       async handler(ctx) {
-        const { grantUri, podOwner } = ctx.params;
+        const { grantUri, podWebId } = ctx.params;
 
         let grant;
         try {
-          grant = await ctx.call('ldp.remote.get', { resourceUri: grantUri, strategy: 'cacheOnly', webId: podOwner });
+          grant = await ctx.call('ldp.remote.get', { resourceUri: grantUri, strategy: 'cacheOnly', webId: podWebId });
         } catch (e) {
           return;
         }
 
-        const roleUri = await this.getRoleForReceivedGrant(ctx, grant, podOwner);
+        const roleUri = await this.getRoleForReceivedGrant(ctx, grant, podWebId);
         if (!roleUri) return;
 
-        for (const authorization of await this.listFromReceivedGrant(ctx, grant, roleUri, podOwner)) {
-          await ctx.call('access-authorizations.delete', { resourceUri: getId(authorization), webId: podOwner });
+        for (const authorization of await this.listFromReceivedGrant(ctx, grant, roleUri, podWebId)) {
+          await ctx.call('access-authorizations.delete', { resourceUri: getId(authorization), webId: podWebId });
         }
       }
     },
@@ -122,22 +122,22 @@ const RoleAccessSchema = {
     }
   },
   methods: {
-    async getRoleForReceivedGrant(ctx, grant, podOwner) {
+    async getRoleForReceivedGrant(ctx, grant, podWebId) {
       if (getType(grant) !== 'interop:AccessGrant' || grant['interop:delegationAllowed'] !== true) return;
 
-      const account = await ctx.call('auth.account.findByWebId', { webId: podOwner });
+      const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
       if (!account?.group) return;
 
-      return await ctx.call('role-registrations.getUri', { groupWebId: podOwner, role: 'member' });
+      return await ctx.call('role-registrations.getUri', { groupWebId: podWebId, role: 'member' });
     },
-    async listFromReceivedGrant(ctx, grant, roleUri: string, podOwner: string) {
+    async listFromReceivedGrant(ctx, grant, roleUri: string, podWebId: string) {
       const container = await ctx.call('access-authorizations.list', {
         filters: {
           [`${INTEROP}dataOwner`]: grant['interop:dataOwner'],
           [`${INTEROP}grantee`]: roleUri,
           [`${INTEROP}hasDataRegistration`]: grant['interop:hasDataRegistration']
         },
-        webId: podOwner
+        webId: podWebId
       });
       return arrayOf(container['ldp:contains']).filter(
         (authorization: any) =>

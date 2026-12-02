@@ -184,7 +184,7 @@ describe('Test groups members handling', () => {
     await waitForMembership(bob);
     await waitForExpect(async () => {
       await expect(
-        podProvider.call('social-agent-registrations.getForAgent', { agentUri: bob.id, podOwner: groupWebId })
+        podProvider.call('social-agent-registrations.getForAgent', { agentUri: bob.id, podWebId: groupWebId })
       ).resolves.toBeTruthy();
     });
     await expect(getGroups(bob)).resolves.toEqual([groupWebId]);
@@ -357,7 +357,7 @@ describe('Test groups members handling', () => {
     expect(arrayOf(member['interop:hasMember'])).not.toContain(craig.id);
 
     await expect(
-      podProvider.call('social-agent-registrations.getForAgent', { agentUri: craig.id, podOwner: groupWebId })
+      podProvider.call('social-agent-registrations.getForAgent', { agentUri: craig.id, podWebId: groupWebId })
     ).resolves.toBeFalsy();
 
     await waitForExpect(async () => {
@@ -437,7 +437,7 @@ describe('Test groups members handling', () => {
     });
     await waitForExpect(async () => {
       await expect(
-        podProvider.call('social-agent-registrations.getForAgent', { agentUri: alice.id, podOwner: groupWebId })
+        podProvider.call('social-agent-registrations.getForAgent', { agentUri: alice.id, podWebId: groupWebId })
       ).resolves.toBeFalsy();
     });
     await waitForExpect(async () => {

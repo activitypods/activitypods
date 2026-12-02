@@ -24,15 +24,15 @@ module.exports = {
     },
     // Get the DataGrant linked with an AccessNeed
     async getByAccessNeed(ctx) {
-      const { accessNeedUri, podOwner } = ctx.params;
+      const { accessNeedUri, podWebId } = ctx.params;
 
       const filteredContainer = await this.actions.list(
         {
           filters: {
             'http://www.w3.org/ns/solid/interop#satisfiesAccessNeed': accessNeedUri,
-            'http://www.w3.org/ns/solid/interop#dataOwner': podOwner
+            'http://www.w3.org/ns/solid/interop#dataOwner': podWebId
           },
-          webId: podOwner
+          webId: podWebId
         },
         { parentCtx: ctx }
       );
@@ -40,15 +40,15 @@ module.exports = {
       return filteredContainer['ldp:contains']?.[0];
     },
     async getByDataAuthorization(ctx) {
-      const { dataAuthorizationUri, podOwner } = ctx.params;
+      const { dataAuthorizationUri, podWebId } = ctx.params;
 
       const dataAuthorization = await ctx.call('data-authorizations.get', {
         resourceUri: dataAuthorizationUri,
-        webId: podOwner
+        webId: podWebId
       });
 
       return await this.actions.getByAccessNeed(
-        { accessNeedUri: dataAuthorization['interop:satisfiesAccessNeed'], podOwner },
+        { accessNeedUri: dataAuthorization['interop:satisfiesAccessNeed'], podWebId },
         { parentCtx: ctx }
       );
     }

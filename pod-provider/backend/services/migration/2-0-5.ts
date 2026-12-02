@@ -124,7 +124,7 @@ const Migration205Schema = {
                 `Adding ApplicationRegistration of ${appRegistration['interop:registeredAgent']} to AgentRegistry`
               );
               await ctx.call('agent-registry.add', {
-                podOwner: webId,
+                podWebId: webId,
                 appRegistrationUri: appRegistration.id
               });
             }
@@ -154,7 +154,7 @@ const Migration205Schema = {
 
               const dataAuthorization = await ctx.call('data-authorizations.getByAccessNeed', {
                 accessNeedUri: dataGrant['interop:satisfiesAccessNeed'],
-                podOwner: webId
+                podWebId: webId
               });
 
               if (dataAuthorization) {
@@ -184,7 +184,7 @@ const Migration205Schema = {
 
             const accessAuthorization = await ctx.call('access-authorizations.getByAccessNeedGroup', {
               accessNeedGroupUri: accessGrant['interop:hasAccessNeedGroup'],
-              podOwner: webId
+              podWebId: webId
             });
 
             if (accessAuthorization) {

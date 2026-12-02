@@ -307,14 +307,14 @@ const Migration230Schema = {
             const agentMeta = { dataset: getDatasetFromUri(agentUri), webId: agentUri, skipNotifications: true };
             const reciprocalRegistrationUri = await ctx.call(
               'social-agent-registrations.createOrUpdate',
-              { agentUri: webId, podOwner: agentUri, reciprocalRegistrationUri: getId(registration) },
+              { agentUri: webId, podWebId: agentUri, reciprocalRegistrationUri: getId(registration) },
               { meta: agentMeta }
             );
 
             // Moleculer copies the meta of a child call back to its parent, so the dataset must be set again
             await ctx.call(
               'social-agent-registrations.createOrUpdate',
-              { agentUri, podOwner: webId, reciprocalRegistrationUri },
+              { agentUri, podWebId: webId, reciprocalRegistrationUri },
               { meta: { dataset: getDatasetFromUri(webId), webId, skipNotifications: true } }
             );
           } catch (e: any) {

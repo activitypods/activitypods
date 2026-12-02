@@ -42,7 +42,7 @@ const RegistrationEndpointSchema = {
         } = ctx.params;
 
         const callerWebId = ctx.meta.webId;
-        const webId = await this.actAsPodOwner(ctx);
+        const webId = await this.actAsPod(ctx);
         const { dataset } = ctx.meta;
 
         const { ownGroups, groupStorages } = await this.getApplicableGroups(ctx, appUri, webId, storages, callerWebId);
@@ -51,7 +51,7 @@ const RegistrationEndpointSchema = {
         // Force to get through network
         const app = await ctx.call('ldp.remote.getNetwork', { resourceUri: appUri });
 
-        const appRegistration = await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podOwner: webId });
+        const appRegistration = await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podWebId: webId });
 
         if (appRegistration) {
           throw new MoleculerError(
@@ -81,19 +81,19 @@ const RegistrationEndpointSchema = {
         // Generate the app registration. Access grants will be added later.
         const appRegistrationUri = await ctx.call('app-registrations.createOrUpdate', {
           agentUri: appUri,
-          podOwner: webId,
+          podWebId: webId,
           specialRightsUris: acceptedSpecialRights
         });
 
         if (ownGroups.length > 0) {
           await ctx.call('access-authorizations.generateFromAccessNeeds', {
             accessNeedsUris: acceptedAccessNeeds,
-            podOwner: webId,
+            podWebId: webId,
             grantee: appUri
           });
 
           await ctx.call('permissions-mapper.addPermissionsFromSpecialRights', {
-            podOwner: webId,
+            podWebId: webId,
             appUri,
             specialRightsUris: acceptedSpecialRights
           });
@@ -107,7 +107,7 @@ const RegistrationEndpointSchema = {
 
         if (this.broker.cacher) {
           // Invalidate all rights of the application on the Pod as they may now be completely different
-          await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podOwner: webId });
+          await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podWebId: webId });
         }
 
         // If the app is an ActivityPub actor, send notification
@@ -128,12 +128,12 @@ const RegistrationEndpointSchema = {
       async handler(ctx) {
         let { appUri, acceptedAccessNeeds, acceptedSpecialRights, acceptAllRequirements = false } = ctx.params;
 
-        const webId = await this.actAsPodOwner(ctx);
+        const webId = await this.actAsPod(ctx);
         const { dataset } = ctx.meta;
 
         const oldAppRegistration = await ctx.call('app-registrations.getForAgent', {
           agentUri: appUri,
-          podOwner: webId
+          podWebId: webId
         });
 
         if (!oldAppRegistration) {
@@ -178,13 +178,13 @@ const RegistrationEndpointSchema = {
         // Update the app registration. Access grants will be added later.
         const appRegistrationUri = await ctx.call('app-registrations.createOrUpdate', {
           agentUri: appUri,
-          podOwner: webId,
+          podWebId: webId,
           specialRightsUris: acceptedSpecialRights
         });
 
         await ctx.call('access-authorizations.generateFromAccessNeeds', {
           accessNeedsUris: acceptedAccessNeeds,
-          podOwner: webId,
+          podWebId: webId,
           grantee: appUri
         });
 
@@ -196,13 +196,13 @@ const RegistrationEndpointSchema = {
         // If the special rights changed, first remove the old rights, before adding the new ones
         if (!arraysEqual(oldAppRegistration['apods:hasSpecialRights'], acceptedSpecialRights)) {
           await ctx.call('permissions-mapper.removePermissionsFromSpecialRights', {
-            podOwner: webId,
+            podWebId: webId,
             appUri,
             specialRightsUris: oldAppRegistration['apods:hasSpecialRights']
           });
 
           await ctx.call('permissions-mapper.addPermissionsFromSpecialRights', {
-            podOwner: webId,
+            podWebId: webId,
             appUri,
             specialRightsUris: acceptedSpecialRights
           });
@@ -210,7 +210,7 @@ const RegistrationEndpointSchema = {
 
         if (this.broker.cacher) {
           // Invalidate all rights of the application on the Pod as they may now be completely different
-          await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podOwner: webId });
+          await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podWebId: webId });
         }
 
         // If the app is an ActivityPub actor, send notification
@@ -231,10 +231,10 @@ const RegistrationEndpointSchema = {
       async handler(ctx) {
         const { appUri } = ctx.params;
 
-        const webId = await this.actAsPodOwner(ctx);
+        const webId = await this.actAsPod(ctx);
 
         const app = await ctx.call('applications.get', { appUri, webId });
-        const appRegistration = await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podOwner: webId });
+        const appRegistration = await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podWebId: webId });
 
         if (appRegistration) {
           // Immediately delete existing webhooks channels to avoid permissions errors later
@@ -244,7 +244,7 @@ const RegistrationEndpointSchema = {
           await ctx.call('app-registrations.delete', { resourceUri: getId(appRegistration), webId });
 
           await ctx.call('permissions-mapper.removePermissionsFromSpecialRights', {
-            podOwner: webId,
+            podWebId: webId,
             appUri,
             specialRightsUris: appRegistration['apods:hasSpecialRights']
           });
@@ -261,7 +261,7 @@ const RegistrationEndpointSchema = {
 
           if (this.broker.cacher) {
             // Invalidate all rights of the application on the Pod as they may now be completely different
-            await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podOwner: webId });
+            await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podWebId: webId });
           }
         }
       }
@@ -270,8 +270,8 @@ const RegistrationEndpointSchema = {
     getForAgent: {
       async handler(ctx) {
         const { agent } = ctx.params;
-        const webId = await this.actAsPodOwner(ctx);
-        return await ctx.call('app-registrations.getForAgent', { agentUri: agent, podOwner: webId });
+        const webId = await this.actAsPod(ctx);
+        return await ctx.call('app-registrations.getForAgent', { agentUri: agent, podWebId: webId });
       }
     },
 
@@ -416,7 +416,7 @@ const RegistrationEndpointSchema = {
       if (!groupAccount?.group) throw new MoleculerError(`${storage} is not a group`, 400, 'BAD_REQUEST');
 
       const meta = { dataset: groupAccount.username };
-      if (!(await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podOwner: storage }, { meta }))) {
+      if (!(await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podWebId: storage }, { meta }))) {
         throw new MoleculerError(`The application is not registered on ${storage}`, 403, 'FORBIDDEN');
       }
       const roles = await ctx.call(
@@ -440,7 +440,7 @@ const RegistrationEndpointSchema = {
         const accessNeed = await ctx.call('ldp.remote.get', { resourceUri: accessNeedUri });
         const dataRegistrationUri = await ctx.call('data-registrations.getByShapeTree', {
           shapeTreeUri: accessNeed['interop:registeredShapeTree'],
-          podOwner: storage
+          podWebId: storage
         });
         // The group doesn't have this type of data
         if (!dataRegistrationUri) continue;
@@ -473,26 +473,26 @@ const RegistrationEndpointSchema = {
     },
 
     // Members of a group with the ManageAccess right may manage its apps, on behalf of the group
-    async actAsPodOwner(ctx) {
-      const { podOwner = ctx.meta.webId } = ctx.params;
-      const account = await ctx.call('auth.account.findByWebId', { webId: podOwner });
+    async actAsPod(ctx) {
+      const podWebId = ctx.params.podWebId || ctx.params.podOwner || ctx.meta.webId;
+      const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
       if (!account) throw new MoleculerError('Unknown pod owner', 404, 'NOT_FOUND');
 
-      if (podOwner !== ctx.meta.webId) {
+      if (podWebId !== ctx.meta.webId) {
         const hasRight =
           account.group &&
           (await ctx.call(
             'role-registrations.hasSpecialRight',
-            { groupWebId: podOwner, agentUri: ctx.meta.webId, right: 'interop:ManageAccess' },
+            { groupWebId: podWebId, agentUri: ctx.meta.webId, right: 'interop:ManageAccess' },
             { meta: { dataset: account.username } }
           ));
         if (!hasRight)
           throw new MoleculerError('You need the interop:ManageAccess right on this group', 403, 'FORBIDDEN');
-        ctx.meta.webId = podOwner;
+        ctx.meta.webId = podWebId;
       }
 
       ctx.meta.dataset = account.username;
-      return podOwner;
+      return podWebId;
     }
   }
 } satisfies ServiceSchema;

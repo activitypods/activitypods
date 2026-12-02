@@ -34,24 +34,24 @@ const AppStatusService = {
         let webId = ctx.meta.webId;
 
         // Status of the app on a group, for its members with the ManageAccess right
-        const { podOwner } = ctx.params;
-        if (!ctx.meta.clientId && podOwner && podOwner !== webId) {
-          const account = await ctx.call('auth.account.findByWebId', { webId: podOwner });
+        const podWebId = ctx.params.podWebId || ctx.params.podOwner;
+        if (!ctx.meta.clientId && podWebId && podWebId !== webId) {
+          const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
           const hasRight =
             account?.group &&
             (await ctx.call('role-registrations.hasSpecialRight', {
-              groupWebId: podOwner,
+              groupWebId: podWebId,
               agentUri: webId,
               right: 'interop:ManageAccess'
             }));
           if (!hasRight)
             throw new MoleculerError('You need the interop:ManageAccess right on this group', 403, 'FORBIDDEN');
-          webId = podOwner;
+          webId = podWebId;
         }
 
         ctx.meta.dataset = getDatasetFromUri(webId);
 
-        const installed = await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podOwner: webId });
+        const installed = await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podWebId: webId });
 
         const localAppData = installed && (await ctx.call('ldp.remote.getStored', { resourceUri: appUri, webId }));
 

@@ -27,14 +27,14 @@ const SocialAgentRegistrationsSchema = {
   actions: {
     createOrUpdate: {
       async handler(ctx) {
-        let { agentUri, podOwner, reciprocalRegistrationUri, label, note } = ctx.params;
+        let { agentUri, podWebId, reciprocalRegistrationUri, label, note } = ctx.params;
         agentUri = expandPublicGrantee(agentUri);
 
-        const agentRegistration = await this.actions.getForAgent({ agentUri, podOwner }, { parentCtx: ctx });
+        const agentRegistration = await this.actions.getForAgent({ agentUri, podWebId }, { parentCtx: ctx });
         const publicAgentClass = getPublicAgentClass(agentUri);
 
         if (!label && !publicAgentClass)
-          label = await this.actions.getAgentName({ agentUri, podOwner }, { parentCtx: ctx });
+          label = await this.actions.getAgentName({ agentUri, podWebId }, { parentCtx: ctx });
 
         if (agentRegistration) {
           // Patch rather than put, as grants may be attached or detached at the same time
@@ -61,7 +61,7 @@ const SocialAgentRegistrationsSchema = {
 
           if (triplesToAdd.length > 1) {
             await this.actions.patch(
-              { resourceUri: getId(agentRegistration), triplesToAdd, triplesToRemove, webId: podOwner },
+              { resourceUri: getId(agentRegistration), triplesToAdd, triplesToRemove, webId: podWebId },
               { parentCtx: ctx }
             );
           }
@@ -72,8 +72,8 @@ const SocialAgentRegistrationsSchema = {
             {
               resource: {
                 type: 'interop:SocialAgentRegistration',
-                'interop:registeredBy': podOwner,
-                'interop:registeredWith': await ctx.call('auth-agent.getResourceUri', { webId: podOwner }),
+                'interop:registeredBy': podWebId,
+                'interop:registeredWith': await ctx.call('auth-agent.getResourceUri', { webId: podWebId }),
                 'interop:registeredAt': new Date().toISOString(),
                 'interop:updatedAt': new Date().toISOString(),
                 'interop:registeredAgent': agentUri,
@@ -82,7 +82,7 @@ const SocialAgentRegistrationsSchema = {
                 'skos:note': note
               },
               contentType: MIME_TYPES.JSON,
-              webId: podOwner
+              webId: podWebId
             },
             { parentCtx: ctx }
           );
@@ -90,10 +90,10 @@ const SocialAgentRegistrationsSchema = {
           // Visitors find the data shared with them from the WebID
           if (publicAgentClass) {
             await ctx.call('ldp.resource.patch', {
-              resourceUri: podOwner,
+              resourceUri: podWebId,
               triplesToAdd: [
                 rdf.quad(
-                  rdf.namedNode(podOwner),
+                  rdf.namedNode(podWebId),
                   rdf.namedNode(PUBLIC_REGISTRATION_PREDICATES[publicAgentClass]),
                   rdf.namedNode(agentRegistrationUri)
                 )
@@ -110,7 +110,7 @@ const SocialAgentRegistrationsSchema = {
               {
                 agentRegistrationUri,
                 agentUri,
-                podOwner,
+                podWebId,
                 activityType: ACTIVITY_TYPES.CREATE
               },
               { parentCtx: ctx }
@@ -123,14 +123,14 @@ const SocialAgentRegistrationsSchema = {
 
     addReciprocalRegistration: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
+        const { agentUri, podWebId } = ctx.params;
 
-        const agentRegistration = await this.actions.getForAgent({ agentUri, podOwner }, { parentCtx: ctx });
+        const agentRegistration = await this.actions.getForAgent({ agentUri, podWebId }, { parentCtx: ctx });
 
         // If no reciprocal registration exist, try to find it
         if (!agentRegistration['interop:reciprocalRegistration']) {
           const reciprocalRegistrationUri = await this.actions.getReciprocalRegistrationUri(
-            { agentUri, podOwner },
+            { agentUri, podWebId },
             { parentCtx: ctx }
           );
 
@@ -139,7 +139,7 @@ const SocialAgentRegistrationsSchema = {
             await this.actions.createOrUpdate(
               {
                 agentUri,
-                podOwner,
+                podWebId,
                 reciprocalRegistrationUri
               },
               { parentCtx: ctx }
@@ -153,7 +153,7 @@ const SocialAgentRegistrationsSchema = {
       // Find reciprocal registration using Agent Registration Discovery
       // https://solid.github.io/data-interoperability-panel/specification/#agent-registration-discovery
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
+        const { agentUri, podWebId } = ctx.params;
 
         const agent = await ctx.call('activitypub.actor.get', { actorUri: agentUri });
         const authAgentUri = agent['interop:hasAuthorizationAgent'];
@@ -163,7 +163,7 @@ const SocialAgentRegistrationsSchema = {
         const response = await ctx.call('signature.proxy.query', {
           url: authAgentUri,
           method: 'HEAD',
-          actorUri: podOwner
+          actorUri: podWebId
         });
 
         const linkHeader = LinkHeader.parse(response.headers.link);
@@ -177,11 +177,11 @@ const SocialAgentRegistrationsSchema = {
 
     getAgentName: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
+        const { agentUri, podWebId } = ctx.params;
         try {
           const agentProfile = await ctx.call('activitypub.actor.getProfile', {
             actorUri: agentUri,
-            webId: podOwner
+            webId: podWebId
           });
           if (agentProfile['vcard:given-name']) return agentProfile['vcard:given-name'];
         } catch (e) {
@@ -194,12 +194,12 @@ const SocialAgentRegistrationsSchema = {
 
     notifyAgent: {
       async handler(ctx) {
-        const { agentRegistrationUri, agentUri, podOwner, activityType } = ctx.params;
+        const { agentRegistrationUri, agentUri, podWebId, activityType } = ctx.params;
         const agent = await ctx.call('activitypub.actor.get', { actorUri: agentUri });
 
         if (agent.inbox) {
           const outboxUri = await ctx.call('activitypub.actor.getCollectionUri', {
-            actorUri: podOwner,
+            actorUri: podWebId,
             predicate: 'outbox'
           });
 
@@ -212,7 +212,7 @@ const SocialAgentRegistrationsSchema = {
               to: agentUri,
               transient: true
             },
-            { meta: { webId: podOwner } }
+            { meta: { webId: podWebId } }
           );
         }
       }
@@ -221,35 +221,35 @@ const SocialAgentRegistrationsSchema = {
     getSharedGrants: {
       // Get all access grants that have been shared with pod owner through reciprocal registration
       async handler(ctx) {
-        const { podOwner } = ctx.params;
+        const { podWebId } = ctx.params;
         let grants = [];
 
-        const registrationsContainer = await this.actions.list({ webId: podOwner });
+        const registrationsContainer = await this.actions.list({ webId: podWebId });
 
         for (const registration of arrayOf(registrationsContainer['ldp:contains'])) {
-          if (registration['interop:reciprocalRegistration'] && registration['interop:registeredBy'] === podOwner) {
+          if (registration['interop:reciprocalRegistration'] && registration['interop:registeredBy'] === podWebId) {
             const reciprocalRegistrationUri = registration['interop:reciprocalRegistration'];
 
             if (urlJoin(reciprocalRegistrationUri, '/').startsWith(urlJoin(CONFIG.BASE_URL as string, '/'))) {
               const reciprocalRegistration = await this.actions.get({
                 resourceUri: reciprocalRegistrationUri,
-                webId: podOwner
+                webId: podWebId
               });
 
-              grants.push(...(await this.actions.getGrants({ agentRegistration: reciprocalRegistration, podOwner })));
+              grants.push(...(await this.actions.getGrants({ agentRegistration: reciprocalRegistration, podWebId })));
             } else {
               // The contact is on another server: its registration and grants can't be read locally
               try {
                 const reciprocalRegistration = await ctx.call('ldp.remote.get', {
                   resourceUri: reciprocalRegistrationUri,
-                  webId: podOwner,
+                  webId: podWebId,
                   strategy: 'networkOnly'
                 });
                 for (const grantUri of arrayOf(reciprocalRegistration['interop:hasAccessGrant'])) {
                   grants.push(
                     await ctx.call('ldp.remote.get', {
                       resourceUri: grantUri,
-                      webId: podOwner,
+                      webId: podWebId,
                       strategy: 'networkOnly'
                     })
                   );
@@ -272,7 +272,7 @@ const SocialAgentRegistrationsSchema = {
        * generate delegated grants for apps that requested 'interop:All' scope for the same data
        */
       async handler(ctx) {
-        const { socialAgentRegistration, podOwner } = ctx.params;
+        const { socialAgentRegistration, podWebId } = ctx.params;
 
         // Get all grants from agent registration
         const grants = await this.actions.getGrants({ agentRegistration: socialAgentRegistration });
@@ -283,7 +283,7 @@ const SocialAgentRegistrationsSchema = {
           // Generate delegated grants for all authorizations with `interop:All` scope
           await ctx.call('delegated-access-grants.generateFromAllScopeAllAuthorizations', {
             grant,
-            podOwner
+            podWebId
           });
         }
       }
@@ -305,7 +305,7 @@ const SocialAgentRegistrationsSchema = {
         await this.actions.createOrUpdate(
           {
             agentUri: activity.actor,
-            podOwner: recipientUri,
+            podWebId: recipientUri,
             reciprocalRegistrationUri: getId(socialAgentRegistration)
           },
           { parentCtx: ctx }

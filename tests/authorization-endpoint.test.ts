@@ -40,7 +40,7 @@ describe('Test the authorization endpoint', () => {
   const createEvent = async (webId: string, dataset: string, name: string) => {
     const containerUri = await podProvider.call(
       'data-registrations.generateFromShapeTree',
-      { shapeTreeUri: EVENT_SHAPE_TREE, podOwner: webId },
+      { shapeTreeUri: EVENT_SHAPE_TREE, podWebId: webId },
       { meta: { webId, dataset } }
     );
     return podProvider.call(
@@ -108,7 +108,7 @@ describe('Test the authorization endpoint', () => {
         authorizations: [{ grantee: craig.id, accessModes: ['acl:Read'] }]
       })
     ).rejects.toMatchObject({ code: 403 });
-    await expect(getAuthorizations(bob, { shapeTree: EVENT_SHAPE_TREE, podOwner: alice.id })).rejects.toMatchObject({
+    await expect(getAuthorizations(bob, { shapeTree: EVENT_SHAPE_TREE, podWebId: alice.id })).rejects.toMatchObject({
       code: 403
     });
   });
@@ -152,11 +152,11 @@ describe('Test the authorization endpoint', () => {
   test('An owner of the group shares all events of the group with a role', async () => {
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read', 'acl:Write'] }]
     });
 
-    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podOwner: groupWebId });
+    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId });
     const membersAuthorization = authorizations.find((a: any) => a.grantee === memberRoleUri);
     expect(membersAuthorization.accessModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Write']));
 
@@ -170,7 +170,7 @@ describe('Test the authorization endpoint', () => {
   test('The admins have full access to each type of data of the group', async () => {
     const { authorizations, roles } = await getAuthorizations(alice, {
       shapeTree: EVENT_SHAPE_TREE,
-      podOwner: groupWebId
+      podWebId: groupWebId
     });
     const adminRoles = roles.filter((role: any) => role.isAdmin).map((role: any) => role.uri);
     expect(adminRoles).toHaveLength(2);
@@ -183,18 +183,18 @@ describe('Test the authorization endpoint', () => {
   test('A member allowed to share a type of data shares its resources one by one', async () => {
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read', 'acl:Write'], delegationAllowed: true }]
     });
 
     // The access to the type cannot be managed
-    await expect(getAuthorizations(bob, { shapeTree: EVENT_SHAPE_TREE, podOwner: groupWebId })).rejects.toMatchObject({
+    await expect(getAuthorizations(bob, { shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId })).rejects.toMatchObject({
       code: 403
     });
     await expect(
       updateAuthorizations(bob, {
         shapeTreeUri: EVENT_SHAPE_TREE,
-        podOwner: groupWebId,
+        podWebId: groupWebId,
         authorizations: [{ grantee: alice.id, accessModes: ['acl:Read'] }]
       })
     ).rejects.toMatchObject({ code: 403 });
@@ -228,7 +228,7 @@ describe('Test the authorization endpoint', () => {
     // Without the right to share, the member is refused again
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read', 'acl:Write'] }]
     });
     await expect(getAuthorizations(bob, { resource: groupEvent2Uri })).rejects.toMatchObject({ code: 403 });
@@ -237,11 +237,11 @@ describe('Test the authorization endpoint', () => {
   test('Empty access modes remove the authorization', async () => {
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: memberRoleUri, accessModes: [] }]
     });
 
-    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podOwner: groupWebId });
+    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId });
     expect(authorizations.find((a: any) => a.grantee === memberRoleUri)).toBeUndefined();
     await expect(hasRights(bob, groupEvent2Uri, { read: true })).resolves.toMatchObject({ read: false });
     // The resource shared on its own is still readable
@@ -316,11 +316,11 @@ describe('Test the authorization endpoint', () => {
   test('An owner of the group shares all events of the group with authenticated agents', async () => {
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: AUTHENTICATED_AGENT, accessModes: ['acl:Read'] }]
     });
 
-    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podOwner: groupWebId });
+    const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId });
     expect(authorizations).toContainEqual({ grantee: AUTHENTICATED_AGENT, accessModes: ['acl:Read'] });
     await expect(hasRights(craig, groupEvent2Uri, { read: true, write: true })).resolves.toMatchObject({
       read: true,
@@ -342,7 +342,7 @@ describe('Test the authorization endpoint', () => {
   test('An owner of the group changes the access modes of authenticated agents', async () => {
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: AUTHENTICATED_AGENT, accessModes: ['acl:Read', 'acl:Write'] }]
     });
     await expect(hasRights(craig, groupEvent2Uri, { read: true, write: true })).resolves.toMatchObject({
@@ -352,7 +352,7 @@ describe('Test the authorization endpoint', () => {
 
     await updateAuthorizations(alice, {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: AUTHENTICATED_AGENT, accessModes: [] }]
     });
     await expect(hasRights(craig, groupEvent2Uri, { read: true, write: true })).resolves.toMatchObject({

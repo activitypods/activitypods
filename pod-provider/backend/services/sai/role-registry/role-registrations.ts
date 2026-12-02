@@ -99,7 +99,7 @@ const RoleRegistrationsSchema = {
           { parentCtx: ctx }
         );
 
-        await ctx.call('role-registry.add', { podOwner: groupWebId, roleRegistrationUri });
+        await ctx.call('role-registry.add', { podWebId: groupWebId, roleRegistrationUri });
         await this.syncAccess(ctx, groupWebId);
         if (this.canManageAccess(role)) await this.setAdminRights(ctx, groupWebId, roleRegistrationUri, true);
 
@@ -172,7 +172,7 @@ const RoleRegistrationsSchema = {
         const roleRegistration = await this.actions.get({ resourceUri, webId: 'system' }, { parentCtx: ctx });
         if (this.canManageAccess(roleRegistration)) await this.setAdminRights(ctx, groupWebId, resourceUri, false);
 
-        await ctx.call('role-registry.remove', { podOwner: groupWebId, roleRegistrationUri: resourceUri });
+        await ctx.call('role-registry.remove', { podWebId: groupWebId, roleRegistrationUri: resourceUri });
         await this.actions.delete({ resourceUri, webId: 'system' }, { parentCtx: ctx });
 
         await ctx.call(
@@ -186,14 +186,14 @@ const RoleRegistrationsSchema = {
 
     isRole: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
-        const containerUri = await this.actions.getContainerUri({ webId: podOwner }, { parentCtx: ctx });
+        const { agentUri, podWebId } = ctx.params;
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
         const { dataset } = ctx.meta;
         try {
           return await ctx.call(
             'ldp.container.includes',
             { containerUri, resourceUri: agentUri, webId: 'system' },
-            { meta: { dataset: getDatasetFromUri(podOwner) } }
+            { meta: { dataset: getDatasetFromUri(podWebId) } }
           );
         } finally {
           ctx.meta.dataset = dataset;

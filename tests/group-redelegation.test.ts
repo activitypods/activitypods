@@ -61,7 +61,7 @@ describe('Test private data of members shared with a group', () => {
   const createEvent = async (name: string) => {
     const containerUri = await call(craig, 'data-registrations.generateFromShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: craig.id
+      podWebId: craig.id
     });
     return call(craig, 'ldp.container.post', {
       containerUri,

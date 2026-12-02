@@ -182,11 +182,11 @@ const useGrantees = (authorizations: any): Grantee[] => {
 type ShareFormProps = {
   resourceUri?: string | null;
   shapeTreeUri?: string | null;
-  podOwner?: string | null;
+  podWebId?: string | null;
   onDone: () => void;
 };
 
-const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareFormProps) => {
+const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone }: ShareFormProps) => {
   const translate = useTranslate();
   const dataProvider = useDataProvider();
   const notify = useNotify();
@@ -218,12 +218,12 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
   const labelPredicate = useCompactPredicate(container?.labelPredicate!, resource?.['@context']);
 
   useEffect(() => {
-    const authorizationsUrl = new URL(getAuthorizationsEndpoint(resourceUri || podOwner));
+    const authorizationsUrl = new URL(getAuthorizationsEndpoint(resourceUri || podWebId));
     if (resourceUri) {
       authorizationsUrl.searchParams.append('resource', resourceUri);
     } else if (shapeTreeUri) {
       authorizationsUrl.searchParams.append('shapeTree', shapeTreeUri);
-      if (podOwner) authorizationsUrl.searchParams.append('podOwner', podOwner);
+      if (podWebId) authorizationsUrl.searchParams.append('podWebId', podWebId);
     }
 
     dataProvider
@@ -245,16 +245,16 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
       })
       // For example, a member of a group without the right to manage its access
       .catch((e: any) => notify(e.body?.message || e.message, { type: 'error' }));
-  }, [resourceUri, shapeTreeUri, podOwner, dataProvider, notify]);
+  }, [resourceUri, shapeTreeUri, podWebId, dataProvider, notify]);
 
   const onShare = useCallback(async () => {
     const changed = Object.keys(access).filter(grantee => !sameAccess(access[grantee], initialAccess[grantee]));
     if (changed.length > 0) {
-      await dataProvider.fetch(getAuthorizationsEndpoint(resourceUri || podOwner), {
+      await dataProvider.fetch(getAuthorizationsEndpoint(resourceUri || podWebId), {
         method: 'PUT',
         headers: new Headers({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          ...(resourceUri ? { resourceUri } : { shapeTreeUri, podOwner }),
+          ...(resourceUri ? { resourceUri } : { shapeTreeUri, podWebId }),
           authorizations: changed.map(grantee => ({
             grantee,
             ...toModes(access[grantee]),
@@ -264,7 +264,7 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podOwner, onDone }: ShareForm
       });
     }
     onDone();
-  }, [resourceUri, shapeTreeUri, podOwner, access, initialAccess, dataProvider, onDone]);
+  }, [resourceUri, shapeTreeUri, podWebId, access, initialAccess, dataProvider, onDone]);
 
   const text = shapeTreeUri
     ? translate(isGroup ? 'app.helper.share_type_group' : 'app.helper.share_type', {
@@ -464,9 +464,9 @@ const ShareButtons = ({ onShare, onCancel }: { onShare: () => void; onCancel: ()
 };
 
 // Share screen opened by an application
-const ShareScreen = ({ resourceUri, shapeTreeUri, podOwner, accessApp }: any) => {
+const ShareScreen = ({ resourceUri, shapeTreeUri, podWebId, accessApp }: any) => {
   const translate = useTranslate();
-  const form = useShareForm({ resourceUri, shapeTreeUri, podOwner, onDone: accessApp });
+  const form = useShareForm({ resourceUri, shapeTreeUri, podWebId, onDone: accessApp });
 
   return (
     <SimpleBox title={translate('app.page.share')} icon={<ShareIcon />} text={form.text} maxWidth={650}>

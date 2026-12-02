@@ -46,7 +46,7 @@ describe('Test sharing through announcer', () => {
     // Create container manually so that we don't need to install the app
     eventContainerUri = await alice.call('data-registrations.generateFromShapeTree', {
       shapeTreeUri: urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event'),
-      podOwner: alice.id
+      podWebId: alice.id
     });
 
     eventUri = await alice.call('ldp.container.post', {

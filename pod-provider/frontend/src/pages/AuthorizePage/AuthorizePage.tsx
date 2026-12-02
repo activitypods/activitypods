@@ -24,12 +24,12 @@ const AuthorizePage = () => {
   const appUri = searchParams.get('client_id');
   const resourceUri = searchParams.get('resource');
   const shapeTreeUri = searchParams.get('shapeTree');
-  const podOwner = searchParams.get('podOwner');
+  const podWebId = searchParams.get('podWebId') || searchParams.get('podOwner');
   // The data spaces of groups on which the app is registered. Their members register the app without being asked.
   const storages = searchParams.getAll('storage');
-  // When sharing, podOwner is the owner of the shared data. Otherwise, it is the pod on which the app is registered.
+  // When sharing, podWebId is the owner of the shared data. Otherwise, it is the pod on which the app is registered.
   const isSharing = !!(resourceUri || shapeTreeUri);
-  const registrationPod = isSharing ? null : podOwner;
+  const registrationPod = isSharing ? null : podWebId;
   const isTrustedApp = trustedApps?.some(trustedApp => trustedApp.id === appUri) || false;
 
   const { data: application } = useGetOne('App', { id: appUri });
@@ -100,7 +100,7 @@ const AuthorizePage = () => {
           application={application}
           accessApp={onRegistered}
           isTrustedApp={isTrustedApp}
-          podOwner={registrationPod}
+          podWebId={registrationPod}
         />
       );
 
@@ -111,13 +111,13 @@ const AuthorizePage = () => {
           application={application}
           accessApp={onRegistered}
           isTrustedApp={isTrustedApp}
-          podOwner={registrationPod}
+          podWebId={registrationPod}
         />
       );
 
     case 'share':
       return (
-        <ShareScreen resourceUri={resourceUri} shapeTreeUri={shapeTreeUri} podOwner={podOwner} accessApp={accessApp} />
+        <ShareScreen resourceUri={resourceUri} shapeTreeUri={shapeTreeUri} podWebId={podWebId} accessApp={accessApp} />
       );
 
     default:

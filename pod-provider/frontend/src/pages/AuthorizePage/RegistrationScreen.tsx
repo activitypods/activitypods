@@ -9,15 +9,15 @@ import ProgressMessage from '../../common/ProgressMessage';
 import AppHeader from './AppHeader';
 import useRegisterApp from '../../hooks/useRegisterApp';
 
-const RegistrationScreen = ({ application, accessApp, isTrustedApp, podOwner }: any) => {
+const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) => {
   const [isRegistering, setIsRegistering] = useState(false);
   const [grantedAccessNeedsUris, setGrantedAccessNeedsUris] = useState();
   const translate = useTranslate();
   const notify = useNotify();
   const registerApp = useRegisterApp();
-  const { data: group } = useGetOne('Actor', { id: podOwner }, { enabled: !!podOwner });
+  const { data: group } = useGetOne('Actor', { id: podWebId }, { enabled: !!podWebId });
 
-  const { requiredAccessNeeds, optionalAccessNeeds, loaded } = useAccessNeeds(application, podOwner);
+  const { requiredAccessNeeds, optionalAccessNeeds, loaded } = useAccessNeeds(application, podWebId);
 
   useEffect(() => {
     if (loaded) {
@@ -35,7 +35,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podOwner }: 
     try {
       setIsRegistering(true);
 
-      await registerApp({ appUri: application.id, grantedAccessNeeds: grantedAccessNeedsUris, podOwner });
+      await registerApp({ appUri: application.id, grantedAccessNeeds: grantedAccessNeedsUris, podWebId });
 
       await accessApp();
     } catch (e) {
@@ -43,7 +43,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podOwner }: 
       // @ts-expect-error TS(2571): Object is of type 'unknown'.
       notify(`Error on app registration: ${e.message}`, { type: 'error' });
     }
-  }, [registerApp, notify, application, grantedAccessNeedsUris, podOwner, accessApp, setIsRegistering]);
+  }, [registerApp, notify, application, grantedAccessNeedsUris, podWebId, accessApp, setIsRegistering]);
 
   // Nothing to ask, e.g. the app only needs the data of a group whose access is given by its admins
   const nothingToAsk = loaded && requiredAccessNeeds.length + optionalAccessNeeds.length === 0;
@@ -58,9 +58,9 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podOwner }: 
       title={translate('app.page.authorize')}
       icon={<WarningIcon />}
       text={
-        podOwner
+        podWebId
           ? translate('app.helper.authorize_register_group', {
-              name: group?.['foaf:name'] || group?.name || group?.preferredUsername || podOwner
+              name: group?.['foaf:name'] || group?.name || group?.preferredUsername || podWebId
             })
           : translate('app.helper.authorize_register')
       }

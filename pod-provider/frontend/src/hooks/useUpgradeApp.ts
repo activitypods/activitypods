@@ -6,7 +6,7 @@ const useUpgradeApp = () => {
   const dataProvider = useDataProvider();
 
   const upgradeApp = useCallback(
-    async ({ appUri, grantedAccessNeeds, podOwner }: any) => {
+    async ({ appUri, grantedAccessNeeds, podWebId }: any) => {
       await dataProvider.fetch(urlJoin(CONFIG.BACKEND_URL, '.auth-agent/app-registrations/upgrade'), {
         method: 'POST',
         headers: new Headers({
@@ -14,7 +14,7 @@ const useUpgradeApp = () => {
         }),
         body: JSON.stringify({
           appUri,
-          podOwner: podOwner || undefined,
+          podWebId: podWebId || undefined,
           acceptedAccessNeeds: grantedAccessNeeds.filter((a: any) => !a.startsWith('apods:')),
           acceptedSpecialRights: grantedAccessNeeds.filter((a: any) => a.startsWith('apods:'))
         })

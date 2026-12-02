@@ -3,10 +3,10 @@ import { fetchUtils, useGetIdentity } from 'react-admin';
 import { arrayOf } from '../utils';
 
 /**
- * The access needs of the app on the Pod of the user, or of the group they manage (podOwner).
+ * The access needs of the app on the Pod of the user, or of the group they manage (podWebId).
  * The groups targeting another storage are accepted by its owner, not by the user.
  */
-const useAccessNeeds = (application: any, podOwner?: string | null) => {
+const useAccessNeeds = (application: any, podWebId?: string | null) => {
   const { data: identity } = useGetIdentity();
   const [requiredAccessNeeds, setRequiredAccessNeeds] = useState([]);
   const [optionalAccessNeeds, setOptionalAccessNeeds] = useState([]);
@@ -22,7 +22,7 @@ const useAccessNeeds = (application: any, podOwner?: string | null) => {
           const accessNeedGroups = await Promise.all(
             arrayOf(application['interop:hasAccessNeedGroup']).map(async uri => (await fetchUtils.fetchJson(uri)).json)
           );
-          const ownerWebId = podOwner || identity.id;
+          const ownerWebId = podWebId || identity.id;
           const { json: owner } = await fetchUtils.fetchJson(ownerWebId as string);
           const targeted = accessNeedGroups.some(group => group['interop:targetStorage']);
           for (const accessNeedGroup of accessNeedGroups) {
@@ -30,7 +30,7 @@ const useAccessNeeds = (application: any, podOwner?: string | null) => {
               targeted &&
               (accessNeedGroup['interop:targetStorage']
                 ? accessNeedGroup['interop:targetStorage'] !== owner['pim:storage']
-                : !!podOwner)
+                : !!podWebId)
             )
               continue;
             for (const accessNeedUri of arrayOf(accessNeedGroup['interop:hasAccessNeed'])) {
@@ -65,7 +65,7 @@ const useAccessNeeds = (application: any, podOwner?: string | null) => {
     })();
   }, [
     application,
-    podOwner,
+    podWebId,
     identity,
     setRequiredAccessNeeds,
     setOptionalAccessNeeds,

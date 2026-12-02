@@ -8,14 +8,14 @@ const PermissionsMapperSchema = {
   actions: {
     addPermissionsFromSpecialRights: {
       async handler(ctx) {
-        const { podOwner, appUri } = ctx.params;
+        const { podWebId, appUri } = ctx.params;
         // Missing when the app had no special rights, a single string when it had only one
         const specialRightsUris = arrayOf(ctx.params.specialRightsUris);
 
         // Give read permissions on all activities, if requested
         if (specialRightsUris.includes('apods:ReadInbox') || specialRightsUris.includes('apods:ReadOutbox')) {
           await ctx.call('webacl.resource.addRights', {
-            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podOwner }),
+            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podWebId }),
             additionalRights: {
               default: {
                 user: {
@@ -31,7 +31,7 @@ const PermissionsMapperSchema = {
         // Give update permission on user's webId, if requested
         if (specialRightsUris.includes('apods:UpdateWebId')) {
           await ctx.call('webacl.resource.addRights', {
-            resourceUri: podOwner,
+            resourceUri: podWebId,
             additionalRights: {
               user: {
                 uri: appUri,
@@ -45,7 +45,7 @@ const PermissionsMapperSchema = {
         // Give read/write permissions on all existing collections
         // plus permission to create collection, if it was requested
         await ctx.call('webacl.resource.addRights', {
-          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podWebId }),
           additionalRights: {
             default: {
               user: {
@@ -66,7 +66,7 @@ const PermissionsMapperSchema = {
 
         // Give read/write permissions on the files container
         await ctx.call('webacl.resource.addRights', {
-          resourceUri: await ctx.call('files.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('files.getContainerUri', { webId: podWebId }),
           additionalRights: {
             user: {
               uri: appUri,
@@ -87,14 +87,14 @@ const PermissionsMapperSchema = {
 
     removePermissionsFromSpecialRights: {
       async handler(ctx) {
-        const { podOwner, appUri } = ctx.params;
+        const { podWebId, appUri } = ctx.params;
         // Missing when the app had no special rights, a single string when it had only one
         const specialRightsUris = arrayOf(ctx.params.specialRightsUris);
 
         // Remove read permissions on all activities, if requested
         if (specialRightsUris.includes('apods:ReadInbox') || specialRightsUris.includes('apods:ReadOutbox')) {
           await ctx.call('webacl.resource.removeRights', {
-            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podOwner }),
+            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podWebId }),
             rights: {
               default: {
                 user: {
@@ -110,7 +110,7 @@ const PermissionsMapperSchema = {
         // Remove update permission on user's webId, if requested
         if (specialRightsUris.includes('apods:UpdateWebId')) {
           await ctx.call('webacl.resource.removeRights', {
-            resourceUri: podOwner,
+            resourceUri: podWebId,
             rights: {
               user: {
                 uri: appUri,
@@ -124,7 +124,7 @@ const PermissionsMapperSchema = {
         // Remove read/write permissions on all existing collections
         // plus permission to create collection, if it was requested
         await ctx.call('webacl.resource.removeRights', {
-          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podWebId }),
           rights: {
             default: {
               user: {
@@ -145,7 +145,7 @@ const PermissionsMapperSchema = {
 
         // Remove read/write permissions on the files container
         await ctx.call('webacl.resource.removeRights', {
-          resourceUri: await ctx.call('files.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('files.getContainerUri', { webId: podWebId }),
           rights: {
             default: {
               user: {

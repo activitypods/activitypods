@@ -25,18 +25,18 @@ const AgentRegistrationsMixin = {
   actions: {
     getForAgent: {
       async handler(ctx) {
-        const { podOwner } = ctx.params;
+        const { podWebId } = ctx.params;
         // Compacted when read from the triplestore
         const agentUri = expandPublicGrantee(ctx.params.agentUri);
 
-        const containerUri = await this.actions.getContainerUri({ webId: podOwner }, { parentCtx: ctx });
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
 
         const filteredContainer = await this.actions.list(
           {
             containerUri,
             filters: {
               'http://www.w3.org/ns/solid/interop#registeredAgent': agentUri,
-              'http://www.w3.org/ns/solid/interop#registeredBy': podOwner
+              'http://www.w3.org/ns/solid/interop#registeredBy': podWebId
             },
             webId: 'system'
           },
@@ -49,21 +49,21 @@ const AgentRegistrationsMixin = {
 
     isRegistered: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
-        return !!(await this.actions.getForAgent({ agentUri, podOwner }, { parentCtx: ctx }));
+        const { agentUri, podWebId } = ctx.params;
+        return !!(await this.actions.getForAgent({ agentUri, podWebId }, { parentCtx: ctx }));
       }
     },
 
     getGrants: {
       // Get all grants associated with an agent registration
       async handler(ctx) {
-        const { agentRegistration, podOwner } = ctx.params;
+        const { agentRegistration, podWebId } = ctx.params;
         let grants: any = [];
 
         for (const grantUri of arrayOf(agentRegistration['interop:hasAccessGrant'])) {
           const grant = await ctx.call('access-grants.get', {
             resourceUri: grantUri,
-            webId: podOwner
+            webId: podWebId
           });
           grants.push(grant);
         }
@@ -83,7 +83,7 @@ const AgentRegistrationsMixin = {
         let agentRegistration = await this.actions.getForAgent(
           {
             agentUri: grant['interop:grantee'],
-            podOwner: grant['interop:grantedBy']
+            podWebId: grant['interop:grantedBy']
           },
           { parentCtx: ctx }
         );
@@ -93,7 +93,7 @@ const AgentRegistrationsMixin = {
           await this.actions.createOrUpdate(
             {
               agentUri: grant['interop:grantee'],
-              podOwner: grant['interop:grantedBy']
+              podWebId: grant['interop:grantedBy']
             },
             { parentCtx: ctx }
           );
@@ -102,7 +102,7 @@ const AgentRegistrationsMixin = {
           agentRegistration = await this.actions.getForAgent(
             {
               agentUri: grant['interop:grantee'],
-              podOwner: grant['interop:grantedBy']
+              podWebId: grant['interop:grantedBy']
             },
             { parentCtx: ctx }
           );
@@ -141,7 +141,7 @@ const AgentRegistrationsMixin = {
         const agentRegistration = await this.actions.getForAgent(
           {
             agentUri: grant['interop:grantee'],
-            podOwner: grant['interop:grantedBy']
+            podWebId: grant['interop:grantedBy']
           },
           { parentCtx: ctx }
         );
@@ -178,7 +178,7 @@ const AgentRegistrationsMixin = {
 
         // Add the agent registration to the agent registry
         await ctx.call('agent-registry.add', {
-          podOwner: webId,
+          podWebId: webId,
           agentRegistrationUri: res,
           agentRegistrationType: arrayOf(this.settings.acceptedTypes)[0]
         });
@@ -186,7 +186,7 @@ const AgentRegistrationsMixin = {
         return res;
       },
       async delete(ctx, res) {
-        const podOwner = res.oldData['interop:registeredBy'];
+        const podWebId = res.oldData['interop:registeredBy'];
         const agentUri = res.oldData['interop:registeredAgent'];
 
         // DELETE ALL RELATED AUTHORIZATIONS
@@ -194,20 +194,20 @@ const AgentRegistrationsMixin = {
 
         const authorizations = await ctx.call('access-authorizations.listByGrantee', {
           grantee: agentUri,
-          webId: podOwner
+          webId: podWebId
         });
 
         for (const authorization of authorizations) {
           await ctx.call('access-authorizations.delete', {
             resourceUri: getId(authorization),
-            webId: podOwner
+            webId: podWebId
           });
         }
 
         // REMOVE AGENT REGISTRATION FROM AGENT REGISTRY
 
         await ctx.call('agent-registry.remove', {
-          podOwner,
+          podWebId,
           agentRegistrationUri: res.resourceUri,
           agentRegistrationType: arrayOf(this.settings.acceptedTypes)[0]
         });

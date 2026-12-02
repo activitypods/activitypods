@@ -191,14 +191,14 @@ const DelegatedAccessGrantsSchema = {
     generateFromAllScopeAllAuthorizations: {
       // Generate the delegated access grants from all access authorizations with `interop:All` scope
       async handler(ctx) {
-        const { grant, podOwner } = ctx.params;
+        const { grant, podWebId } = ctx.params;
 
         const authorizations = await ctx.call('access-authorizations.listScopeAll', {
-          podOwner,
+          podWebId,
           shapeTreeUri: grant['interop:registeredShapeTree']
         });
 
-        const bestGrant = authorizations.length > 0 ? await this.getBestGrant(ctx, grant, podOwner) : grant;
+        const bestGrant = authorizations.length > 0 ? await this.getBestGrant(ctx, grant, podWebId) : grant;
         for (const authorization of authorizations) {
           // Data shared with the pod owner is only delegated to applications, not to the social agents with whom we shared this type
           if (authorization['interop:granteeType'] !== 'interop:Application') continue;
@@ -210,12 +210,12 @@ const DelegatedAccessGrantsSchema = {
 
         // Applications registered by a member for the data registration of a group
         const registryAuthorizations = await ctx.call('access-authorizations.listScopeAllFromRegistry', {
-          podOwner,
+          podWebId,
           dataRegistrationUri: grant['interop:hasDataRegistration']
         });
         // The delegated grant is regenerated if another grant of the member is now better
         for (const authorization of registryAuthorizations) {
-          await this.actions.generateFromAuthorization({ authorization, webId: podOwner }, { parentCtx: ctx });
+          await this.actions.generateFromAuthorization({ authorization, webId: podWebId }, { parentCtx: ctx });
         }
       }
     },
@@ -319,7 +319,7 @@ const DelegatedAccessGrantsSchema = {
         const { authorization } = ctx.params;
         const dataOwner = authorization['interop:dataOwner'];
 
-        const grants = (await ctx.call('social-agent-registrations.getSharedGrants', { podOwner: dataOwner })).filter(
+        const grants = (await ctx.call('social-agent-registrations.getSharedGrants', { podWebId: dataOwner })).filter(
           (grant: any) => grant['interop:registeredShapeTree'] === authorization['interop:registeredShapeTree']
         );
         if (grants.length === 0) return;
@@ -530,7 +530,7 @@ const DelegatedAccessGrantsSchema = {
     getByGrant: {
       // Get the delegated access grant generated for a grantee from a access grant
       async handler(ctx) {
-        const { grantUri, grantee, podOwner } = ctx.params;
+        const { grantUri, grantee, podWebId } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
@@ -538,7 +538,7 @@ const DelegatedAccessGrantsSchema = {
               'http://www.w3.org/ns/solid/interop#delegationOfGrant': grantUri,
               'http://www.w3.org/ns/solid/interop#grantee': grantee
             },
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -607,10 +607,10 @@ const DelegatedAccessGrantsSchema = {
   hooks: {
     before: {
       async generateFromAllScopeAllAuthorizations(ctx) {
-        const { grant, podOwner } = ctx.params;
+        const { grant, podWebId } = ctx.params;
         // Each grant received for the same data looks for the best one, then issues delegated grants
         ctx.locals.unlock = await this.lock(
-          [podOwner, grant['interop:dataOwner'], grant['interop:hasDataRegistration']].join('|')
+          [podWebId, grant['interop:dataOwner'], grant['interop:hasDataRegistration']].join('|')
         );
       }
     },
@@ -642,13 +642,13 @@ const DelegatedAccessGrantsSchema = {
       };
     },
     // Among the grants received for the same data (e.g. through several roles), the one giving the most rights
-    async getBestGrant(ctx, grant, podOwner) {
+    async getBestGrant(ctx, grant, podWebId) {
       const container = await ctx.call('access-grants.list', {
         filters: {
           'http://www.w3.org/ns/solid/interop#dataOwner': grant['interop:dataOwner'],
           'http://www.w3.org/ns/solid/interop#hasDataRegistration': grant['interop:hasDataRegistration']
         },
-        webId: podOwner
+        webId: podWebId
       });
       const grants = arrayOf(container['ldp:contains']).filter(
         (g: any) =>
@@ -677,14 +677,14 @@ const DelegatedAccessGrantsSchema = {
       }
     },
     async processScopeAllAuthorization({ authorization, operation }) {
-      const podOwner = authorization['interop:grantedBy'];
-      const dataset = await this.broker.call('auth.account.findDatasetByWebId', { webId: podOwner });
+      const podWebId = authorization['interop:grantedBy'];
+      const dataset = await this.broker.call('auth.account.findDatasetByWebId', { webId: podWebId });
       const action =
         operation === 'delete'
           ? 'delegated-access-grants.deleteFromScopeAllAuthorization'
           : 'delegated-access-grants.generateFromScopeAllAuthorization';
 
-      await this.broker.call(action, { authorization }, { meta: { webId: podOwner, dataset } });
+      await this.broker.call(action, { authorization }, { meta: { webId: podWebId, dataset } });
     }
   },
   queues: {

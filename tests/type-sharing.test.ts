@@ -48,14 +48,14 @@ describe('Test sharing all the data of a given type', () => {
 
     aliceContainerUri = await alice.call('data-registrations.generateFromShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: alice.id
+      podWebId: alice.id
     });
     eventUri = await createEvent(alice, aliceContainerUri, 'Birthday party');
 
     // Craig shares one of his events with Alice
     const craigContainerUri = await craig.call('data-registrations.generateFromShapeTree', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: craig.id
+      podWebId: craig.id
     });
     craigEventUri = await createEvent(craig, craigContainerUri, 'Concert');
     await craig.call('access-authorizations.addForSingleResource', {
@@ -169,7 +169,7 @@ describe('Test sharing all the data of a given type', () => {
     await waitForExpect(async () => {
       const registration = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: bob.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
       expect(arrayOf(registration['interop:hasAccessGrant'])).toEqual([grants[0].id]);
     });

@@ -94,7 +94,7 @@ const MailNotificationsSchema = {
       },
       async onReceive(ctx: any, activity: any, recipientUri: any) {
         // TODO Allow to user to disable notifications from given applications
-        // if (!(await ctx.call('app-registrations.isRegistered', { agentUri: activity.actor, podOwner: recipientUri }))) {
+        // if (!(await ctx.call('app-registrations.isRegistered', { agentUri: activity.actor, podWebId: recipientUri }))) {
         //   this.logger.warn(`Application ${activity.actor} is not registered by ${recipientUri}`);
         //   return;
         // }

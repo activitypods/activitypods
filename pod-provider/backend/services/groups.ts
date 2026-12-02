@@ -851,7 +851,7 @@ const GroupsService = {
         agentUri: memberUri
       });
 
-      await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: memberUri, podOwner: groupWebId });
+      await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: memberUri, podWebId: groupWebId });
     },
     async removeFromGroup(ctx, groupWebId, memberUri) {
       const roles = await ctx.call('role-registrations.listForAgent', {
@@ -870,7 +870,7 @@ const GroupsService = {
 
       const registration = await ctx.call('social-agent-registrations.getForAgent', {
         agentUri: memberUri,
-        podOwner: groupWebId
+        podWebId: groupWebId
       });
       if (registration) {
         await ctx.call('social-agent-registrations.delete', {

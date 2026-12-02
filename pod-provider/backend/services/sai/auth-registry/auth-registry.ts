@@ -14,9 +14,9 @@ const AuthRegistrySchema = {
   actions: {
     add: {
       async handler(ctx) {
-        const { podOwner, authorizationUri } = ctx.params;
+        const { podWebId, authorizationUri } = ctx.params;
 
-        const authRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const authRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -37,9 +37,9 @@ const AuthRegistrySchema = {
 
     remove: {
       async handler(ctx) {
-        const { podOwner, authorizationUri } = ctx.params;
+        const { podWebId, authorizationUri } = ctx.params;
 
-        const authRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const authRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {

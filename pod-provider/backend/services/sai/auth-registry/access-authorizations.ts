@@ -18,12 +18,12 @@ const AccessAuthorizationsSchema = {
     generateFromAccessNeeds: {
       // Generate access authorizations from provided access needs
       async handler(ctx) {
-        const { accessNeedsUris, podOwner, grantee } = ctx.params;
+        const { accessNeedsUris, podWebId, grantee } = ctx.params;
         let authorizationsUris = [];
 
         for (const accessNeedUri of arrayOf(accessNeedsUris)) {
           // Check if an access authorization already exist for this access need
-          const authorization = await this.actions.getByAccessNeed({ accessNeedUri, podOwner }, { parentCtx: ctx });
+          const authorization = await this.actions.getByAccessNeed({ accessNeedUri, podWebId }, { parentCtx: ctx });
           if (authorization) {
             this.logger.info(
               `Found access authorization ${getId(authorization)} linked with access need ${accessNeedUri}`
@@ -34,15 +34,15 @@ const AccessAuthorizationsSchema = {
 
             const dataRegistrationUri = await ctx.call('data-registrations.generateFromShapeTree', {
               shapeTreeUri: accessNeed['interop:registeredShapeTree'],
-              podOwner
+              podWebId
             });
 
             const authorizationUri = await this.actions.post(
               {
                 resource: {
                   type: 'interop:AccessAuthorization',
-                  'interop:dataOwner': podOwner,
-                  'interop:grantedBy': podOwner,
+                  'interop:dataOwner': podWebId,
+                  'interop:grantedBy': podWebId,
                   'interop:grantee': grantee,
                   'interop:granteeType': 'interop:Application',
                   'interop:registeredShapeTree': accessNeed['interop:registeredShapeTree'],
@@ -61,7 +61,7 @@ const AccessAuthorizationsSchema = {
           }
         }
 
-        await this.actions.deleteOrphans({ appUri: grantee, podOwner }, { parentCtx: ctx });
+        await this.actions.deleteOrphans({ appUri: grantee, podWebId }, { parentCtx: ctx });
 
         return authorizationsUris;
       }
@@ -246,7 +246,7 @@ const AccessAuthorizationsSchema = {
 
         const dataRegistrationUri = await ctx.call('data-registrations.generateFromShapeTree', {
           shapeTreeUri,
-          podOwner: webId
+          podWebId: webId
         });
 
         const authorization = await this.actions.getForShapeTree(
@@ -311,7 +311,7 @@ const AccessAuthorizationsSchema = {
 
         const dataRegistrationUri = await ctx.call('data-registrations.getByShapeTree', {
           shapeTreeUri,
-          podOwner: webId
+          podWebId: webId
         });
         if (!dataRegistrationUri) return;
 
@@ -353,7 +353,7 @@ const AccessAuthorizationsSchema = {
 
         const dataRegistrationUri = await ctx.call('data-registrations.getByShapeTree', {
           shapeTreeUri,
-          podOwner: webId
+          podWebId: webId
         });
         if (!dataRegistrationUri) return [];
 
@@ -400,15 +400,15 @@ const AccessAuthorizationsSchema = {
     getByAccessNeed: {
       // Get the access authorization linked with an access need
       async handler(ctx) {
-        const { accessNeedUri, podOwner } = ctx.params;
+        const { accessNeedUri, podWebId } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
             filters: {
               'http://www.w3.org/ns/solid/interop#satisfiesAccessNeed': accessNeedUri,
-              'http://www.w3.org/ns/solid/interop#dataOwner': podOwner
+              'http://www.w3.org/ns/solid/interop#dataOwner': podWebId
             },
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -440,7 +440,7 @@ const AccessAuthorizationsSchema = {
       // List all access authorizations with `interop:All` scope
       // An optional shapeTreeUri param can be passed to filter by shape tree
       async handler(ctx) {
-        const { podOwner, shapeTreeUri } = ctx.params;
+        const { podWebId, shapeTreeUri } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
@@ -448,7 +448,7 @@ const AccessAuthorizationsSchema = {
               'http://www.w3.org/ns/solid/interop#scopeOfAuthorization': 'http://www.w3.org/ns/solid/interop#All',
               'http://www.w3.org/ns/solid/interop#registeredShapeTree': shapeTreeUri
             },
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -460,7 +460,7 @@ const AccessAuthorizationsSchema = {
     listScopeAllFromRegistry: {
       // List the access authorizations given to applications for a data registration of another agent (e.g. a group)
       async handler(ctx) {
-        const { podOwner, dataRegistrationUri } = ctx.params;
+        const { podWebId, dataRegistrationUri } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
@@ -469,7 +469,7 @@ const AccessAuthorizationsSchema = {
                 'http://www.w3.org/ns/solid/interop#AllFromRegistry',
               'http://www.w3.org/ns/solid/interop#hasDataRegistration': dataRegistrationUri
             },
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -481,9 +481,9 @@ const AccessAuthorizationsSchema = {
     deleteOrphans: {
       // Delete authorizations which are not linked anymore to an access need (may happen on app upgrade)
       async handler(ctx) {
-        const { appUri, podOwner } = ctx.params;
+        const { appUri, podWebId } = ctx.params;
         const dataAuthorizations = await this.actions.listByGrantee(
-          { grantee: appUri, webId: podOwner },
+          { grantee: appUri, webId: podWebId },
           { parentCtx: ctx }
         );
         for (const dataAuthorization of dataAuthorizations) {
@@ -497,7 +497,7 @@ const AccessAuthorizationsSchema = {
               this.logger.info(
                 `Deleting authorization ${dataAuthorization.id} as it is not linked anymore with an existing access need...`
               );
-              await this.actions.delete({ resourceUri: dataAuthorization.id, webId: podOwner });
+              await this.actions.delete({ resourceUri: dataAuthorization.id, webId: podWebId });
             } else {
               throw e;
             }
@@ -507,8 +507,8 @@ const AccessAuthorizationsSchema = {
     }
   },
   methods: {
-    async isRole(ctx, authorization, podOwner) {
-      return await ctx.call('role-registrations.isRole', { agentUri: authorization['interop:grantee'], podOwner });
+    async isRole(ctx, authorization, podWebId) {
+      return await ctx.call('role-registrations.isRole', { agentUri: authorization['interop:grantee'], podWebId });
     }
   },
   hooks: {
@@ -524,7 +524,7 @@ const AccessAuthorizationsSchema = {
 
         // Attach the to the authorization registry
         await ctx.call('auth-registry.add', {
-          podOwner: webId,
+          podWebId: webId,
           authorizationUri: getId(authorization)
         });
 
@@ -590,7 +590,7 @@ const AccessAuthorizationsSchema = {
 
         // Attach the to the authorization registry
         await ctx.call('auth-registry.remove', {
-          podOwner: webId,
+          podWebId: webId,
           authorizationUri: getId(authorization)
         });
 

@@ -64,7 +64,7 @@ describe('Test the members of a group on another server', () => {
 
     const containerUri = await podProvider.call(
       'data-registrations.generateFromShapeTree',
-      { shapeTreeUri: EVENT_SHAPE_TREE, podOwner: groupWebId },
+      { shapeTreeUri: EVENT_SHAPE_TREE, podWebId: groupWebId },
       { meta: { webId: groupWebId, dataset: 'acme' } }
     );
     groupEventUri = await podProvider.call(
@@ -95,7 +95,7 @@ describe('Test the members of a group on another server', () => {
   test('A remote admin manages the authorizations of the group', async () => {
     await podProvider.call('role-registrations.addMember', { roleRegistrationUri: adminRoleUri, agentUri: bob.id });
 
-    const { ok, body } = await fetchAsBob({ shapeTree: EVENT_SHAPE_TREE, podOwner: groupWebId });
+    const { ok, body } = await fetchAsBob({ shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId });
     expect(ok).toBe(true);
     expect(body.members).toContain(bob.id);
 
@@ -119,7 +119,7 @@ describe('Test the members of a group on another server', () => {
   test('A remote member allowed to share a type of data shares its resources one by one', async () => {
     await call(alice, 'authorization-endpoint.updateAuthorizations', {
       shapeTreeUri: EVENT_SHAPE_TREE,
-      podOwner: groupWebId,
+      podWebId: groupWebId,
       authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read', 'acl:Write'], delegationAllowed: true }]
     });
 
@@ -130,10 +130,7 @@ describe('Test the members of a group on another server', () => {
     });
 
     await expect(
-      fetchAsBob(
-        {},
-        { resourceUri: groupEventUri, authorizations: [{ grantee: alice.id, accessModes: ['acl:Read'] }] }
-      )
+      fetchAsBob({}, { resourceUri: groupEventUri, authorizations: [{ grantee: alice.id, accessModes: ['acl:Read'] }] })
     ).resolves.toMatchObject({ ok: true });
     const { authorizations } = await call(alice, 'authorization-endpoint.getAuthorizations', {
       resource: groupEventUri
@@ -144,7 +141,10 @@ describe('Test the members of a group on another server', () => {
     await expect(
       fetchAsBob(
         {},
-        { resourceUri: groupEventUri, authorizations: [{ grantee: alice.id, accessModes: ['acl:Read', 'acl:Control'] }] }
+        {
+          resourceUri: groupEventUri,
+          authorizations: [{ grantee: alice.id, accessModes: ['acl:Read', 'acl:Control'] }]
+        }
       )
     ).resolves.toMatchObject({ ok: false, status: 403 });
   });

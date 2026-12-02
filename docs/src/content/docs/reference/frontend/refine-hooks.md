@@ -22,6 +22,28 @@ Return the options given to the data provider (`resources`, `storages`, `jsonCon
 const { resources, storages } = useDataProviderConfig();
 ```
 
+## `useGroupMembership`
+
+Membership of the logged user in a group, with the activities to join it, cancel a request or leave it. Once the user is a member, the app is sent to the authorization agent if it cannot access the data of the group yet. See [`JoinGroupButton`](/reference/frontend/refine-antd/#joingroupbutton) for a ready-made button.
+
+```ts
+const { status, join, cancelRequest, leave } = useGroupMembership(groupWebId);
+```
+
+### Return value
+
+| Property            | Type       | Description                                                                                                                                                                                |
+| ------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `status`            | `String`   | `member`, `requested` (a request is waiting for the admins), `invited`, `can-join` (open group), `can-request` (moderated group) or `closed` (by invitation only). Undefined while loading |
+| `membership`        | `Object`   | Join policy, roles and special rights of the user, pending request and invitation                                                                                                          |
+| `isLoading`         | `Boolean`  | `true` during the first fetch                                                                                                                                                              |
+| `isWaiting`         | `Boolean`  | `true` while waiting for the group to answer an activity                                                                                                                                   |
+| `joined`            | `Boolean`  | `true` once the user just became a member and the app can access the data of the group                                                                                                     |
+| `acknowledgeJoined` | `Function` | Reset `joined`, e.g. once a notification has been shown                                                                                                                                    |
+| `join`              | `Function` | Send a `Join` activity, with an optional message for the admins. Also accepts an invitation                                                                                                |
+| `cancelRequest`     | `Function` | Undo the pending `Join` activity                                                                                                                                                           |
+| `leave`             | `Function` | Send a `Leave` activity. The last owner of a group cannot leave it                                                                                                                         |
+
 ## `useCollection`
 
 Fetch an ActivityPub collection. See [Inbox & outbox](/app-framework/frontend/inbox-and-outbox/#reading-collections) for an example.

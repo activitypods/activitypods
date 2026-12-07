@@ -5,6 +5,7 @@ import { GRANTED_MODES } from '../../utils.ts';
 
 const PUBLIC_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
 const AUTHENTICATED_AGENT = 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent';
+const PUBLIC_URI = 'https://www.w3.org/ns/activitystreams#Public';
 const ACL = 'http://www.w3.org/ns/auth/acl#';
 const INTEROP = 'http://www.w3.org/ns/solid/interop#';
 
@@ -61,6 +62,41 @@ const SaiAuthorizerSchema = {
       }
     },
 
+    getGrantees: {
+      // Agents who can read the resource through the grants of the Pod, to send them Create/Update/Delete activities
+      async handler(ctx): Promise<string[]> {
+        const { resourceUri } = ctx.params;
+        // Passed for deleted resources, which are not in their data registration anymore
+        const dataRegistrationUri =
+          ctx.params.dataRegistrationUri ||
+          (await ctx.call('sai.authorizer.getDataRegistration', { uri: resourceUri })).dataRegistrationUri;
+        if (!dataRegistrationUri) return [];
+
+        const results = await ctx.call('triplestore.query', {
+          query: `
+            PREFIX interop: <http://www.w3.org/ns/solid/interop#>
+            SELECT DISTINCT ?grantee
+            WHERE {
+              VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
+              ?grant a ?type ;
+                interop:grantee ?grantee ;
+                interop:hasDataRegistration <${dataRegistrationUri}> ;
+                interop:accessMode <${ACL}Read> .
+              FILTER(STRSTARTS(STR(?grant), "${getWebIdFromUri(dataRegistrationUri)}/"))
+              { ?grant interop:scopeOfGrant interop:AllFromRegistry }
+              UNION
+              { ?grant interop:hasDataInstance <${resourceUri}> }
+            }
+          `,
+          accept: MIME_TYPES.JSON,
+          dataset: getDatasetFromUri(dataRegistrationUri)
+        });
+
+        return results
+          .map(({ grantee }: any) => (grantee.value === PUBLIC_AGENT ? PUBLIC_URI : grantee.value))
+          .filter((uri: string) => uri !== AUTHENTICATED_AGENT);
+      }
+    },
     getDataRegistration: {
       cache: { keys: ['uri'] },
       async handler(ctx) {

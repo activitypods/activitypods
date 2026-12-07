@@ -22,6 +22,7 @@ describe('Test resource sharing features', () => {
     eventContainerUri: any,
     eventUri: any,
     event2Uri: any,
+    event3Uri: any,
     bobAppRegistration,
     bobAppRegistrationUri: any,
     aliceRegistrationForBob: any;
@@ -40,6 +41,17 @@ describe('Test resource sharing features', () => {
 
     bobAppRegistrationUri = await installApp(bob, APP_URI);
   });
+
+  const findInBobInbox = async (type: string, objectUri: string) => {
+    const inboxMenu = await bob.call('activitypub.collection.get', { resourceUri: bob.inbox });
+    const inbox = await bob.call('activitypub.collection.get', {
+      resourceUri: bob.inbox,
+      afterEq: new URL(inboxMenu.first).searchParams.get('afterEq')
+    });
+    return arrayOf(inbox.orderedItems).find(
+      (activity: any) => activity.type === type && (activity.object?.id || activity.object) === objectUri
+    );
+  };
 
   afterAll(async () => {
     await podProvider.stop();
@@ -139,6 +151,19 @@ describe('Test resource sharing features', () => {
         accept: MIME_TYPES.JSON
       })
     ).resolves.not.toThrow();
+  });
+
+  test('Bob receives an Update activity when Alice modifies the shared event', async () => {
+    const event = await alice.call('ldp.resource.get', { resourceUri: eventUri, accept: MIME_TYPES.JSON });
+
+    await alice.call('ldp.resource.put', {
+      resource: { ...event, name: 'Birthday party !!!' },
+      contentType: MIME_TYPES.JSON
+    });
+
+    await waitForExpect(async () => {
+      await expect(findInBobInbox('Update', eventUri)).resolves.toMatchObject({ actor: alice.id });
+    });
   });
 
   test('A delegated grant is created by Bob AA for the application', async () => {
@@ -365,7 +390,7 @@ describe('Test resource sharing features', () => {
         resource: { type: OBJECT_TYPES.EVENT, name },
         contentType: MIME_TYPES.JSON
       });
-    const event3Uri = await createEvent('Hackathon');
+    event3Uri = await createEvent('Hackathon');
     const event4Uri = await createEvent('Concert');
 
     // The authorization for the third event is replaced while an older grant exists for Bob
@@ -424,6 +449,14 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const delegatedGrants = await bob.call('delegated-access-grants.list');
       expect(arrayOf(delegatedGrants['ldp:contains'])).toHaveLength(0);
+    });
+  });
+
+  test('Bob receives a Delete activity when Alice deletes an event shared with him', async () => {
+    await alice.call('ldp.resource.delete', { resourceUri: event3Uri });
+
+    await waitForExpect(async () => {
+      await expect(findInBobInbox('Delete', event3Uri)).resolves.toMatchObject({ actor: alice.id });
     });
   });
 });

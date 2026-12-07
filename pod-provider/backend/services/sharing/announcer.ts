@@ -15,6 +15,8 @@ import * as CONFIG from '../../config/config.ts';
 const authorizationJobOptions = {
   attempts: 10,
   backoff: { type: 'exponential', delay: 60000 },
+  // A job that never settles would block the whole queue (one job at a time)
+  timeout: 5 * 60 * 1000,
   // Bull 3 only accepts a boolean or a number here
   removeOnComplete: 10000,
   removeOnFail: 10000

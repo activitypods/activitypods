@@ -1,126 +1,21 @@
-import { getId, arrayOf } from '@semapps/ldp';
+import { arrayOf } from '@semapps/ldp';
 import { ServiceSchema } from 'moleculer';
 
-// Service that maps access grants and special rights to WAC permissions
-// For mapping details, see https://github.com/assemblee-virtuelle/activitypods/issues/116
+// Service that maps special rights to WAC permissions
+// The access grants are checked by the SAI authorizer
 const PermissionsMapperSchema = {
   name: 'permissions-mapper' as const,
   actions: {
-    addPermissionsFromGrant: {
-      async handler(ctx) {
-        const { grant } = ctx.params;
-
-        const grantee = grant['interop:grantee'];
-        const accessMode = arrayOf(grant['interop:accessMode']);
-        const scope = grant['interop:scopeOfGrant'];
-
-        if (scope === 'interop:AllFromRegistry') {
-          // Give read-write permission to the whole container
-          await ctx.call('webacl.resource.addRights', {
-            resourceUri: grant['interop:hasDataRegistration'],
-            additionalRights: {
-              // Container rights
-              user: {
-                uri: grantee,
-                read: accessMode.includes('acl:Read'),
-                write: accessMode.includes('acl:Write')
-              },
-              // Resources default rights
-              default: {
-                user: {
-                  uri: grantee,
-                  read: accessMode.includes('acl:Read'),
-                  append: accessMode.includes('acl:Append'),
-                  write: accessMode.includes('acl:Write'),
-                  control: accessMode.includes('acl:Control')
-                }
-              }
-            },
-            webId: 'system'
-          });
-        } else if (scope === 'interop:SelectedFromRegistry') {
-          for (const resourceUri of arrayOf(grant['interop:hasDataInstance'])) {
-            // Give read-write permission to the resources
-            await ctx.call('webacl.resource.addRights', {
-              resourceUri,
-              additionalRights: {
-                user: {
-                  uri: grantee,
-                  read: accessMode.includes('acl:Read'),
-                  append: accessMode.includes('acl:Append'),
-                  write: accessMode.includes('acl:Write'),
-                  control: accessMode.includes('acl:Control')
-                }
-              },
-              webId: 'system'
-            });
-          }
-        } else {
-          throw new Error(`Unknown scope ${scope} for access grant ${getId(grant)}`);
-        }
-      }
-    },
-
-    removePermissionsFromGrant: {
-      async handler(ctx) {
-        const { grant } = ctx.params;
-        const grantee = grant['interop:grantee'];
-        const accessMode = arrayOf(grant['interop:accessMode']);
-        const scope = grant['interop:scopeOfGrant'];
-
-        if (scope === 'interop:AllFromRegistry') {
-          await ctx.call('webacl.resource.removeRights', {
-            resourceUri: grant['interop:hasDataRegistration'],
-            rights: {
-              user: {
-                uri: grantee,
-                read: accessMode.includes('acl:Read'),
-                write: accessMode.includes('acl:Write')
-              },
-              default: {
-                user: {
-                  uri: grantee,
-                  read: accessMode.includes('acl:Read'),
-                  append: accessMode.includes('acl:Append'),
-                  write: accessMode.includes('acl:Write'),
-                  control: accessMode.includes('acl:Control')
-                }
-              }
-            },
-            webId: 'system'
-          });
-        } else if (scope === 'interop:SelectedFromRegistry') {
-          for (const resourceUri of arrayOf(grant['interop:hasDataInstance'])) {
-            await ctx.call('webacl.resource.removeRights', {
-              resourceUri,
-              rights: {
-                user: {
-                  uri: grantee,
-                  read: accessMode.includes('acl:Read'),
-                  append: accessMode.includes('acl:Append'),
-                  write: accessMode.includes('acl:Write'),
-                  control: accessMode.includes('acl:Control')
-                }
-              },
-              webId: 'system'
-            });
-          }
-        } else {
-          throw new Error(`Unknown scope ${scope} for access grant ${getId(grant)}`);
-        }
-      }
-    },
-
     addPermissionsFromSpecialRights: {
       async handler(ctx) {
-        const { podOwner, appUri } = ctx.params;
+        const { podWebId, appUri } = ctx.params;
         // Missing when the app had no special rights, a single string when it had only one
         const specialRightsUris = arrayOf(ctx.params.specialRightsUris);
 
         // Give read permissions on all activities, if requested
         if (specialRightsUris.includes('apods:ReadInbox') || specialRightsUris.includes('apods:ReadOutbox')) {
           await ctx.call('webacl.resource.addRights', {
-            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podOwner }),
+            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podWebId }),
             additionalRights: {
               default: {
                 user: {
@@ -136,7 +31,7 @@ const PermissionsMapperSchema = {
         // Give update permission on user's webId, if requested
         if (specialRightsUris.includes('apods:UpdateWebId')) {
           await ctx.call('webacl.resource.addRights', {
-            resourceUri: podOwner,
+            resourceUri: podWebId,
             additionalRights: {
               user: {
                 uri: appUri,
@@ -150,7 +45,7 @@ const PermissionsMapperSchema = {
         // Give read/write permissions on all existing collections
         // plus permission to create collection, if it was requested
         await ctx.call('webacl.resource.addRights', {
-          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podWebId }),
           additionalRights: {
             default: {
               user: {
@@ -171,7 +66,7 @@ const PermissionsMapperSchema = {
 
         // Give read/write permissions on the files container
         await ctx.call('webacl.resource.addRights', {
-          resourceUri: await ctx.call('files.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('files.getContainerUri', { webId: podWebId }),
           additionalRights: {
             user: {
               uri: appUri,
@@ -192,14 +87,14 @@ const PermissionsMapperSchema = {
 
     removePermissionsFromSpecialRights: {
       async handler(ctx) {
-        const { podOwner, appUri } = ctx.params;
+        const { podWebId, appUri } = ctx.params;
         // Missing when the app had no special rights, a single string when it had only one
         const specialRightsUris = arrayOf(ctx.params.specialRightsUris);
 
         // Remove read permissions on all activities, if requested
         if (specialRightsUris.includes('apods:ReadInbox') || specialRightsUris.includes('apods:ReadOutbox')) {
           await ctx.call('webacl.resource.removeRights', {
-            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podOwner }),
+            resourceUri: await ctx.call('activitypub.activity.getContainerUri', { webId: podWebId }),
             rights: {
               default: {
                 user: {
@@ -215,7 +110,7 @@ const PermissionsMapperSchema = {
         // Remove update permission on user's webId, if requested
         if (specialRightsUris.includes('apods:UpdateWebId')) {
           await ctx.call('webacl.resource.removeRights', {
-            resourceUri: podOwner,
+            resourceUri: podWebId,
             rights: {
               user: {
                 uri: appUri,
@@ -229,7 +124,7 @@ const PermissionsMapperSchema = {
         // Remove read/write permissions on all existing collections
         // plus permission to create collection, if it was requested
         await ctx.call('webacl.resource.removeRights', {
-          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('activitypub.collection.getContainerUri', { webId: podWebId }),
           rights: {
             default: {
               user: {
@@ -250,7 +145,7 @@ const PermissionsMapperSchema = {
 
         // Remove read/write permissions on the files container
         await ctx.call('webacl.resource.removeRights', {
-          resourceUri: await ctx.call('files.getContainerUri', { webId: podOwner }),
+          resourceUri: await ctx.call('files.getContainerUri', { webId: podWebId }),
           rights: {
             default: {
               user: {

@@ -111,7 +111,7 @@ const AppRegistrationSchema = {
         }
 
         // Remove any grant that is not linked anymore to an access need
-        await ctx.call('access-grants.deleteOrphans', { podOwner: activity.actor });
+        await ctx.call('access-grants.deleteOrphans', { podWebId: activity.actor });
 
         await ctx.emit('app.upgraded', { appRegistration, accessGrants });
       }

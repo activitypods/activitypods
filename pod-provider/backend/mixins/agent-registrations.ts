@@ -1,6 +1,21 @@
 import { arrayOf, getId } from '@semapps/ldp';
 import rdf from '@rdfjs/data-model';
 import { ServiceSchema } from 'moleculer';
+import { expandPublicGrantee } from '../utils.ts';
+
+const UPDATED_AT = rdf.namedNode('http://www.w3.org/ns/solid/interop#updatedAt');
+const DATE_TIME = rdf.namedNode('http://www.w3.org/2001/XMLSchema#dateTime');
+
+// Concurrent patches may leave several values, so all of them are removed
+export const updatedAtTriples = (agentRegistration: any) => {
+  const subject = rdf.namedNode(getId(agentRegistration));
+  return {
+    toAdd: rdf.quad(subject, UPDATED_AT, rdf.literal(new Date().toISOString(), DATE_TIME)),
+    toRemove: arrayOf(agentRegistration['interop:updatedAt']).map((value: string) =>
+      rdf.quad(subject, UPDATED_AT, rdf.literal(value, DATE_TIME))
+    )
+  };
+};
 
 /**
  * Mixin used by the AppRegistrationsService and SocialAgentRegistrationsService
@@ -10,16 +25,18 @@ const AgentRegistrationsMixin = {
   actions: {
     getForAgent: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
+        const { podWebId } = ctx.params;
+        // Compacted when read from the triplestore
+        const agentUri = expandPublicGrantee(ctx.params.agentUri);
 
-        const containerUri = await this.actions.getContainerUri({ webId: podOwner }, { parentCtx: ctx });
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
 
         const filteredContainer = await this.actions.list(
           {
             containerUri,
             filters: {
               'http://www.w3.org/ns/solid/interop#registeredAgent': agentUri,
-              'http://www.w3.org/ns/solid/interop#registeredBy': podOwner
+              'http://www.w3.org/ns/solid/interop#registeredBy': podWebId
             },
             webId: 'system'
           },
@@ -32,21 +49,21 @@ const AgentRegistrationsMixin = {
 
     isRegistered: {
       async handler(ctx) {
-        const { agentUri, podOwner } = ctx.params;
-        return !!(await this.actions.getForAgent({ agentUri, podOwner }, { parentCtx: ctx }));
+        const { agentUri, podWebId } = ctx.params;
+        return !!(await this.actions.getForAgent({ agentUri, podWebId }, { parentCtx: ctx }));
       }
     },
 
     getGrants: {
       // Get all grants associated with an agent registration
       async handler(ctx) {
-        const { agentRegistration, podOwner } = ctx.params;
+        const { agentRegistration, podWebId } = ctx.params;
         let grants: any = [];
 
         for (const grantUri of arrayOf(agentRegistration['interop:hasAccessGrant'])) {
           const grant = await ctx.call('access-grants.get', {
             resourceUri: grantUri,
-            webId: podOwner
+            webId: podWebId
           });
           grants.push(grant);
         }
@@ -66,7 +83,7 @@ const AgentRegistrationsMixin = {
         let agentRegistration = await this.actions.getForAgent(
           {
             agentUri: grant['interop:grantee'],
-            podOwner: grant['interop:grantedBy']
+            podWebId: grant['interop:grantedBy']
           },
           { parentCtx: ctx }
         );
@@ -76,7 +93,7 @@ const AgentRegistrationsMixin = {
           await this.actions.createOrUpdate(
             {
               agentUri: grant['interop:grantee'],
-              podOwner: grant['interop:grantedBy']
+              podWebId: grant['interop:grantedBy']
             },
             { parentCtx: ctx }
           );
@@ -85,11 +102,13 @@ const AgentRegistrationsMixin = {
           agentRegistration = await this.actions.getForAgent(
             {
               agentUri: grant['interop:grantee'],
-              podOwner: grant['interop:grantedBy']
+              podWebId: grant['interop:grantedBy']
             },
             { parentCtx: ctx }
           );
         }
+
+        const { toAdd, toRemove } = updatedAtTriples(agentRegistration);
 
         await this.actions.patch(
           {
@@ -102,22 +121,9 @@ const AgentRegistrationsMixin = {
                   rdf.namedNode(getId(g))
                 )
               ),
-              rdf.quad(
-                rdf.namedNode(getId(agentRegistration)),
-                rdf.namedNode('http://www.w3.org/ns/solid/interop#updatedAt'),
-                rdf.literal(new Date().toISOString(), rdf.namedNode('http://www.w3.org/2001/XMLSchema#dateTime'))
-              )
+              toAdd
             ],
-            triplesToRemove: agentRegistration['interop:updatedAt'] && [
-              rdf.quad(
-                rdf.namedNode(getId(agentRegistration)),
-                rdf.namedNode('http://www.w3.org/ns/solid/interop#updatedAt'),
-                rdf.literal(
-                  agentRegistration['interop:updatedAt'],
-                  rdf.namedNode('http://www.w3.org/2001/XMLSchema#dateTime')
-                )
-              )
-            ],
+            triplesToRemove: toRemove.length > 0 ? toRemove : undefined,
             webId: 'system'
           },
           { parentCtx: ctx }
@@ -135,7 +141,7 @@ const AgentRegistrationsMixin = {
         const agentRegistration = await this.actions.getForAgent(
           {
             agentUri: grant['interop:grantee'],
-            podOwner: grant['interop:grantedBy']
+            podWebId: grant['interop:grantedBy']
           },
           { parentCtx: ctx }
         );
@@ -149,29 +155,13 @@ const AgentRegistrationsMixin = {
             )
           );
 
-          if (agentRegistration['interop:updatedAt']) {
-            triplesToRemove.push(
-              rdf.quad(
-                rdf.namedNode(getId(agentRegistration)),
-                rdf.namedNode('http://www.w3.org/ns/solid/interop#updatedAt'),
-                rdf.literal(
-                  agentRegistration['interop:updatedAt'],
-                  rdf.namedNode('http://www.w3.org/2001/XMLSchema#dateTime')
-                )
-              )
-            );
-          }
+          const { toAdd, toRemove } = updatedAtTriples(agentRegistration);
+          triplesToRemove.push(...toRemove);
 
           await this.actions.patch(
             {
               resourceUri: getId(agentRegistration),
-              triplesToAdd: [
-                rdf.quad(
-                  rdf.namedNode(getId(agentRegistration)),
-                  rdf.namedNode('http://www.w3.org/ns/solid/interop#updatedAt'),
-                  rdf.literal(new Date().toISOString(), rdf.namedNode('http://www.w3.org/2001/XMLSchema#dateTime'))
-                )
-              ],
+              triplesToAdd: [toAdd],
               triplesToRemove,
               webId: 'system'
             },
@@ -188,7 +178,7 @@ const AgentRegistrationsMixin = {
 
         // Add the agent registration to the agent registry
         await ctx.call('agent-registry.add', {
-          podOwner: webId,
+          podWebId: webId,
           agentRegistrationUri: res,
           agentRegistrationType: arrayOf(this.settings.acceptedTypes)[0]
         });
@@ -196,7 +186,7 @@ const AgentRegistrationsMixin = {
         return res;
       },
       async delete(ctx, res) {
-        const podOwner = res.oldData['interop:registeredBy'];
+        const podWebId = res.oldData['interop:registeredBy'];
         const agentUri = res.oldData['interop:registeredAgent'];
 
         // DELETE ALL RELATED AUTHORIZATIONS
@@ -204,20 +194,20 @@ const AgentRegistrationsMixin = {
 
         const authorizations = await ctx.call('access-authorizations.listByGrantee', {
           grantee: agentUri,
-          webId: podOwner
+          webId: podWebId
         });
 
         for (const authorization of authorizations) {
           await ctx.call('access-authorizations.delete', {
             resourceUri: getId(authorization),
-            webId: podOwner
+            webId: podWebId
           });
         }
 
         // REMOVE AGENT REGISTRATION FROM AGENT REGISTRY
 
         await ctx.call('agent-registry.remove', {
-          podOwner,
+          podWebId,
           agentRegistrationUri: res.resourceUri,
           agentRegistrationType: arrayOf(this.settings.acceptedTypes)[0]
         });

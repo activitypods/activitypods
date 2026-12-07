@@ -63,7 +63,7 @@ const Schema = {
       async handler(ctx) {
         return await ctx.call('access-grants.getContainerByShapeTree', {
           shapeTreeUri: this.settings.shapeTreeUri,
-          podOwner: ctx.params.actorUri
+          podWebId: ctx.params.actorUri
         });
       }
     }

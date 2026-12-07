@@ -14,9 +14,9 @@ const DataRegistrySchema = {
   actions: {
     add: {
       async handler(ctx) {
-        const { podOwner, dataRegistrationUri } = ctx.params;
+        const { podWebId, dataRegistrationUri } = ctx.params;
 
-        const dataRegistryUri = await this.actions.waitForResourceCreation({ webId: podOwner }, { parentCtx: ctx });
+        const dataRegistryUri = await this.actions.waitForResourceCreation({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -28,18 +28,23 @@ const DataRegistrySchema = {
                 rdf.namedNode(dataRegistrationUri)
               )
             ],
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
+
+        const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
+        if (account?.group) {
+          await ctx.call('role-registrations.addAdminAccess', { groupWebId: podWebId, dataRegistrationUri });
+        }
       }
     },
 
     remove: {
       async handler(ctx) {
-        const { podOwner, dataRegistrationUri } = ctx.params;
+        const { podWebId, dataRegistrationUri } = ctx.params;
 
-        const dataRegistryUri = await this.actions.waitForResourceCreation({ webId: podOwner }, { parentCtx: ctx });
+        const dataRegistryUri = await this.actions.waitForResourceCreation({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -51,7 +56,7 @@ const DataRegistrySchema = {
                 rdf.namedNode(dataRegistrationUri)
               )
             ],
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -88,7 +93,7 @@ const DataRegistrySchema = {
     after: {
       async post(ctx, res) {
         // Attach the registry to the registry set
-        const registrySetUri = await ctx.call('registry-set.getResourceUri', { webId: ctx.params.webId });
+        const registrySetUri = await ctx.call('registry-set.waitForResourceCreation', { webId: ctx.params.webId });
         await ctx.call('registry-set.patch', {
           resourceUri: registrySetUri,
           triplesToAdd: [

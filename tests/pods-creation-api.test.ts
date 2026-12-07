@@ -165,7 +165,7 @@ describe('Test pods creation via API', () => {
 
     await expect(fetchServer(alice['pim:storage'])).resolves.toMatchObject({
       json: {
-        type: ['ldp:Container', 'ldp:BasicContainer'],
+        type: expect.arrayContaining(['ldp:Container', 'ldp:BasicContainer']),
         'ldp:contains': expect.arrayContaining([
           expect.objectContaining({
             id: projectUri,

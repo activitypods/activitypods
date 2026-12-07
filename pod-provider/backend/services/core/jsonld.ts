@@ -12,6 +12,18 @@ const Schema = {
       {
         uri: 'https://www.w3.org/ns/activitystreams',
         file: path.resolve(__dirname, '../../config/context-as.json')
+      },
+      {
+        uri: 'https://w3id.org/security/multikey/v1',
+        file: path.resolve(__dirname, '../../config/context-multikey.json')
+      },
+      {
+        uri: 'https://www.w3.org/ns/solid/oidc-context.jsonld',
+        file: path.resolve(__dirname, '../../config/context-oidc.json')
+      },
+      {
+        uri: 'https://www.w3.org/ns/solid/notifications-context/v1',
+        file: path.resolve(__dirname, '../../config/context-notifications.json')
       }
     ]
   }

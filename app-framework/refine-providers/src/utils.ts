@@ -1,4 +1,5 @@
 import jsonld from 'jsonld';
+import type { RemoteDocument } from 'jsonld/jsonld-spec';
 import LinkHeader from 'http-link-header';
 import type { ConditionalFilter, CrudFilter, CrudFilters, CrudSort, CrudSorting, LogicalFilter } from '@refinedev/core';
 import type { AppStatus, AuthSession, JsonContext, ResourceConfig } from './types';
@@ -17,6 +18,31 @@ const isURI = (value: string): boolean =>
 
 export type FetchJsonResult = { status: number; headers: Headers; json: any };
 
+// Requests in progress, so that background tasks can wait for the data to be loaded
+let pendingRequests = 0;
+let idleWaiters: (() => void)[] = [];
+let idleTimeout: ReturnType<typeof setTimeout> | undefined;
+const IDLE_DELAY = 500;
+
+const checkIdle = () => {
+  clearTimeout(idleTimeout);
+  if (pendingRequests > 0 || idleWaiters.length === 0) return;
+  idleTimeout = setTimeout(() => {
+    if (pendingRequests > 0) return;
+    const waiters = idleWaiters;
+    idleWaiters = [];
+    waiters.forEach(resolve => resolve());
+  }, IDLE_DELAY);
+};
+
+/** Resolve once no request to a Pod has been made for a short while, or after `maxWait` ms */
+export const whenIdle = (maxWait = 10_000) =>
+  new Promise<void>(resolve => {
+    idleWaiters.push(resolve);
+    setTimeout(resolve, maxWait);
+    checkIdle();
+  });
+
 /**
  * A small `fetch` wrapper used for every call made to a Pod: sets the `Accept`/`Content-Type`
  * headers expected by ActivityPods servers, attaches the bearer token (if any), and parses
@@ -31,7 +57,17 @@ export const fetchJson = async (url: string, options: RequestInit = {}, token?: 
     headers.set('Content-Type', 'application/ld+json');
   if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
 
-  const response = await fetch(url, { ...options, headers });
+  pendingRequests++;
+  try {
+    return await sendRequest(url, { ...options, headers });
+  } finally {
+    pendingRequests--;
+    checkIdle();
+  }
+};
+
+const sendRequest = async (url: string, options: RequestInit): Promise<FetchJsonResult> => {
+  const response = await fetch(url, options);
 
   let json: any;
   if (response.status !== 204 && response.status !== 205) {
@@ -104,11 +140,38 @@ export const fetchWithSession = async (
   return fetchJson(proxyUrl, { method: 'POST', body: formData }, session.token);
 };
 
+const contextCache = new Map<string, Promise<RemoteDocument>>();
+
+// Remote contexts (ActivityStreams, the Pod's...) are loaded once
+const documentLoader = (url: string): Promise<RemoteDocument> => {
+  if (!contextCache.has(url)) {
+    const promise = fetch(url, { headers: { Accept: 'application/ld+json, application/json' } }).then(
+      async response => {
+        if (!response.ok) throw new Error(`Could not load JSON-LD context ${url} (${response.status})`);
+        return { contextUrl: undefined, documentUrl: url, document: await response.json() };
+      }
+    );
+    promise.catch(() => contextCache.delete(url));
+    contextCache.set(url, promise);
+  }
+  return contextCache.get(url)!;
+};
+
+/**
+ * Compact data read from a Pod with the context of the app, so that the records don't depend on the context
+ * chosen by the Pod (e.g. a property unknown to it would be returned as `{ id }` instead of a URI).
+ * The context of the Pod is kept first, for the terms the app doesn't define.
+ */
+export const compactJson = async (json: Record<string, any>, jsonContext: JsonContext) => {
+  const context = [...arrayOf(json['@context']), ...arrayOf(jsonContext)];
+  return (await jsonld.compact(json, context as any, { documentLoader })) as Record<string, any>;
+};
+
 /** Expand CURIEs (e.g. `as:Event`) into full URIs, using a JSON-LD context. Full URIs are returned as-is. */
 export const expandTypes = async (types: string[], context: JsonContext): Promise<string[]> => {
   if (types.every(isURI)) return types;
 
-  const result = await jsonld.expand({ '@context': context, '@type': types } as any);
+  const result = await jsonld.expand({ '@context': context, '@type': types } as any, { documentLoader });
   const expanded = arrayOf<string>(result[0]?.['@type'] as any);
 
   if (expanded.length === 0 || !expanded.every(isURI)) {
@@ -145,79 +208,214 @@ export const getTypesFromShapeTree = (shapeTreeUri: string): Promise<string[]> =
   return shapeTreeCache.get(shapeTreeUri)!;
 };
 
-export type TypeRegistration = {
-  forClass: string[];
-  instanceContainer?: string;
+export type ContainerRegistration = {
+  containerUri: string;
+  /** Classes of the type registration. Not set for data registrations, whose types come from the shape tree */
+  types?: string[];
+  shapeTreeUri?: string;
 };
 
+const fetchAsSession = async (url: string, session?: AuthSession, headers?: HeadersInit) =>
+  (await fetchWithSession(url, { headers }, session)).json;
+
 /**
- * A `solid:hasTypeRegistration` entry is usually a full TypeRegistration object already —
- * the Pod's TypeIndex dereferences it server-side — but fall back to fetching it ourselves
- * in case the Pod left it as a plain URI (e.g. a registration we aren't allowed to read).
- *
- * `solid:forClass` comes back compacted (e.g. `as:Event`, not the full URI), and dereferenced
- * entries don't carry their own `@context` (the Pod strips it), so `fallbackContext` — the
- * *outer* TypeIndex document's own `@context` — is what's used to expand it back out.
+ * A `solid:hasTypeRegistration` entry is usually dereferenced by the Pod, but may be left as a
+ * plain URI. `solid:forClass` comes back compacted and dereferenced entries don't carry their
+ * own `@context`, so the type index's context is used to expand it.
  */
 const resolveTypeRegistration = async (
   entry: any,
   fallbackContext: JsonContext,
-  token: string
-): Promise<TypeRegistration> => {
-  const registration = typeof entry === 'string' ? (await fetchJson(entry, {}, token)).json : entry;
+  session?: AuthSession
+): Promise<ContainerRegistration | undefined> => {
+  const registration = typeof entry === 'string' ? await fetchAsSession(entry, session) : entry;
   const forClass = arrayOf<string>(registration?.['solid:forClass']);
+  if (!registration?.['solid:instanceContainer']) return undefined;
   return {
-    forClass: forClass.length > 0 ? await expandTypes(forClass, registration?.['@context'] ?? fallbackContext) : [],
-    instanceContainer: registration?.['solid:instanceContainer']
+    containerUri: registration['solid:instanceContainer'],
+    types: forClass.length > 0 ? await expandTypes(forClass, registration['@context'] ?? fallbackContext) : []
   };
 };
 
-const fetchTypeRegistrations = async (typeIndexUri: string, token: string): Promise<TypeRegistration[]> => {
-  const { json: typeIndex } = await fetchJson(typeIndexUri, {}, token);
+const fetchTypeIndex = async (typeIndexUri: string, session?: AuthSession): Promise<ContainerRegistration[]> => {
+  const typeIndex = await fetchAsSession(typeIndexUri, session);
   const context: JsonContext = typeIndex['@context'] ?? DEFAULT_CONTEXT;
-  return Promise.all(
-    arrayOf<any>(typeIndex['solid:hasTypeRegistration']).map(entry => resolveTypeRegistration(entry, context, token))
+  const registrations = await Promise.all(
+    arrayOf<any>(typeIndex['solid:hasTypeRegistration']).map(entry => resolveTypeRegistration(entry, context, session))
   );
+  return registrations.filter((r): r is ContainerRegistration => !!r);
 };
 
-// Type registrations rarely change while an app is open: cache them per WebID.
-const typeRegistrationsCache = new Map<string, Promise<TypeRegistration[]>>();
+type DiscoveryStrategy = (
+  storageUri: string,
+  storage: Record<string, any>,
+  session?: AuthSession
+) => Promise<ContainerRegistration[]>;
 
-/**
- * Discover the containers registered for each resource class, via the WebID's public (and,
- * best-effort, private) Solid TypeIndex — this is readable without any special grant, unlike
- * the SAI RegistrySet/DataRegistry, which are restricted to the Pod owner.
- */
-export const discoverTypeRegistrations = (webId: string, token: string): Promise<TypeRegistration[]> => {
-  if (!typeRegistrationsCache.has(webId)) {
-    typeRegistrationsCache.set(
-      webId,
-      (async () => {
-        const { json: user } = await fetchJson(webId, {}, token);
-        const registrations: TypeRegistration[] = [];
+const publicTypeIndex: DiscoveryStrategy = async (storageUri, storage, session) =>
+  storage['solid:publicTypeIndex'] ? fetchTypeIndex(storage['solid:publicTypeIndex'], session) : [];
 
-        if (user['solid:publicTypeIndex']) {
-          registrations.push(...(await fetchTypeRegistrations(user['solid:publicTypeIndex'], token)));
-        }
+// Only the owner of the storage can read its private type index
+const privateTypeIndex: DiscoveryStrategy = async (storageUri, storage, session) => {
+  if (storageUri !== session?.webId || !storage['pim:preferencesFile']) return [];
+  const preferencesFile = await fetchAsSession(storage['pim:preferencesFile'], session);
+  return preferencesFile['solid:privateTypeIndex']
+    ? fetchTypeIndex(preferencesFile['solid:privateTypeIndex'], session)
+    : [];
+};
 
-        // Best-effort: the private index requires being logged in as the Pod owner, so a
-        // public-only lookup (e.g. for an app with only public access) still works if this fails.
-        if (user['pim:preferencesFile']) {
-          try {
-            const { json: preferencesFile } = await fetchJson(user['pim:preferencesFile'], {}, token);
-            if (preferencesFile['solid:privateTypeIndex']) {
-              registrations.push(...(await fetchTypeRegistrations(preferencesFile['solid:privateTypeIndex'], token)));
-            }
-          } catch {
-            // No access to the preferences file or private index: ignore
-          }
-        }
+const dataRegistry: DiscoveryStrategy = async (storageUri, storage, session) => {
+  if (!storage['interop:hasRegistrySet']) return [];
+  const registrySet = await fetchAsSession(storage['interop:hasRegistrySet'], session);
+  const registrations: ContainerRegistration[] = [];
+  for (const dataRegistryUri of arrayOf<string>(registrySet['interop:hasDataRegistry'])) {
+    const dataRegistry = await fetchAsSession(dataRegistryUri, session);
+    const dataRegistrations = await Promise.all(
+      arrayOf<any>(dataRegistry['interop:hasDataRegistration']).map(entry =>
+        typeof entry === 'string'
+          ? fetchAsSession(entry, session, {
+              Accept: 'application/ld+json',
+              Prefer: 'return=representation; include="http://www.w3.org/ns/ldp#PreferMinimalContainer"'
+            })
+          : entry
+      )
+    );
+    for (const dataRegistration of dataRegistrations) {
+      registrations.push({
+        containerUri: dataRegistration.id ?? dataRegistration['@id'],
+        shapeTreeUri: dataRegistration['interop:registeredShapeTree']
+      });
+    }
+  }
+  return registrations;
+};
 
-        return registrations;
-      })()
+// Registrations rarely change while an app is open. Failures are not cached, so they can be retried.
+const discoveryCache = new Map<string, Promise<any>>();
+
+const cached = <T>(key: string, fn: () => Promise<T>): Promise<T> => {
+  if (!discoveryCache.has(key)) {
+    discoveryCache.set(
+      key,
+      fn().catch(e => {
+        discoveryCache.delete(key);
+        throw e;
+      })
     );
   }
-  return typeRegistrationsCache.get(webId)!;
+  return discoveryCache.get(key)!;
+};
+
+/**
+ * The grants given to everyone (`interop:hasPublicAgentRegistration`) and, for logged-in users, to all
+ * authenticated agents (`interop:hasConnectedAgentRegistration`). Proposed extension of SAI.
+ */
+export const getPublicGrants = (storageUri: string, storage: Record<string, any>, session?: AuthSession) =>
+  cached(`${session?.webId ?? ''}|${storageUri}|public`, async () => {
+    const registrations = [
+      { uri: storage['interop:hasPublicAgentRegistration'], session: undefined },
+      { uri: session && storage['interop:hasConnectedAgentRegistration'], session }
+    ].filter(({ uri }) => uri);
+    const grants: Record<string, any>[] = [];
+    for (const { uri, session: registrationSession } of registrations) {
+      try {
+        const registration = await fetchAsSession(uri, registrationSession);
+        for (const grantUri of arrayOf<string>(registration['interop:hasAccessGrant'])) {
+          const grant = await fetchGrant(grantUri, registrationSession);
+          if (grant) grants.push(grant);
+        }
+      } catch {
+        // Not readable (e.g. an application not registered by the user)
+      }
+    }
+    return grants;
+  });
+
+export const isScope = (grant: Record<string, any>, scope: string) =>
+  `${grant['interop:scopeOfGrant']}`.endsWith(scope);
+
+const publicGrants: DiscoveryStrategy = async (storageUri, storage, session) =>
+  (await getPublicGrants(storageUri, storage, session))
+    .filter(grant => isScope(grant, 'AllFromRegistry'))
+    .map(grant => ({
+      containerUri: grant['interop:hasDataRegistration'],
+      shapeTreeUri: grant['interop:registeredShapeTree']
+    }));
+
+// Public grants first: they only point to what can really be read
+const DISCOVERY_STRATEGIES = [publicGrants, publicTypeIndex, privateTypeIndex, dataRegistry];
+
+const registrationMatches = async (
+  registration: ContainerRegistration,
+  resourceConfig: ResourceConfig,
+  wantedTypes: string[]
+) => {
+  if (resourceConfig.shapeTreeUri && registration.shapeTreeUri) {
+    return registration.shapeTreeUri === resourceConfig.shapeTreeUri;
+  }
+  const types =
+    registration.types ?? (registration.shapeTreeUri ? await getTypesFromShapeTree(registration.shapeTreeUri) : []);
+  return types.some(type => wantedTypes.includes(type));
+};
+
+/** Discover the containers and public grants of a storage again on next use */
+export const invalidateStorage = (storageUri: string) => {
+  for (const key of discoveryCache.keys()) {
+    if (key.split('|')[1] === storageUri) discoveryCache.delete(key);
+  }
+};
+
+export const fetchStorage = (storageUri: string, session?: AuthSession): Promise<Record<string, any>> =>
+  cached(`${session?.webId ?? ''}|${storageUri}`, () => fetchAsSession(storageUri, session));
+
+/** Find the resources of a storage which are public one by one (not their whole container) */
+export const findPublicResources = async (
+  storageUri: string,
+  resourceConfig: ResourceConfig,
+  wantedTypes: string[],
+  session?: AuthSession
+): Promise<string[]> => {
+  const storage = await fetchStorage(storageUri, session);
+  const resourceUris: string[] = [];
+  for (const grant of await getPublicGrants(storageUri, storage, session)) {
+    const matches = await registrationMatches(
+      { containerUri: grant['interop:hasDataRegistration'], shapeTreeUri: grant['interop:registeredShapeTree'] },
+      resourceConfig,
+      wantedTypes
+    );
+    if (matches && isScope(grant, 'SelectedFromRegistry')) {
+      resourceUris.push(...arrayOf<string>(grant['interop:hasDataInstance']));
+    }
+  }
+  return resourceUris;
+};
+
+/**
+ * Find the container of a resource in a storage (in ActivityPods, the WebID of a user, a group or an app).
+ * Its public type index is tried first, then its private type index (for the logged-in user only),
+ * then its SAI data registry (usually only readable by its owner). Works without session for public data.
+ */
+export const findContainerUri = async (
+  storageUri: string,
+  resourceConfig: ResourceConfig,
+  wantedTypes: string[],
+  session?: AuthSession
+): Promise<string | undefined> => {
+  const sessionKey = session?.webId ?? '';
+  const storage = await fetchStorage(storageUri, session);
+
+  for (const [i, strategy] of DISCOVERY_STRATEGIES.entries()) {
+    let registrations: ContainerRegistration[];
+    try {
+      registrations = await cached(`${sessionKey}|${storageUri}|${i}`, () => strategy(storageUri, storage, session));
+    } catch {
+      continue;
+    }
+    for (const registration of registrations) {
+      if (await registrationMatches(registration, resourceConfig, wantedTypes)) return registration.containerUri;
+    }
+  }
+  return undefined;
 };
 
 /** Resolve the type URI(s) a resource should be created/matched with, from its config. */
@@ -230,7 +428,7 @@ export const resolveResourceTypes = async (
   return [];
 };
 
-/** Find the container registered for a resource's shape tree or type(s) in the user's type index. */
+/** Find the container of a resource in the Pod of the logged-in user. */
 export const resolveContainerUri = async (
   resourceId: string,
   resourceConfig: ResourceConfig,
@@ -243,9 +441,8 @@ export const resolveContainerUri = async (
     throw new Error(`Resource "${resourceId}" must define either \`shapeTreeUri\` or \`types\``);
   }
 
-  const registrations = await discoverTypeRegistrations(webId, token);
-  const match = registrations.find(r => r.instanceContainer && r.forClass.some(type => wantedTypes.includes(type)));
-  if (match?.instanceContainer) return match.instanceContainer;
+  const containerUri = await findContainerUri(webId, resourceConfig, wantedTypes, { webId, token });
+  if (containerUri) return containerUri;
 
   throw new Error(
     `No container found in ${webId}'s type index for resource "${resourceId}" (type(s): ${wantedTypes.join(', ')}). ` +
@@ -279,13 +476,10 @@ export const resolveAuthAgent = async (webId: string, token?: string): Promise<A
   return { authAgent, appRegistrationUri: registeredAgentLinks[0]?.anchor };
 };
 
-export type SharedSource = { containerUri: string } | { resourceUris: string[] };
-
-const appRegistrationUris = new Map<string, Promise<string | undefined>>();
 // Grants are replaced (new URI) rather than modified
 const grantsCache = new Map<string, Promise<Record<string, any> | undefined>>();
 
-const fetchGrant = (uri: string, session: AuthSession) => {
+export const fetchGrant = (uri: string, session?: AuthSession) => {
   if (!grantsCache.has(uri)) {
     grantsCache.set(
       uri,
@@ -296,49 +490,6 @@ const fetchGrant = (uri: string, session: AuthSession) => {
     );
   }
   return grantsCache.get(uri)!;
-};
-
-/** Find the data of other users shared with the app through its access grants, matching the given resource */
-export const discoverSharedSources = async (
-  resourceConfig: ResourceConfig,
-  wantedTypes: string[],
-  session: AuthSession
-): Promise<SharedSource[]> => {
-  if (!appRegistrationUris.has(session.webId)) {
-    appRegistrationUris.set(
-      session.webId,
-      resolveAuthAgent(session.webId, session.token).then(
-        ({ appRegistrationUri }) => appRegistrationUri,
-        () => undefined
-      )
-    );
-  }
-  const appRegistrationUri = await appRegistrationUris.get(session.webId);
-  if (!appRegistrationUri) return [];
-
-  // Fetched on every call, as new grants may be added at any time
-  const { json: appRegistration } = await fetchJson(appRegistrationUri, {}, session.token);
-  const grants = await Promise.all(
-    arrayOf<string>(appRegistration['interop:hasAccessGrant']).map(uri => fetchGrant(uri, session))
-  );
-
-  const sources: SharedSource[] = [];
-  for (const grant of grants) {
-    if (!grant || grant['interop:dataOwner'] === session.webId) continue;
-
-    const shapeTreeUri = grant['interop:registeredShapeTree'];
-    const matches = resourceConfig.shapeTreeUri
-      ? shapeTreeUri === resourceConfig.shapeTreeUri
-      : !!shapeTreeUri && (await getTypesFromShapeTree(shapeTreeUri)).some(type => wantedTypes.includes(type));
-    if (!matches) continue;
-
-    if (`${grant['interop:scopeOfGrant']}`.endsWith('AllFromRegistry')) {
-      sources.push({ containerUri: grant['interop:hasDataRegistration'] });
-    } else {
-      sources.push({ resourceUris: arrayOf<string>(grant['interop:hasDataInstance']) });
-    }
-  }
-  return sources;
 };
 
 /**
@@ -533,7 +684,7 @@ export const applySorters = <T>(records: T[], sorters?: CrudSorting): T[] => {
 const expandPredicate = async (field: string, context: JsonContext): Promise<string | undefined> => {
   if (isURI(field)) return field;
   try {
-    const result = await jsonld.expand({ '@context': context, [field]: 'x' } as any);
+    const result = await jsonld.expand({ '@context': context, [field]: 'x' } as any, { documentLoader });
     return Object.keys(result[0] || {}).find(isURI);
   } catch {
     return undefined;

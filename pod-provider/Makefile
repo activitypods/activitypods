@@ -14,16 +14,10 @@ start:
 stop:
 	$(DOCKER_COMPOSE_DEV) down
 
-compact-datasets:
-	$(DOCKER_COMPOSE_DEV) down
-	docker run --volume=./data/fuseki:/fuseki --entrypoint=/docker-compact-entrypoint.sh semapps/jena-fuseki-webacl
-	docker run --volume=./data/fuseki_test:/fuseki --entrypoint=/docker-compact-entrypoint.sh semapps/jena-fuseki-webacl
-	$(DOCKER_COMPOSE_DEV) up -d
-
 # Test
 
 start-test: 
-	$(DOCKER_COMPOSE_TEST) up -d fuseki_test redis arena mailcatcher tripleadmin
+	$(DOCKER_COMPOSE_TEST) up -d oxigraph_test redis arena mailcatcher tripleadmin
 
 start-test-with-pod-provider: 
 	$(DOCKER_COMPOSE_TEST) up -d --build

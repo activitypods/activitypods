@@ -17,23 +17,36 @@ const ApplicationsSchema = {
       }
     },
 
-    getRequirements: {
-      /**
-       * Return the required access needs and special rights of the given application
-       */
+    getAccessNeedGroups: {
       async handler(ctx) {
         const { appUri } = ctx.params;
 
         // Force to get through network, so that we have the latest Access Need Group
         const app = await ctx.call('ldp.remote.getNetwork', { resourceUri: appUri });
 
+        const accessNeedGroups = [];
+        for (const accessNeedGroupUri of arrayOf(app['interop:hasAccessNeedGroup'])) {
+          accessNeedGroups.push(
+            await ctx.call('ldp.resource.get', { resourceUri: accessNeedGroupUri, accept: MIME_TYPES.JSON })
+          );
+        }
+        return accessNeedGroups;
+      }
+    },
+
+    getRequirements: {
+      /**
+       * Return the required access needs and special rights of the given application
+       * Pass accessNeedGroups to only consider some of them
+       */
+      async handler(ctx) {
+        const { appUri } = ctx.params;
+        const accessNeedGroups =
+          ctx.params.accessNeedGroups || (await this.actions.getAccessNeedGroups({ appUri }, { parentCtx: ctx }));
+
         let accessNeeds = [],
           specialRights = [];
-        for (const accessNeedGroupUri of arrayOf(app['interop:hasAccessNeedGroup'])) {
-          const accessNeedGroup = await ctx.call('ldp.resource.get', {
-            resourceUri: accessNeedGroupUri,
-            accept: MIME_TYPES.JSON
-          });
+        for (const accessNeedGroup of accessNeedGroups) {
           if (accessNeedGroup['interop:accessNecessity'] === 'interop:AccessRequired') {
             accessNeeds.push(...arrayOf(accessNeedGroup['interop:hasAccessNeed']));
             specialRights.push(...arrayOf(accessNeedGroup['apods:hasSpecialRights']));
@@ -46,7 +59,7 @@ const ApplicationsSchema = {
 
     getClassDescription: {
       async handler(ctx) {
-        const { type, appUri, podOwner } = ctx.params;
+        const { type, appUri, podWebId } = ctx.params;
 
         const [expandedType] = await ctx.call('jsonld.parser.expandTypes', { types: [type] });
 
@@ -54,9 +67,9 @@ const ApplicationsSchema = {
 
         if (app['interop:hasAccessDescriptionSet']) {
           const userData = await ctx.call('ldp.resource.get', {
-            resourceUri: podOwner,
+            resourceUri: podWebId,
             accept: MIME_TYPES.JSON,
-            webId: podOwner
+            webId: podWebId
           });
 
           const userLocale = userData['schema:knowsLanguage'];
@@ -64,7 +77,7 @@ const ApplicationsSchema = {
           let classDescriptionsUris, defaultClassDescriptionsUris;
 
           for (const setUri of arrayOf(app['interop:hasAccessDescriptionSet'])) {
-            const set = await ctx.call('ldp.remote.get', { resourceUri: setUri, webId: podOwner });
+            const set = await ctx.call('ldp.remote.get', { resourceUri: setUri, webId: podWebId });
             if (set['interop:usesLanguage'] === userLocale) {
               classDescriptionsUris = arrayOf(set['apods:hasClassDescription']);
             } else if (set['interop:usesLanguage'] === 'en') {
@@ -78,7 +91,7 @@ const ApplicationsSchema = {
           for (const classDescriptionUri of classDescriptionsUris) {
             const classDescription = await ctx.call('ldp.remote.get', {
               resourceUri: classDescriptionUri,
-              webId: podOwner
+              webId: podWebId
             });
 
             const [appExpandedType] = await ctx.call('jsonld.parser.expandTypes', {

@@ -44,6 +44,17 @@ const specialRights = {
   }
 };
 
+// acl:Append and acl:Write may still be requested by older apps
+const ACCESS_MODES = {
+  'acl:Read': 'read',
+  'acl:Create': 'create',
+  'acl:Append': 'append',
+  'acl:Update': 'update',
+  'acl:Write': 'write',
+  'acl:Delete': 'delete',
+  'acl:Control': 'control'
+};
+
 const AccessNeedsList = ({ accessNeeds, required, allowedAccessNeeds, setAllowedAccessNeeds }: any) => {
   const translate = useTranslate();
   const [locale] = useLocaleState();
@@ -69,24 +80,20 @@ const AccessNeedsList = ({ accessNeeds, required, allowedAccessNeeds, setAllowed
           };
         }
       } else {
-        const accessRights = [];
-
         const shapeTree = await fetchShapeTree(accessNeed['interop:registeredShapeTree']);
 
-        const hasRead = arrayOf(accessNeed['interop:accessMode']).includes('acl:Read');
-        const hasAppend = arrayOf(accessNeed['interop:accessMode']).includes('acl:Append');
-        const hasWrite = arrayOf(accessNeed['interop:accessMode']).includes('acl:Write');
-        const hasControl = arrayOf(accessNeed['interop:accessMode']).includes('acl:Control');
-
-        if (hasRead) accessRights.push(translate('app.authorization.read'));
-        if (hasAppend) accessRights.push(translate('app.authorization.append'));
-        if (hasWrite) accessRights.push(translate('app.authorization.write'));
-        if (hasControl) accessRights.push(translate('app.authorization.control'));
+        const accessModes = arrayOf(accessNeed['interop:accessMode']);
+        const creatorAccessModes = arrayOf(accessNeed['interop:creatorAccessMode']);
+        const toLabels = (modes: string[]) =>
+          Object.entries(ACCESS_MODES)
+            .filter(([mode]) => modes.includes(mode))
+            .map(([, key]) => translate(`app.authorization.${key}`))
+            .join('/');
 
         return {
           label: (
             <span>
-              {accessRights.join('/')}{' '}
+              {toLabels(accessModes)}{' '}
               <>{/* @ts-expect-error TS(2339): Property 'label' does not exist on type 'NodeObjec... */} </>
               {shapeTree.label ? (
                 <span title={shapeTree.types?.join(', ')} style={{ textDecoration: 'underline dotted grey' }}>
@@ -98,7 +105,9 @@ const AccessNeedsList = ({ accessNeeds, required, allowedAccessNeeds, setAllowed
               )}
             </span>
           ),
-          icon: hasAppend || hasWrite ? CreateNewFolderIcon : FolderIcon,
+          icon: [...accessModes, ...creatorAccessModes].some(mode => mode !== 'acl:Read')
+            ? CreateNewFolderIcon
+            : FolderIcon,
           accessNeed
         };
       }

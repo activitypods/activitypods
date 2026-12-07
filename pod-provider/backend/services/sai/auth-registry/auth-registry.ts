@@ -14,9 +14,9 @@ const AuthRegistrySchema = {
   actions: {
     add: {
       async handler(ctx) {
-        const { podOwner, authorizationUri } = ctx.params;
+        const { podWebId, authorizationUri } = ctx.params;
 
-        const authRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const authRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -37,9 +37,9 @@ const AuthRegistrySchema = {
 
     remove: {
       async handler(ctx) {
-        const { podOwner, authorizationUri } = ctx.params;
+        const { podWebId, authorizationUri } = ctx.params;
 
-        const authRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const authRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -62,7 +62,7 @@ const AuthRegistrySchema = {
     after: {
       async post(ctx, res) {
         // Attach the registry to the registry set
-        const registrySetUri = await ctx.call('registry-set.getResourceUri', { webId: ctx.params.webId });
+        const registrySetUri = await ctx.call('registry-set.waitForResourceCreation', { webId: ctx.params.webId });
         await ctx.call('registry-set.patch', {
           resourceUri: registrySetUri,
           triplesToAdd: [

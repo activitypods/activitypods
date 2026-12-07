@@ -58,6 +58,7 @@ const AccessNeedsGroupsSchema = {
               const existingAccessNeed = await ctx.call('access-needs.find', {
                 shapeTreeUri: accessNeed.shapeTreeUri,
                 accessMode: accessNeed.accessMode,
+                creatorAccessMode: accessNeed.creatorAccessMode,
                 necessity,
                 preferredScope: accessNeed.preferredScope || 'interop:All'
               });
@@ -72,6 +73,7 @@ const AccessNeedsGroupsSchema = {
                     '@type': 'interop:AccessNeed',
                     'interop:registeredShapeTree': accessNeed.shapeTreeUri,
                     'interop:accessMode': accessNeed.accessMode,
+                    'interop:creatorAccessMode': accessNeed.creatorAccessMode,
                     // @ts-expect-error TS(7053): Element implicitly has an 'any' type because expre... Remove this comment to see the full error message
                     'interop:accessNecessity': necessityMapping[necessity],
                     'interop:preferredScope': accessNeed.preferredScope || 'interop:All'

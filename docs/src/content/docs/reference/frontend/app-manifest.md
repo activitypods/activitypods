@@ -25,7 +25,7 @@ The manifest is only for apps without a backend for now. An app with a backend m
     "required": [
       {
         "shapeTreeUri": "https://shapes.activitypods.org/shapetrees/as/Note",
-        "accessMode": ["acl:Read", "acl:Write"]
+        "accessMode": ["acl:Read", "acl:Create", "acl:Update", "acl:Delete"]
       },
       "apods:ReadInbox"
     ],
@@ -49,11 +49,12 @@ The manifest is only for apps without a backend for now. An app with a backend m
 
 An access need is either a special right or an object with these properties:
 
-| Property         | Type                | Default       | Description                                                         |
-| ---------------- | ------------------- | ------------- | ------------------------------------------------------------------- |
-| `shapeTreeUri`   | `String`            | **required**  | URI of the shape tree                                               |
-| `accessMode`     | `String` or `Array` | **required**  | One or more of `acl:Read`, `acl:Write`, `acl:Append`, `acl:Control` |
-| `preferredScope` | `String`            | `interop:All` | Scope of the access                                                 |
+| Property            | Type                | Default       | Description                                                                                                                      |
+| ------------------- | ------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `shapeTreeUri`      | `String`            | **required**  | URI of the shape tree                                                                                                            |
+| `accessMode`        | `String` or `Array` | **required**  | One or more of `acl:Read`, `acl:Create`, `acl:Update`, `acl:Delete`, `acl:Control` (`acl:Write` and `acl:Append` are deprecated) |
+| `creatorAccessMode` | `String` or `Array` |               | Modes given only on the resources created by the user, e.g. `acl:Update` and `acl:Delete`. Useful on the Pods of groups          |
+| `preferredScope`    | `String`            | `interop:All` | Scope of the access                                                                                                              |
 
 The special rights are:
 

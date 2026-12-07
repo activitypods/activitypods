@@ -22,9 +22,9 @@ const AppRegistrationsSchema = {
   actions: {
     createOrUpdate: {
       async handler(ctx) {
-        const { agentUri, podOwner, specialRightsUris } = ctx.params;
+        const { agentUri, podWebId, specialRightsUris } = ctx.params;
 
-        const appRegistration = await this.actions.getForAgent({ agentUri, podOwner }, { parentCtx: ctx });
+        const appRegistration = await this.actions.getForAgent({ agentUri, podWebId }, { parentCtx: ctx });
 
         if (appRegistration) {
           if (!arraysEqual(appRegistration['apods:hasSpecialRights'], specialRightsUris)) {
@@ -47,8 +47,8 @@ const AppRegistrationsSchema = {
             {
               resource: {
                 type: 'interop:ApplicationRegistration',
-                'interop:registeredBy': podOwner,
-                'interop:registeredWith': await ctx.call('auth-agent.getResourceUri', { webId: podOwner }),
+                'interop:registeredBy': podWebId,
+                'interop:registeredWith': await ctx.call('auth-agent.getResourceUri', { webId: podWebId }),
                 'interop:registeredAt': new Date().toISOString(),
                 'interop:updatedAt': new Date().toISOString(),
                 'interop:registeredAgent': agentUri,

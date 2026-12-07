@@ -115,7 +115,7 @@ const PodPermissionsSchema = {
     }
   },
   methods: {
-    async getAclUri(uri, podOwner) {
+    async getAclUri(uri, podWebId) {
       try {
         const { headers } = await fetch(uri, { method: 'HEAD' });
         const linkHeader = LinkHeader.parse(headers.get('Link'));
@@ -124,7 +124,7 @@ const PodPermissionsSchema = {
       } catch (e) {
         this.logger.warn(`Could not get link header for ${uri}`);
         // Try to guess it from the URL
-        const { origin } = new URL(podOwner);
+        const { origin } = new URL(podWebId);
         return getAclUriFromResourceUri(origin, uri);
       }
     },

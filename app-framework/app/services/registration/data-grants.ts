@@ -12,17 +12,17 @@ module.exports = {
   },
   actions: {
     async getContainerByShapeTree(ctx) {
-      const { shapeTreeUri, podOwner } = ctx.params;
+      const { shapeTreeUri, podWebId } = ctx.params;
 
       const app = await ctx.call('app.get');
-      const containerUri = await this.actions.getContainerUri({ webId: podOwner }, { parentCtx: ctx });
+      const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
 
       const filteredContainer = await this.actions.list(
         {
           containerUri,
           filters: {
             'http://www.w3.org/ns/solid/interop#registeredShapeTree': shapeTreeUri,
-            'http://www.w3.org/ns/solid/interop#dataOwner': podOwner,
+            'http://www.w3.org/ns/solid/interop#dataOwner': podWebId,
             'http://www.w3.org/ns/solid/interop#grantee': app.id
           },
           webId: 'system'
@@ -34,14 +34,14 @@ module.exports = {
     },
     // Delete cached DataGrants which are not linked anymore to an AccessNeed (may happen on app upgrade)
     async deleteOrphans(ctx) {
-      const { podOwner } = ctx.params;
+      const { podWebId } = ctx.params;
 
       const app = await ctx.call('app.get');
 
       const container = await this.actions.list(
         {
           filters: {
-            'http://www.w3.org/ns/solid/interop#dataOwner': podOwner,
+            'http://www.w3.org/ns/solid/interop#dataOwner': podWebId,
             'http://www.w3.org/ns/solid/interop#grantee': app.id
           }
         },
@@ -51,13 +51,13 @@ module.exports = {
       for (const dataGrant of arrayOf(container?.['ldp:contains'])) {
         const accessNeedExist = await ctx.call('access-needs.exist', {
           resourceUri: dataGrant['interop:satisfiesAccessNeed'],
-          webId: podOwner
+          webId: podWebId
         });
         if (!accessNeedExist) {
           this.logger.info(
             `Deleting cached data grant ${dataGrant.id} as it is not linked anymore with an existing access need...`
           );
-          await this.actions.delete({ resourceUri: dataGrant.id, webId: podOwner });
+          await this.actions.delete({ resourceUri: dataGrant.id, webId: podWebId });
         }
       }
     }

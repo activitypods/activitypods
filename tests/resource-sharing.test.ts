@@ -7,6 +7,7 @@ import { MIME_TYPES } from '@semapps/mime-types';
 import { connectPodProvider, clearAllData, createActor, initializeAppServer, installApp } from './initialize.ts';
 
 import ExampleAppService from './apps/example3.app.ts';
+import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
@@ -49,7 +50,7 @@ describe('Test resource sharing features', () => {
     // Create container manually so that we don't need to install the app
     eventContainerUri = await alice.call('data-registrations.generateFromShapeTree', {
       shapeTreeUri: urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event'),
-      podOwner: alice.id
+      podWebId: alice.id
     });
 
     eventUri = await alice.call('ldp.container.post', {
@@ -73,7 +74,7 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       aliceRegistrationForBob = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: bob.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
       expect(aliceRegistrationForBob).toMatchObject({
         'interop:registeredAgent': bob.id,
@@ -85,7 +86,7 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const bobRegistrationForAlice = await bob.call('social-agent-registrations.getForAgent', {
         agentUri: alice.id,
-        podOwner: bob.id
+        podWebId: bob.id
       });
       expect(bobRegistrationForAlice).toMatchObject({
         'interop:registeredAgent': alice.id,
@@ -148,7 +149,7 @@ describe('Test resource sharing features', () => {
 
       const grants = await bob.call('app-registrations.getGrants', {
         agentRegistration: bobAppRegistration,
-        podOwner: bob.id
+        podWebId: bob.id
       });
 
       expect(grants).toEqual(
@@ -186,7 +187,7 @@ describe('Test resource sharing features', () => {
 
       const grants = await craig.call('app-registrations.getGrants', {
         agentRegistration: craigAppRegistration,
-        podOwner: craig.id
+        podWebId: craig.id
       });
 
       expect(grants).toEqual(
@@ -258,13 +259,13 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const updatedRegistration = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: bob.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
 
       await expect(
         alice.call('social-agent-registrations.getGrants', {
           agentRegistration: updatedRegistration,
-          podOwner: alice.id
+          podWebId: alice.id
         })
       ).resolves.toEqual(
         expect.arrayContaining([
@@ -286,13 +287,13 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const updatedRegistration = await bob.call('app-registrations.getForAgent', {
         agentUri: APP_URI,
-        podOwner: bob.id
+        podWebId: bob.id
       });
 
       await expect(
         bob.call('app-registrations.getGrants', {
           agentRegistration: updatedRegistration,
-          podOwner: bob.id
+          podWebId: bob.id
         })
       ).resolves.toEqual(
         expect.arrayContaining([
@@ -331,7 +332,7 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const craigRegistration = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: craig.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
       expect(craigRegistration['interop:hasAccessGrant']).toBeUndefined();
     });
@@ -340,7 +341,7 @@ describe('Test resource sharing features', () => {
     await waitForExpect(async () => {
       const updatedRegistration = await craig.call('app-registrations.getForAgent', {
         agentUri: APP_URI,
-        podOwner: craig.id
+        podWebId: craig.id
       });
 
       expect(arrayOf(updatedRegistration['interop:hasAccessGrant'])).toHaveLength(1);
@@ -384,11 +385,11 @@ describe('Test resource sharing features', () => {
     const getGrantsInstances = async () => {
       const registration = await alice.call('social-agent-registrations.getForAgent', {
         agentUri: bob.id,
-        podOwner: alice.id
+        podWebId: alice.id
       });
       const grants = await alice.call('social-agent-registrations.getGrants', {
         agentRegistration: registration,
-        podOwner: alice.id
+        podWebId: alice.id
       });
       return grants.map((grant: any) => arrayOf(grant['interop:hasDataInstance']).sort()).sort();
     };
@@ -398,11 +399,7 @@ describe('Test resource sharing features', () => {
     });
 
     const hasRights = (resourceUri: string) =>
-      podProvider.call('webacl.resource.hasRights', {
-        resourceUri,
-        rights: { read: true, write: true },
-        webId: bob.id
-      });
+      hasPermissions(podProvider, resourceUri, { read: true, write: true }, bob.id);
 
     await waitForExpect(async () => {
       await expect(hasRights(eventUri)).resolves.toMatchObject({ read: true, write: false });

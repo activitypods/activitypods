@@ -1,6 +1,7 @@
 import { arrayOf, getId, getType } from '@semapps/ldp';
 import { ACTIVITY_TYPES, ActivitiesHandlerMixin, matchActivity } from '@semapps/activitypub';
 import { ServiceSchema } from 'moleculer';
+import { getPublicAgentClass } from '../utils.ts';
 
 /**
  * Mixin used by the AccessGrantsService and DelegatedAccessGrantsService
@@ -14,14 +15,12 @@ const AccessGrantsMixin = {
         const grant = res.newData;
 
         // The grantee must be able to read the grant
+        const publicAgentClass = getPublicAgentClass(grant['interop:grantee']);
         await ctx.call('webacl.resource.addRights', {
           resourceUri: getId(grant),
-          additionalRights: {
-            user: {
-              uri: grant['interop:grantee'],
-              read: true
-            }
-          },
+          additionalRights: publicAgentClass
+            ? { [publicAgentClass]: { read: true } }
+            : { user: { uri: grant['interop:grantee'], read: true } },
           webId: 'system'
         });
 
@@ -48,19 +47,6 @@ const AccessGrantsMixin = {
             await ctx.call('social-agent-registrations.addGrant', { grant });
           }
         }
-
-        // If the grant is replacing another one, first delete the permissions of the old grant
-        if (grant['interop:replaces']) {
-          // We can still get the old grant, because it is deleted after the new one is created
-          const replacedGrant = await ctx.call('access-grants.get', {
-            resourceUri: grant['interop:replaces'],
-            webId: grant['interop:dataOwner']
-          });
-
-          await ctx.call('permissions-mapper.removePermissionsFromGrant', { grant: replacedGrant });
-        }
-
-        await ctx.call('permissions-mapper.addPermissionsFromGrant', { grant });
 
         // Only send notifications for grants generated for social agents
         // For delegated grants, the granter will take care of notifying the grantee
@@ -93,9 +79,8 @@ const AccessGrantsMixin = {
       async delete(ctx, res) {
         const grant = res.oldData;
 
-        // Don't remove permissions when we are replacing
         if (!ctx.params.isReplacing) {
-          await ctx.call('permissions-mapper.removePermissionsFromGrant', { grant });
+          await ctx.call('announcer.removeFromAnnounces', { grant });
         }
 
         // Detach grant from agent registrations, unless it is a delegated grant (will be done by the issuer)
@@ -108,7 +93,6 @@ const AccessGrantsMixin = {
         }
 
         // Only send Delete activity for access grants, when the grantee is a social agent and when this is not a replacement
-        // TODO: Warn grantees when delegated grants are deleted by the granter
         if (
           getType(grant) === 'interop:AccessGrant' &&
           grant['interop:granteeType'] === 'interop:SocialAgent' &&
@@ -156,6 +140,11 @@ const AccessGrantsMixin = {
 
         // Delete from cache the old grant
         if (grant['interop:replaces']) {
+          await ctx.call('role-access.removeFromReceivedGrant', {
+            grantUri: grant['interop:replaces'],
+            podWebId: recipientUri
+          });
+
           try {
             await ctx.call('ldp.remote.delete', {
               resourceUri: grant['interop:replaces'],
@@ -172,8 +161,12 @@ const AccessGrantsMixin = {
         // Generate delegated grants for all authorizations with `interop:All` scope
         await ctx.call('delegated-access-grants.generateFromAllScopeAllAuthorizations', {
           grant,
-          podOwner: recipientUri
+          podWebId: recipientUri
         });
+
+        if (getType(grant) === 'interop:AccessGrant') {
+          await ctx.call('role-access.addFromReceivedGrant', { grant, podWebId: recipientUri });
+        }
       }
     },
     deleteDataGrant: {
@@ -192,12 +185,13 @@ const AccessGrantsMixin = {
         );
       },
       async onReceive(ctx: any, activity: any, recipientUri: any) {
-        const grant = activity.object;
+        await ctx.call('role-access.removeFromReceivedGrant', {
+          grantUri: getId(activity.object),
+          podWebId: recipientUri
+        });
 
-        if (getType(grant) === 'interop:AccessGrant') {
-          // Delete all delegated access grants linked with this access grant
-          await ctx.call('delegated-access-grants.deleteByGrant', { grant, webId: recipientUri });
-        }
+        // Delete all delegated access grants linked with this grant
+        await ctx.call('delegated-access-grants.deleteByGrant', { grant: activity.object, webId: recipientUri });
       }
     }
   }

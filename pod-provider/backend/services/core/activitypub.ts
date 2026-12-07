@@ -8,7 +8,8 @@ const Schema = {
   settings: {
     baseUri: CONFIG.BASE_URL,
     podProvider: true,
-    queueServiceUrl: CONFIG.QUEUE_SERVICE_URL
+    queueServiceUrl: CONFIG.QUEUE_SERVICE_URL,
+    activateTombstones: false
   }
 } satisfies Partial<ServiceSchema>;
 

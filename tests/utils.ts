@@ -126,4 +126,24 @@ const tryUntilTimeout = async (fn: any, maxWait = 5000, waitBetween = 50) => {
   });
 };
 
-export { arrayOf, fetchServer, fetchMails, clearMails, waitForResource, tryUntilTimeout };
+const RIGHTS_MODES: Record<string, string> = {
+  read: 'acl:Read',
+  append: 'acl:Append',
+  write: 'acl:Write',
+  control: 'acl:Control'
+};
+
+// Same result as webacl.resource.hasRights, but through all the authorizers
+const hasPermissions = async (broker: any, resourceUri: string, rights: Record<string, boolean>, webId: string) =>
+  Object.fromEntries(
+    await Promise.all(
+      Object.keys(rights)
+        .filter(right => rights[right])
+        .map(async right => [
+          right,
+          await broker.call('permissions.has', { uri: resourceUri, mode: RIGHTS_MODES[right], webId })
+        ])
+    )
+  );
+
+export { arrayOf, fetchServer, fetchMails, clearMails, waitForResource, tryUntilTimeout, hasPermissions };

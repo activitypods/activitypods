@@ -195,13 +195,13 @@ const PodCollectionsSchema = {
         const expandedAttachPredicate = await ctx.call('jsonld.parser.expandPredicate', { predicate: attachPredicate });
 
         // Go through all pods
-        for (let podOwner of await ctx.call('app-registrations.getRegisteredPods')) {
-          this.logger.info(`Going through resources of ${podOwner}...`);
+        for (let podWebId of await ctx.call('app-registrations.getRegisteredPods')) {
+          this.logger.info(`Going through resources of ${podWebId}...`);
           // Find the container for this shape tree
-          const containerUri = await ctx.call('access-grants.getContainerByShapeTree', { shapeTreeUri, podOwner });
-          if (!containerUri) throw new Error(`No container found with shape tree ${shapeTreeUri} on pod ${podOwner}`);
+          const containerUri = await ctx.call('access-grants.getContainerByShapeTree', { shapeTreeUri, podWebId });
+          if (!containerUri) throw new Error(`No container found with shape tree ${shapeTreeUri} on pod ${podWebId}`);
 
-          const container = await ctx.call('pod-resources.list', { containerUri, actorUri: podOwner });
+          const container = await ctx.call('pod-resources.list', { containerUri, actorUri: podWebId });
 
           // Go through all resources in the container
           for (let resource of arrayOf(container['ldp:contains'])) {
@@ -215,7 +215,7 @@ const PodCollectionsSchema = {
             if (!collectionUri) {
               this.logger.info(`Attaching collection to ${resourceUri}...`);
               await this.actions.createAndAttach(
-                { resourceUri, attachPredicate: expandedAttachPredicate, collectionOptions, actorUri: podOwner },
+                { resourceUri, attachPredicate: expandedAttachPredicate, collectionOptions, actorUri: podWebId },
                 { parentCtx: ctx }
               );
             } else {

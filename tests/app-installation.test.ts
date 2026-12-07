@@ -5,6 +5,7 @@ import { arrayOf, getId } from '@semapps/ldp';
 import { connectPodProvider, clearAllData, initializeAppServer, createActor } from './initialize.ts';
 import ExampleAppService from './apps/example.app.ts';
 import { ACTIVITY_TYPES } from '@semapps/activitypub';
+import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(80000);
 const APP_URI = 'http://localhost:3001/app';
@@ -269,50 +270,12 @@ describe('Test app installation', () => {
       'interop:registeredShapeTree': urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/vcard/Location')
     });
 
-    const eventsRights = await alice.call('webacl.resource.getRights', {
-      resourceUri: urlJoin(alice.id, 'data/as/event'),
-      accept: MIME_TYPES.JSON,
-      webId: APP_URI
-    });
-
-    expect(eventsRights).toMatchObject({
-      '@graph': expect.arrayContaining([
-        expect.objectContaining({
-          'acl:accessTo': eventsContainerUri,
-          'acl:agent': APP_URI,
-          'acl:mode': 'acl:Read'
-        }),
-        expect.objectContaining({
-          'acl:accessTo': eventsContainerUri,
-          'acl:agent': APP_URI,
-          'acl:mode': 'acl:Write'
-        })
-      ])
-    });
-
-    const locationsRights = await alice.call('webacl.resource.getRights', {
-      resourceUri: urlJoin(alice.id, 'data/vcard/location'),
-      accept: MIME_TYPES.JSON,
-      webId: APP_URI
-    });
-
-    expect(locationsRights).toMatchObject({
-      '@graph': expect.arrayContaining([
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:mode': 'acl:Read',
-          'acl:accessTo': locationsContainerUri
-        })
-      ])
-    });
-
-    expect(locationsRights['@graph']).not.toContain([
-      expect.objectContaining({
-        'acl:agent': APP_URI,
-        'acl:mode': 'acl:Write',
-        'acl:accessTo': locationsContainerUri
-      })
-    ]);
+    await expect(
+      hasPermissions(podProvider, eventsContainerUri, { read: true, write: true }, APP_URI)
+    ).resolves.toEqual({ read: true, write: true });
+    await expect(
+      hasPermissions(podProvider, locationsContainerUri, { read: true, write: true }, APP_URI)
+    ).resolves.toEqual({ read: true, write: false });
   });
 
   test('Resources created in the containers have the correct permissions', async () => {
@@ -325,31 +288,9 @@ describe('Test app installation', () => {
       contentType: MIME_TYPES.JSON
     });
 
-    const eventsRights = await alice.call('webacl.resource.getRights', {
-      resourceUri: eventUri,
-      accept: MIME_TYPES.JSON,
-      webId: 'system' // We must fetch as system, because we need control rights on the container to see all permissions
-    });
-
-    expect(eventsRights).toMatchObject({
-      '@graph': expect.arrayContaining([
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:default': eventsContainerUri,
-          'acl:mode': 'acl:Read'
-        }),
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:default': eventsContainerUri,
-          'acl:mode': 'acl:Write'
-        }),
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:default': eventsContainerUri,
-          'acl:mode': 'acl:Control'
-        })
-      ])
-    });
+    await expect(
+      hasPermissions(podProvider, eventUri, { read: true, write: true, control: true }, APP_URI)
+    ).resolves.toEqual({ read: true, write: true, control: true });
 
     const locationUri = await alice.call('ldp.container.post', {
       containerUri: urlJoin(alice.id, 'data/vcard/location'),
@@ -360,42 +301,9 @@ describe('Test app installation', () => {
       contentType: MIME_TYPES.JSON
     });
 
-    const locationsRights = await alice.call('webacl.resource.getRights', {
-      resourceUri: locationUri,
-      accept: MIME_TYPES.JSON,
-      webId: 'system'
-    });
-
-    expect(locationsRights).toMatchObject({
-      '@graph': expect.arrayContaining([
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:mode': 'acl:Read',
-          'acl:default': locationsContainerUri
-        }),
-        expect.objectContaining({
-          'acl:agent': APP_URI,
-          'acl:mode': 'acl:Append',
-          'acl:default': locationsContainerUri
-        })
-      ])
-    });
-
-    expect(locationsRights['@graph']).not.toContain([
-      expect.objectContaining({
-        'acl:agent': APP_URI,
-        'acl:mode': 'acl:Write',
-        'acl:default': locationsContainerUri
-      })
-    ]);
-
-    expect(locationsRights['@graph']).not.toContain([
-      expect.objectContaining({
-        'acl:agent': APP_URI,
-        'acl:mode': 'acl:Control',
-        'acl:default': locationsContainerUri
-      })
-    ]);
+    await expect(
+      hasPermissions(podProvider, locationUri, { read: true, append: true, write: true, control: true }, APP_URI)
+    ).resolves.toEqual({ read: true, append: true, write: false, control: false });
   });
 
   test('Types are correctly registered in the TypeIndex', async () => {
@@ -495,27 +403,9 @@ describe('Test app installation', () => {
   });
 
   test('Permissions granted to the app should be removed', async () => {
-    const eventsRights = await alice.call('webacl.resource.getRights', {
-      resourceUri: urlJoin(alice.id, 'data/as/event'),
-      accept: MIME_TYPES.JSON,
-      webId: APP_URI
-    });
-
-    expect(eventsRights['@graph']).not.toContain([
-      expect.objectContaining({
-        'acl:agent': APP_URI,
-        'acl:mode': 'acl:Read',
-        'acl:accessTo': eventsContainerUri
-      })
-    ]);
-
-    expect(eventsRights['@graph']).not.toContain([
-      expect.objectContaining({
-        'acl:agent': APP_URI,
-        'acl:mode': 'acl:Write',
-        'acl:accessTo': eventsContainerUri
-      })
-    ]);
+    await expect(
+      hasPermissions(podProvider, eventsContainerUri, { read: true, write: true }, APP_URI)
+    ).resolves.toEqual({ read: false, write: false });
   });
 
   test('Types are still registered in the TypeIndex', async () => {

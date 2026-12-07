@@ -87,4 +87,72 @@ const geoDistance = (geo1: any, geo2: any) => {
   return 2 * 6371000 * Math.asin(Math.sqrt(a));
 };
 
-export { arraysEqual, hasActivityGrant, fuzzGeo, geoDistance };
+// Data may be shared with everyone or with any authenticated agent. These are WebACL agent classes, not agents.
+const PUBLIC_GRANTEES: Record<string, 'anon' | 'anyUser'> = {
+  'http://xmlns.com/foaf/0.1/Agent': 'anon',
+  'http://www.w3.org/ns/auth/acl#AuthenticatedAgent': 'anyUser'
+};
+
+const expandPublicGrantee = (grantee: string) =>
+  grantee === 'foaf:Agent'
+    ? 'http://xmlns.com/foaf/0.1/Agent'
+    : grantee === 'acl:AuthenticatedAgent'
+      ? 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent'
+      : grantee;
+
+// Returns the key used by the WebACL services, or undefined if the grantee is an agent
+const getPublicAgentClass = (grantee: string) => PUBLIC_GRANTEES[expandPublicGrantee(grantee)];
+
+// The predicates linking a WebID to the agent registrations of these grantees (proposed extension of SAI)
+const PUBLIC_REGISTRATION_PREDICATES = {
+  anon: 'http://www.w3.org/ns/solid/interop#hasPublicAgentRegistration',
+  anyUser: 'http://www.w3.org/ns/solid/interop#hasConnectedAgentRegistration'
+};
+
+export {
+  arraysEqual,
+  hasActivityGrant,
+  fuzzGeo,
+  geoDistance,
+  expandPublicGrantee,
+  getPublicAgentClass,
+  PUBLIC_REGISTRATION_PREDICATES
+};
+
+// The access modes of the grants giving the requested mode
+// acl:Append is used to add triples to a resource, or to add a resource to a container
+// acl:Write and acl:Append will be removed once all grants and authorizations use the SAI modes
+export const GRANTED_MODES: Record<string, { resource: string[]; container: string[] }> = {
+  'acl:Read': { resource: ['acl:Read'], container: ['acl:Read'] },
+  'acl:Append': {
+    resource: ['acl:Append', 'acl:Update', 'acl:Write'],
+    container: ['acl:Append', 'acl:Create', 'acl:Write']
+  },
+  'acl:Create': {
+    resource: ['acl:Create', 'acl:Append', 'acl:Write'],
+    container: ['acl:Create', 'acl:Append', 'acl:Write']
+  },
+  'acl:Update': { resource: ['acl:Update', 'acl:Write'], container: ['acl:Update', 'acl:Write'] },
+  'acl:Delete': { resource: ['acl:Delete', 'acl:Write'], container: ['acl:Delete', 'acl:Write'] },
+  'acl:Write': { resource: ['acl:Write'], container: ['acl:Write'] },
+  'acl:Control': { resource: ['acl:Control'], container: ['acl:Control'] }
+};
+
+const WRITE_MODES = ['acl:Create', 'acl:Update', 'acl:Delete'];
+
+export const isModeGranted = (mode: string, grantedModes: string[]) =>
+  !!GRANTED_MODES[mode] &&
+  [...GRANTED_MODES[mode].resource, ...GRANTED_MODES[mode].container].some(m => grantedModes.includes(m));
+
+// The requested modes which are granted. If acl:Write is not, the SAI modes it covers may be.
+export const intersectModes = (requestedModes: string[], grantedModes: string[]) => [
+  ...new Set(
+    requestedModes.flatMap(mode =>
+      isModeGranted(mode, grantedModes)
+        ? [mode]
+        : mode === 'acl:Write'
+          ? WRITE_MODES.filter(m => isModeGranted(m, grantedModes))
+          : []
+    )
+  )
+];

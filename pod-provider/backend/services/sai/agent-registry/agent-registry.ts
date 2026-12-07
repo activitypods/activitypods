@@ -14,13 +14,13 @@ const AgentRegistrySchema = {
   actions: {
     add: {
       async handler(ctx) {
-        const { podOwner, agentRegistrationUri, agentRegistrationType } = ctx.params;
+        const { podWebId, agentRegistrationUri, agentRegistrationType } = ctx.params;
 
         if (!ALLOWED_TYPES.includes(agentRegistrationType)) {
           throw new Error(`The agentRegistrationType param must be ${ALLOWED_TYPES.join(' or ')}`);
         }
 
-        const agentRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const agentRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -45,12 +45,12 @@ const AgentRegistrySchema = {
 
     remove: {
       async handler(ctx) {
-        const { podOwner, agentRegistrationUri, agentRegistrationType } = ctx.params;
+        const { podWebId, agentRegistrationUri, agentRegistrationType } = ctx.params;
 
         if (!ALLOWED_TYPES.includes(agentRegistrationType)) {
           throw new Error(`The agentRegistrationType param must be ${ALLOWED_TYPES.join(' or ')}`);
         }
-        const agentRegistryUri = await this.actions.getResourceUri({ webId: podOwner }, { parentCtx: ctx });
+        const agentRegistryUri = await this.actions.getResourceUri({ webId: podWebId }, { parentCtx: ctx });
 
         await this.actions.patch(
           {
@@ -77,7 +77,7 @@ const AgentRegistrySchema = {
     after: {
       async post(ctx, res) {
         // Attach the registry to the registry set
-        const registrySetUri = await ctx.call('registry-set.getResourceUri', { webId: ctx.params.webId });
+        const registrySetUri = await ctx.call('registry-set.waitForResourceCreation', { webId: ctx.params.webId });
         await ctx.call('registry-set.patch', {
           resourceUri: registrySetUri,
           triplesToAdd: [

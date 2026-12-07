@@ -23,7 +23,7 @@ const RepairSchema = {
           ctx.meta.dataset = dataset;
           ctx.meta.webId = webId;
 
-          const isRegistered = await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podOwner: webId });
+          const isRegistered = await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podWebId: webId });
           if (isRegistered) {
             this.logger.info(`App ${appUri} is already installed for ${webId}, skipping...`);
           } else {
@@ -156,7 +156,6 @@ const RepairSchema = {
                 }
               `,
               accept: MIME_TYPES.JSON,
-              webId: 'system',
               dataset
             });
 
@@ -170,7 +169,6 @@ const RepairSchema = {
                 }
               `,
               accept: MIME_TYPES.JSON,
-              webId: 'system',
               dataset
             });
 
@@ -192,7 +190,6 @@ const RepairSchema = {
                 }
               `,
               accept: MIME_TYPES.JSON,
-              webId: 'system',
               dataset
             });
 
@@ -321,7 +318,6 @@ const RepairSchema = {
             }
           `,
           accept: MIME_TYPES.JSON,
-          webId: 'system',
           dataset: username
         });
 
@@ -339,7 +335,6 @@ const RepairSchema = {
             }
           `,
           accept: MIME_TYPES.JSON,
-          webId: 'system',
           dataset: username
         });
 
@@ -397,7 +392,6 @@ const RepairSchema = {
               }
             `,
             accept: MIME_TYPES.JSON,
-            webId: 'system',
             dataset: ownerDataset
           });
           const issuedGrantsUris: string[] = issuedGrantsResults.map((r: any) => r.grantUri.value);
@@ -421,7 +415,7 @@ const RepairSchema = {
               );
               await ctx.call(
                 'auth-registry.remove',
-                { podOwner: webId, authorizationUri },
+                { podWebId: webId, authorizationUri },
                 { meta: { dataset: username, webId } }
               );
             }
@@ -611,7 +605,6 @@ const RepairSchema = {
               }
             `,
               accept: MIME_TYPES.JSON,
-              webId: 'system',
               dataset
             });
 
@@ -670,7 +663,6 @@ const RepairSchema = {
                     <${profile.id}> <http://www.w3.org/2006/vcard/ns#given-name> ?s
                   }
                 `,
-                webId: 'system',
                 dataset
               });
             }
@@ -702,8 +694,7 @@ const RepairSchema = {
                 BIND(URI(REPLACE(STR(?oldO), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newO)
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           await ctx.call('triplestore.update', {
@@ -721,8 +712,7 @@ const RepairSchema = {
                 BIND(URI(REPLACE(STR(?oldS), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newS)
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           await ctx.call('triplestore.update', {
@@ -746,8 +736,7 @@ const RepairSchema = {
                 }
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
 
           await ctx.call('triplestore.update', {
@@ -771,8 +760,7 @@ const RepairSchema = {
                 }
               }
             `,
-            dataset,
-            webId: 'system'
+            dataset
           });
         }
       }

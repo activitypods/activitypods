@@ -26,7 +26,7 @@ const AccessNeedsSchema = {
 
     find: {
       async handler(ctx) {
-        const { shapeTreeUri, accessMode, necessity, preferredScope } = ctx.params;
+        const { shapeTreeUri, accessMode, creatorAccessMode, necessity, preferredScope } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
@@ -44,7 +44,11 @@ const AccessNeedsSchema = {
           { parentCtx: ctx }
         );
 
-        return filteredContainer['ldp:contains']?.find((a: any) => arraysEqual(a['interop:accessMode'], accessMode));
+        return filteredContainer['ldp:contains']?.find(
+          (a: any) =>
+            arraysEqual(a['interop:accessMode'], accessMode) &&
+            arraysEqual(a['interop:creatorAccessMode'], creatorAccessMode)
+        );
       }
     }
   }

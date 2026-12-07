@@ -39,7 +39,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && yalc publish --push --changed --no-scripts",
     "prepublishOnly": "yarn build",
     "test": "node --test 'src/**/*.test.ts'",
     "typecheck": "tsc --noEmit"
@@ -55,7 +55,8 @@
   "devDependencies": {
     "@types/node": "^24.6.2",
     "typescript": "^5.8.3",
-    "vite": "^5.4.21"
+    "vite": "^5.4.21",
+    "yalc": "^1.0.0-pre.53"
   },
   "engines": {
     "node": ">=20"

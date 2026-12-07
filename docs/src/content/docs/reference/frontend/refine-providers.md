@@ -54,7 +54,7 @@ The parameters of `login` and `register` are:
 
 ## `dataProvider`
 
-Create a Refine data provider which reads and writes resources on the Pod of the logged user.
+Create a Refine data provider which reads and writes resources on the Pod of the logged user, and on other storages such as the Pod of a group. Public data can be read without being logged in.
 
 ```ts
 const apDataProvider = dataProvider({ authProvider: apAuthProvider, resources, jsonContext });
@@ -66,6 +66,7 @@ const apDataProvider = dataProvider({ authProvider: apAuthProvider, resources, j
 | ------------------ | --------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `authProvider`     | `Object`  | **required**             | The auth provider created above                                                                                 |
 | `resources`        | `Object`  | **required**             | The configuration of each Refine resource. See [below](#resources)                                              |
+| `storages`         | `Object`  |                          | Other storages to read from or write to. See [Storages](#storages)                                              |
 | `jsonContext`      | `Any`     | ActivityStreams' context | JSON-LD context sent with created and updated resources, and used to expand the types                           |
 | `readAccessGrants` | `Boolean` | `false`                  | Also list the resources found through the access grants of the app registration. This is slow and rarely needed |
 
@@ -78,6 +79,41 @@ The keys of `resources` are the names of the Refine resources. Each value must h
 | `shapeTreeUri` | `String`            | URI of the shape tree of the resource. This is the recommended option              |
 | `types`        | `String` or `Array` | Types of the resource, as CURIEs or full URIs. Used when `shapeTreeUri` is not set |
 
+They may also have these properties:
+
+| Property         | Type                | Default | Description                                    |
+| ---------------- | ------------------- | ------- | ---------------------------------------------- |
+| `list.storages`  | `String` or `Array` | `@all`  | Keys of the storages where the list is read    |
+| `create.storage` | `String`            | `@user` | Key of the storage where resources are created |
+
+### Storages
+
+The keys of `storages` are names chosen by the app. Each value has a `uri` property: the WebID of the owner of the storage, for example a group. The containers are found through its public grants, its public type index, or for the logged user its private type index.
+
+```ts
+const apDataProvider = dataProvider({
+  authProvider: apAuthProvider,
+  storages: { calendar: { uri: 'https://mypod.store/my-group' } },
+  resources: {
+    events: {
+      shapeTreeUri: 'https://shapes.activitypods.org/shapetrees/as/Event',
+      list: { storages: ['calendar'] },
+      create: { storage: 'calendar' }
+    }
+  }
+});
+```
+
+These keys can also be used in `list.storages` and `create.storage`:
+
+| Key       | Storage                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------- |
+| `@user`   | The Pod of the logged user                                                                  |
+| `@shared` | The storages whose data the user shared with the app, found through the app's access grants |
+| `@all`    | `@user`, the configured storages, and `@shared` if `readAccessGrants` is `true`             |
+
+The records of `getList` have the URI of their storage in `_storage`. A storage which cannot be read is left out of the list.
+
 ### Methods
 
 | Method      | Description                                                                                                                                                                    |
@@ -88,6 +124,8 @@ The keys of `resources` are the names of the Refine resources. Each value must h
 | `create`    | Post the resource to its container, with the types of the resource, and return it as stored by the Pod                                                                         |
 | `update`    | Fetch the current version of the resource, apply the given variables and replace it. The properties which are not in the variables, such as those added by a backend, are kept |
 | `deleteOne` | Delete the resource                                                                                                                                                            |
+
+It also has a `getConfig` method, which returns the options given to the data provider. In a component, use [`useDataProviderConfig`](/reference/frontend/refine-hooks/#usedataproviderconfig).
 
 The `custom` method is not implemented. To call other endpoints, use [`fetchWithSession`](#fetchwithsession).
 
@@ -102,6 +140,7 @@ Create a Refine live provider using [WebSocket channels](https://solid.github.io
 | `authProvider` | `Object` | **required**             | The auth provider created above         |
 | `resources`    | `Object` | **required**             | The same value as for the data provider |
 | `jsonContext`  | `Any`    | ActivityStreams' context | The same value as for the data provider |
+| `storages`     | `Object` |                          | The same value as for the data provider |
 
 ### Subscriptions
 
@@ -111,6 +150,25 @@ Create a Refine live provider using [WebSocket channels](https://solid.github.io
 | A list          | One channel on the resource's container | `created` and `deleted` of its items |
 
 Lists are not notified when one of their items is updated. Nothing happens for the resources which are not in `resources`.
+
+## `accessControlProvider`
+
+Create a Refine [access control provider](https://refine.dev/core/docs/4.xx.xx/authorization/access-control-provider/), to hide the actions which the logged-in user cannot do. It takes the same options as the [data provider](#options-1).
+
+```ts
+const apAccessControlProvider = accessControlProvider({ authProvider: apAuthProvider, resources, jsonContext });
+```
+
+Reading is allowed, as the Pod decides what it returns, except `list` for a resource listed in configured storages only. The other actions depend on the access grants given to the app:
+
+| Action             | Allowed if                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`             | The app can read all or some resources of the container (`acl:Read`), or some are public                                                                            |
+| `create`, `clone`  | The app can create resources in the container (`acl:Create`)                                                                                                        |
+| `edit`             | The app can update the resource (`params.id`) with `acl:Update`, also as a creator access mode if the user created it                                               |
+| `delete`           | The app can delete the resource (`params.id`) with `acl:Delete`, also as a creator access mode if the user created it                                               |
+| `share` with an ID | The resource is in the user's Pod, or the grant of the app allows to delegate it (`interop:delegationAllowed`)                                                      |
+| `share` without ID | All the resources of the type, which must have a `shapeTreeUri`: in the user's Pod, or in the Pod of a group if the user has the `interop:ManageAccess` right on it |
 
 ## Utilities
 

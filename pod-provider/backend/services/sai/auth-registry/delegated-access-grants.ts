@@ -6,6 +6,8 @@ import AccessGrantsMixin from '../../../mixins/access-grants.ts';
 import QueueService from 'moleculer-bull';
 import { ServiceSchema } from 'moleculer';
 import * as CONFIG from '../../../config/config.ts';
+import { arraysEqual, intersectModes } from '../../../utils.ts';
+import { getScopeOfGrant } from './access-grants.ts';
 
 const scopeAllJobOptions = {
   attempts: 3,
@@ -16,10 +18,22 @@ const scopeAllJobOptions = {
 };
 
 // The replaced grant of the original grant must not be kept: it may not exist anymore
+// The links to the role must not be kept either, or the delegated grant would give no WAC rights
+// The grants giving the most rights first
+const byRights = (a: any, b: any) =>
+  Number(`${b['interop:delegationAllowed']}` === 'true') - Number(`${a['interop:delegationAllowed']}` === 'true') ||
+  arrayOf(b['interop:accessMode']).length - arrayOf(a['interop:accessMode']).length;
+
+// An authorization on all the data of a registration is first satisfied by a grant on all of it
+const byScopeAndRights = (a: any, b: any) =>
+  Number(b['interop:scopeOfGrant'] === 'interop:AllFromRegistry') -
+    Number(a['interop:scopeOfGrant'] === 'interop:AllFromRegistry') || byRights(a, b);
+
 const copyGrant = (grant: any) => {
   const {
     id,
     'interop:replaces': replaces,
+    'interop:derivedFromRoleRegistration': derivedFromRoleRegistration,
     'dc:created': created,
     'dc:modified': modified,
     'dc:creator': creator,
@@ -127,11 +141,7 @@ const DelegatedAccessGrantsSchema = {
           ctx.meta.dataset = getDatasetFromUri(dataOwnerUri);
 
           try {
-            await ctx.call(
-              'ldp.resource.delete',
-              { resourceUri: delegatedGrantUri, webId: dataOwnerUri },
-              { parentCtx: ctx }
-            );
+            await this.actions.delete({ resourceUri: delegatedGrantUri, webId: dataOwnerUri }, { parentCtx: ctx });
           } catch (e) {
             this.logger.warn(`Could not delete delegated grant ${delegatedGrantUri}. Deleting local cache anyway.`);
           }
@@ -161,24 +171,56 @@ const DelegatedAccessGrantsSchema = {
             await ctx.call('social-agent-registrations.removeGrant', { grant: delegatedGrant });
           }
         }
+
+        if (delegatedGrant['interop:granteeType'] === 'interop:SocialAgent') {
+          const grantedBy = delegatedGrant['interop:grantedBy'];
+          const outboxUri = await ctx.call('activitypub.actor.getCollectionUri', {
+            actorUri: grantedBy,
+            predicate: 'outbox'
+          });
+          await ctx.call(
+            'activitypub.outbox.post',
+            {
+              collectionUri: outboxUri,
+              type: ACTIVITY_TYPES.DELETE,
+              object: delegatedGrantUri,
+              to: delegatedGrant['interop:grantee'],
+              transient: true
+            },
+            { meta: { webId: grantedBy } }
+          );
+        }
       }
     },
 
     generateFromAllScopeAllAuthorizations: {
       // Generate the delegated access grants from all access authorizations with `interop:All` scope
       async handler(ctx) {
-        const { grant, podOwner } = ctx.params;
+        const { grant, podWebId } = ctx.params;
 
         const authorizations = await ctx.call('access-authorizations.listScopeAll', {
-          podOwner,
+          podWebId,
           shapeTreeUri: grant['interop:registeredShapeTree']
         });
 
+        const bestGrant = authorizations.length > 0 ? await this.getBestGrant(ctx, grant, podWebId) : grant;
         for (const authorization of authorizations) {
+          // Data shared with the pod owner is only delegated to applications, not to the social agents with whom we shared this type
+          if (authorization['interop:granteeType'] !== 'interop:Application') continue;
           await ctx.call('delegated-access-grants.generateFromSingleScopeAllAuthorization', {
             authorization,
-            grant
+            grant: bestGrant
           });
+        }
+
+        // Applications registered by a member for the data registration of a group
+        const registryAuthorizations = await ctx.call('access-authorizations.listScopeAllFromRegistry', {
+          podWebId,
+          dataRegistrationUri: grant['interop:hasDataRegistration']
+        });
+        // The delegated grant is regenerated if another grant of the member is now better
+        for (const authorization of registryAuthorizations) {
+          await this.actions.generateFromAuthorization({ authorization, webId: podWebId }, { parentCtx: ctx });
         }
       }
     },
@@ -215,6 +257,16 @@ const DelegatedAccessGrantsSchema = {
           (ddg: any) => ddg['interop:dataOwner'] === grant['interop:dataOwner']
         );
 
+        const newDelegatedGrant = {
+          ...copyGrant(grant),
+          type: 'interop:DelegatedAccessGrant',
+          'interop:grantee': authorization['interop:grantee'],
+          'interop:granteeType': authorization['interop:granteeType'],
+          'interop:grantedBy': authorization['interop:grantedBy'],
+          'interop:satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
+          'interop:delegationOfGrant': getId(grant)
+        };
+
         if (delegatedGrant) {
           if (delegatedGrant['interop:delegationOfGrant'] === grant.id) {
             this.logger.info(`Access grant ${grant.id} has not changed, skipping generation of delegated grant...`);
@@ -224,16 +276,10 @@ const DelegatedAccessGrantsSchema = {
             await this.actions.remoteDelete({ delegatedGrant, skipAgentRegistration }, { parentCtx: ctx });
             deleted.push(delegatedGrant);
 
+            // The new grant may come from another role, with other access modes
             issued.push(
               await this.actions.remoteIssue(
-                {
-                  delegatedGrant: {
-                    ...copyGrant(delegatedGrant),
-                    'interop:hasDataInstance': grant['interop:hasDataInstance'],
-                    'interop:delegationOfGrant': getId(grant)
-                  },
-                  skipAgentRegistration
-                },
+                { delegatedGrant: newDelegatedGrant, skipAgentRegistration },
                 { parentCtx: ctx }
               )
             );
@@ -243,21 +289,27 @@ const DelegatedAccessGrantsSchema = {
 
           issued.push(
             await this.actions.remoteIssue(
-              {
-                delegatedGrant: {
-                  ...copyGrant(grant),
-                  type: 'interop:DelegatedAccessGrant',
-                  'interop:grantee': authorization['interop:grantee'],
-                  'interop:granteeType': authorization['interop:granteeType'],
-                  'interop:grantedBy': authorization['interop:grantedBy'],
-                  'interop:satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
-                  'interop:delegationOfGrant': getId(grant)
-                },
-                skipAgentRegistration
-              },
+              { delegatedGrant: newDelegatedGrant, skipAgentRegistration },
               { parentCtx: ctx }
             )
           );
+        }
+
+        // The authorization may have been deleted meanwhile (e.g. the app was removed), after its delegated grants were listed
+        if (
+          issued.length > 0 &&
+          !(await ctx.call('ldp.resource.exist', { resourceUri: getId(authorization), webId: 'system' }))
+        ) {
+          for (const uri of issued) {
+            await this.actions.remoteDelete(
+              {
+                delegatedGrant: { id: uri, 'interop:dataOwner': grant['interop:dataOwner'] },
+                skipAgentRegistration: true
+              },
+              { parentCtx: ctx }
+            );
+          }
+          return { issued: [], deleted };
         }
 
         return { issued, deleted };
@@ -272,7 +324,7 @@ const DelegatedAccessGrantsSchema = {
         const { authorization } = ctx.params;
         const dataOwner = authorization['interop:dataOwner'];
 
-        const grants = (await ctx.call('social-agent-registrations.getSharedGrants', { podOwner: dataOwner })).filter(
+        const grants = (await ctx.call('social-agent-registrations.getSharedGrants', { podWebId: dataOwner })).filter(
           (grant: any) => grant['interop:registeredShapeTree'] === authorization['interop:registeredShapeTree']
         );
         if (grants.length === 0) return;
@@ -344,22 +396,77 @@ const DelegatedAccessGrantsSchema = {
       async handler(ctx) {
         const { authorization } = ctx.params;
         const webId = ctx.params.webId || ctx.meta.webId;
+        // Authorization given by a member to an application, for the data registration of a group
+        // The grant received through the member's roles doesn't satisfy the application's access need
+        const isFromRegistry = authorization['interop:scopeOfAuthorization'] === 'interop:AllFromRegistry';
 
         // Find original grant (it should be stored in the user's local cache)
         const grantsContainer = await ctx.call('access-grants.list', {
           filters: {
-            'http://www.w3.org/ns/solid/interop#satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
+            ...(!isFromRegistry && {
+              'http://www.w3.org/ns/solid/interop#satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed']
+            }),
             'http://www.w3.org/ns/solid/interop#dataOwner': authorization['interop:dataOwner'],
             'http://www.w3.org/ns/solid/interop#hasDataRegistration': authorization['interop:hasDataRegistration']
           },
           webId
         });
-        const grant = grantsContainer['ldp:contains']?.[0];
-        if (!grant) throw new Error(`Could not find grant generated from authorization ${getId(authorization)}`);
+        // Several grants may have been received for the same registration
+        const grants = arrayOf(grantsContainer['ldp:contains']);
+        const includes = (a: any, b: any) => arrayOf(b).every(item => arrayOf(a).includes(item));
+        // With several roles, a member gets several grants: the app gets the one giving the most rights
+        if (isFromRegistry) grants.sort(byScopeAndRights);
+        const grant =
+          grants.find(
+            (g: any) =>
+              (authorization['interop:scopeOfAuthorization'] === 'interop:SelectedFromRegistry'
+                ? includes(g['interop:hasDataInstance'], authorization['interop:hasDataInstance'])
+                : g['interop:scopeOfGrant'] === getScopeOfGrant(authorization)) &&
+              includes(g['interop:accessMode'], authorization['interop:accessMode'])
+          ) || grants[0];
+        if (!grant) {
+          // The member may receive the grant later, when a role is given access to this data
+          if (isFromRegistry) return undefined;
+          throw new Error(`Could not find grant generated from authorization ${getId(authorization)}`);
+        }
+
+        if (isFromRegistry) {
+          const container = await this.actions.list(
+            {
+              filters: {
+                'http://www.w3.org/ns/solid/interop#grantee': authorization['interop:grantee'],
+                'http://www.w3.org/ns/solid/interop#dataOwner': authorization['interop:dataOwner'],
+                'http://www.w3.org/ns/solid/interop#hasDataRegistration': authorization['interop:hasDataRegistration']
+              },
+              webId
+            },
+            { parentCtx: ctx }
+          );
+          const existing = arrayOf(container['ldp:contains']).filter(
+            (delegatedGrant: any) => delegatedGrant['interop:scopeOfGrant'] === 'interop:AllFromRegistry'
+          );
+          if (existing.length === 1 && existing[0]['interop:delegationOfGrant'] === getId(grant)) {
+            return getId(existing[0]);
+          }
+          for (const delegatedGrant of existing) {
+            await this.actions.remoteDelete({ delegatedGrant, webId }, { parentCtx: ctx });
+          }
+        }
 
         const delegationAllowed =
           grant['interop:delegationAllowed'] &&
           (grant['interop:delegationLimit'] === undefined || grant['interop:delegationLimit'] > 1);
+
+        const accessModes = isFromRegistry
+          ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
+          : authorization['interop:accessMode'];
+        // An app authorized to modify all the data may also modify what the user created
+        const creatorAccessModes = isFromRegistry
+          ? intersectModes(
+              [...arrayOf(authorization['interop:accessMode']), ...arrayOf(authorization['interop:creatorAccessMode'])],
+              [...arrayOf(grant['interop:accessMode']), ...arrayOf(grant['interop:creatorAccessMode'])]
+            ).filter(mode => !accessModes.includes(mode))
+          : authorization['interop:creatorAccessMode'];
 
         const delegateGrantUri = await this.actions.remoteIssue(
           {
@@ -370,6 +477,14 @@ const DelegatedAccessGrantsSchema = {
               'interop:granteeType': authorization['interop:granteeType'],
               'interop:grantedBy': webId,
               'interop:delegationOfGrant': getId(grant),
+              // Only delegate what is authorized, which may be less than what the original grant gives
+              ...(authorization['interop:scopeOfAuthorization'] === 'interop:SelectedFromRegistry' && {
+                'interop:scopeOfGrant': 'interop:SelectedFromRegistry',
+                'interop:hasDataInstance': authorization['interop:hasDataInstance']
+              }),
+              'interop:accessMode': accessModes,
+              'interop:creatorAccessMode': creatorAccessModes,
+              'interop:derivedFromRoleRegistration': authorization['interop:derivedFromRoleRegistration'],
               'interop:delegationAllowed': delegationAllowed ? true : undefined,
               'interop:delegationLimit':
                 delegationAllowed && grant['interop:delegationLimit'] ? grant['interop:delegationLimit'] - 1 : undefined
@@ -424,7 +539,7 @@ const DelegatedAccessGrantsSchema = {
     getByGrant: {
       // Get the delegated access grant generated for a grantee from a access grant
       async handler(ctx) {
-        const { grantUri, grantee, podOwner } = ctx.params;
+        const { grantUri, grantee, podWebId } = ctx.params;
 
         const filteredContainer = await this.actions.list(
           {
@@ -432,7 +547,7 @@ const DelegatedAccessGrantsSchema = {
               'http://www.w3.org/ns/solid/interop#delegationOfGrant': grantUri,
               'http://www.w3.org/ns/solid/interop#grantee': grantee
             },
-            webId: podOwner
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
@@ -459,7 +574,14 @@ const DelegatedAccessGrantsSchema = {
           { parentCtx: ctx }
         );
 
-        return filteredContainer['ldp:contains']?.[0];
+        // The delegated grant has the instances of the original grant, unless the authorization selects them
+        return arrayOf(filteredContainer['ldp:contains']).find(
+          (delegatedGrant: any) =>
+            arraysEqual(delegatedGrant['interop:accessMode'], authorization['interop:accessMode']) &&
+            arraysEqual(delegatedGrant['interop:creatorAccessMode'], authorization['interop:creatorAccessMode']) &&
+            (authorization['interop:scopeOfAuthorization'] !== 'interop:SelectedFromRegistry' ||
+              arraysEqual(delegatedGrant['interop:hasDataInstance'], authorization['interop:hasDataInstance']))
+        );
       }
     },
 
@@ -491,7 +613,59 @@ const DelegatedAccessGrantsSchema = {
       }
     }
   },
+  hooks: {
+    before: {
+      async generateFromAllScopeAllAuthorizations(ctx) {
+        const { grant, podWebId } = ctx.params;
+        // Each grant received for the same data looks for the best one, then issues delegated grants
+        ctx.locals.unlock = await this.lock(
+          [podWebId, grant['interop:dataOwner'], grant['interop:hasDataRegistration']].join('|')
+        );
+      }
+    },
+    after: {
+      generateFromAllScopeAllAuthorizations(ctx, res) {
+        ctx.locals.unlock?.();
+        return res;
+      }
+    },
+    error: {
+      generateFromAllScopeAllAuthorizations(ctx, err) {
+        ctx.locals.unlock?.();
+        throw err;
+      }
+    }
+  },
   methods: {
+    async lock(key: string) {
+      if (!this.locks) this.locks = new Map();
+      const previous = this.locks.get(key) || Promise.resolve();
+      let release: () => void;
+      const released = new Promise<void>(resolve => (release = resolve));
+      const current = previous.then(() => released);
+      this.locks.set(key, current);
+      await previous;
+      return () => {
+        release();
+        if (this.locks.get(key) === current) this.locks.delete(key);
+      };
+    },
+    // Among the grants received for the same data (e.g. through several roles), the one giving the most rights
+    async getBestGrant(ctx, grant, podWebId) {
+      const container = await ctx.call('access-grants.list', {
+        filters: {
+          'http://www.w3.org/ns/solid/interop#dataOwner': grant['interop:dataOwner'],
+          'http://www.w3.org/ns/solid/interop#hasDataRegistration': grant['interop:hasDataRegistration']
+        },
+        webId: podWebId
+      });
+      const grants = arrayOf(container['ldp:contains']).filter(
+        (g: any) =>
+          g['interop:scopeOfGrant'] === grant['interop:scopeOfGrant'] &&
+          arraysEqual(g['interop:hasDataInstance'], grant['interop:hasDataInstance'])
+      );
+      return grants.sort(byRights)[0] || grant;
+    },
     async updateAgentRegistration(ctx, authorization, issuedUris, deletedGrants) {
       // The delegated grants generated from an authorization all have the same grantee and grantor
       const toGrant = (uri: string) => ({
@@ -512,14 +686,14 @@ const DelegatedAccessGrantsSchema = {
       }
     },
     async processScopeAllAuthorization({ authorization, operation }) {
-      const podOwner = authorization['interop:grantedBy'];
-      const dataset = await this.broker.call('auth.account.findDatasetByWebId', { webId: podOwner });
+      const podWebId = authorization['interop:grantedBy'];
+      const dataset = await this.broker.call('auth.account.findDatasetByWebId', { webId: podWebId });
       const action =
         operation === 'delete'
           ? 'delegated-access-grants.deleteFromScopeAllAuthorization'
           : 'delegated-access-grants.generateFromScopeAllAuthorization';
 
-      await this.broker.call(action, { authorization }, { meta: { webId: podOwner, dataset } });
+      await this.broker.call(action, { authorization }, { meta: { webId: podWebId, dataset } });
     }
   },
   queues: {

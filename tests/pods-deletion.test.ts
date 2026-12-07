@@ -59,8 +59,7 @@ describe('Delete an actor', () => {
     await expect(alice.call('management.deleteAccount', { username: 'bob' })).rejects.toThrow('Forbidden');
   });
 
-  // This test will fail, if the server does not have write access on the triplestore directory.
-  test.skip('Actor Alice is deleted (requires triplestore directory access).', async () => {
+  test('Actor Alice is deleted.', async () => {
     const username = alice['foaf:nick'];
     // Delete Alice
     await alice.call('management.deleteAccount', { username: 'alice' });
@@ -78,7 +77,7 @@ describe('Delete an actor', () => {
     expect(allAccounts.find((acc: any) => acc.username === username)).toBeFalsy();
 
     // Check if uploads are empty.
-    expect(fs.existsSync(path.join(__dirname, './uploads/', username))).toBeFalsy();
+    expect(fs.existsSync(path.join(__dirname, '../pod-provider/backend/uploads/', username))).toBeFalsy();
 
     // Check if backups are deleted.
     // expect(fs.readdirSync(path.join(CONFIG.FUSEKI_BASE, 'backups')).find(file => file.includes(username))).toBeFalsy();
@@ -89,9 +88,7 @@ describe('Delete an actor', () => {
     await expect(podProvider.call('auth.signup', actorData)).rejects.toThrow('');
   }, 80_000);
 
-  // We need to skip this test, because dataset deletion is only completed after a fuseki restart.
-  // And a fuseki restart has to be done manually.
-  test.skip('A new user alice is able to be created after tombstone is removed (requires triplestore directory access + fuseki restart).', async () => {
+  test('A new user alice is able to be created after tombstone is removed.', async () => {
     const username = alice['foaf:nick'];
 
     // Delete the dataset here because in normal situations, it is scheduled to be deleted after a delay.
@@ -108,7 +105,7 @@ describe('Delete an actor', () => {
     const { webId } = await podProvider.call('auth.signup', actorData);
 
     await expect(
-      await podProvider.call(
+      podProvider.call(
         'activitypub.actor.awaitCreateComplete',
         {
           actorUri: webId,
@@ -116,8 +113,8 @@ describe('Delete an actor', () => {
         },
         { meta: { dataset: actorData.username } }
       )
-    ).not.toThrow();
-  }, 10_000);
+    ).resolves.toBeTruthy();
+  }, 80_000);
 
   test('Actor Bob is still available', async () => {
     const username = bob['foaf:nick'];
@@ -131,7 +128,7 @@ describe('Delete an actor', () => {
     expect(account).toHaveProperty('hashedPassword');
 
     // Check, that uploads are not empty.
-    expect(fs.existsSync(path.join(__dirname, './uploads/', username))).toBeTruthy();
+    expect(fs.existsSync(path.join(__dirname, '../pod-provider/backend/uploads/', username))).toBeTruthy();
 
     // Check, that backups are not deleted.
     // expect(

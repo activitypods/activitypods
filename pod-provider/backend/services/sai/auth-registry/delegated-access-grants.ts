@@ -6,7 +6,7 @@ import AccessGrantsMixin from '../../../mixins/access-grants.ts';
 import QueueService from 'moleculer-bull';
 import { ServiceSchema } from 'moleculer';
 import * as CONFIG from '../../../config/config.ts';
-import { arraysEqual, intersectModes } from '../../../utils.ts';
+import { arraysEqual, intersectModes, createLock } from '../../../utils.ts';
 import { getScopeOfGrant } from './access-grants.ts';
 
 const scopeAllJobOptions = {
@@ -52,6 +52,9 @@ const DelegatedAccessGrantsSchema = {
     excludeFromMirror: true,
     activateTombstones: false,
     typeIndex: 'private'
+  },
+  created() {
+    this.lock = createLock();
   },
   actions: {
     remoteIssue: {
@@ -637,19 +640,6 @@ const DelegatedAccessGrantsSchema = {
     }
   },
   methods: {
-    async lock(key: string) {
-      if (!this.locks) this.locks = new Map();
-      const previous = this.locks.get(key) || Promise.resolve();
-      let release: () => void;
-      const released = new Promise<void>(resolve => (release = resolve));
-      const current = previous.then(() => released);
-      this.locks.set(key, current);
-      await previous;
-      return () => {
-        release();
-        if (this.locks.get(key) === current) this.locks.delete(key);
-      };
-    },
     // Among the grants received for the same data (e.g. through several roles), the one giving the most rights
     async getBestGrant(ctx, grant, podWebId) {
       const container = await ctx.call('access-grants.list', {

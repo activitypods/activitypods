@@ -156,3 +156,20 @@ export const intersectModes = (requestedModes: string[], grantedModes: string[])
     )
   )
 ];
+
+// Run the calls with the same key one after the other. Returns the function releasing the lock.
+export const createLock = () => {
+  const locks = new Map<string, Promise<void>>();
+  return async (key: string) => {
+    const previous = locks.get(key) || Promise.resolve();
+    let release: () => void;
+    const released = new Promise<void>(resolve => (release = resolve));
+    const current = previous.then(() => released);
+    locks.set(key, current);
+    await previous;
+    return () => {
+      release();
+      if (locks.get(key) === current) locks.delete(key);
+    };
+  };
+};

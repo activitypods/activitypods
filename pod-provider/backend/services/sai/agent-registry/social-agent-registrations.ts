@@ -8,7 +8,7 @@ import { ACTIVITY_TYPES } from '@semapps/activitypub';
 import { ServiceSchema } from 'moleculer';
 import urlJoin from 'url-join';
 import * as CONFIG from '../../../config/config.ts';
-import { expandPublicGrantee, getPublicAgentClass, PUBLIC_REGISTRATION_PREDICATES } from '../../../utils.ts';
+import { expandPublicGrantee, getPublicAgentClass, PUBLIC_REGISTRATION_PREDICATES, createLock } from '../../../utils.ts';
 
 const SocialAgentRegistrationsSchema = {
   name: 'social-agent-registrations' as const,
@@ -23,6 +23,29 @@ const SocialAgentRegistrationsSchema = {
     excludeFromMirror: true,
     activateTombstones: false,
     typeIndex: 'private'
+  },
+  created() {
+    this.lock = createLock();
+  },
+  hooks: {
+    before: {
+      async createOrUpdate(ctx) {
+        // Avoid creating several registrations for the same agent, when grants are added at the same time
+        ctx.locals.unlock = await this.lock(`${ctx.params.podWebId}|${expandPublicGrantee(ctx.params.agentUri)}`);
+      }
+    },
+    after: {
+      createOrUpdate(ctx, res) {
+        ctx.locals.unlock?.();
+        return res;
+      }
+    },
+    error: {
+      createOrUpdate(ctx, err) {
+        ctx.locals.unlock?.();
+        throw err;
+      }
+    }
   },
   actions: {
     createOrUpdate: {

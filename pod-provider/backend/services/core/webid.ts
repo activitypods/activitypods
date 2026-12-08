@@ -12,11 +12,7 @@ const Schema = {
     acceptedTypes: Object.values(FULL_ACTOR_TYPES),
     podProvider: true,
     podsContainer: true, // Will register the container but not create LDP containers on a dataset
-    newResourcesPermissions: {
-      anon: {
-        read: true
-      }
-    }
+    publicRead: true
   },
   hooks: {
     before: {

@@ -14,11 +14,7 @@ const AuthAgentSchema = {
       'interop:hasDelegationIssuanceEndpoint': urlJoin(CONFIG.BASE_URL, '.auth-agent/delegation/issue')
     },
     podProvider: true,
-    newResourcesPermissions: {
-      anon: {
-        read: true
-      }
-    }
+    publicRead: true
   },
   actions: {
     getHeaderLinks: {

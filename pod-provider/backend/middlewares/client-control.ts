@@ -1,7 +1,7 @@
 import urlJoin from 'url-join';
 // @ts-expect-error TS(2614): Module '"moleculer-web"' has no exported member 'E... Remove this comment to see the full error message
 import { Errors as E } from 'moleculer-web';
-import { arrayOf, hasType, getWebIdFromUri, getDatasetFromUri } from '@semapps/ldp';
+import { arrayOf, hasType, getWebIdFromUri } from '@semapps/ldp';
 import { FULL_ACTIVITY_TYPES, FULL_ACTOR_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
 
@@ -47,23 +47,9 @@ const getAllowedTypes = async (ctx: any, appUri: any, podWebId: any, accessModes
   return await ctx.call('jsonld.parser.expandTypes', { types });
 };
 
-// The registration may be on another Pod than the one of the request
-// The meta is shared with the caller, so the dataset must be restored
-const getRegistration = async (ctx: any, appUri: string, podWebId: string) => {
-  const { dataset } = ctx.meta;
-  try {
-    return await ctx.call(
-      'app-registrations.getForAgent',
-      { agentUri: appUri, podWebId },
-      { meta: { dataset: getDatasetFromUri(podWebId) } }
-    );
-  } finally {
-    ctx.meta.dataset = dataset;
-  }
-};
-
-const hasSpecialRight = (registration: any, right: string) =>
-  arrayOf(registration?.['apods:hasSpecialRights']).includes(right);
+// Undefined if the application is not registered on the Pod
+const getSpecialRights = async (ctx: any, appUri: string, podWebId: string): Promise<string[] | undefined> =>
+  (await ctx.call('app-registrations.getSpecialRights', { podWebId, appUri })).specialRights;
 
 // Actions called by the API gateway to authenticate the request
 const isAuthAction = (actionName: string) =>
@@ -119,7 +105,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
   };
 
   const checkSpecialRight = async (ctx: any, podWebId: string, right: string) => {
-    if (!hasSpecialRight(await getRegistration(ctx, ctx.meta.clientId, podWebId), right)) {
+    if (!(await getSpecialRights(ctx, ctx.meta.clientId, podWebId))?.includes(right)) {
       throw new E.ForbiddenError('FORBIDDEN', `The application has no permission ${right} on ${podWebId}`);
     }
   };
@@ -195,7 +181,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
       try {
         // With On-Behalf-Of, the user may not exist on this server
         const account = await ctx.call('auth.account.findByWebId', { webId: ctx.meta.webId });
-        if (!account || !(await getRegistration(ctx, ctx.meta.clientId, ctx.meta.webId))) {
+        if (!account || !(await getSpecialRights(ctx, ctx.meta.clientId, ctx.meta.webId))) {
           throw new E.ForbiddenError(
             'FORBIDDEN',
             `The application ${ctx.meta.clientId} is not registered by ${ctx.meta.webId}`
@@ -256,7 +242,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         }
 
         // Ensure the webId is a registered application
-        if (!(await ctx.call('app-registrations.isRegistered', { agentUri: appUri, podWebId }))) {
+        if (!(await getSpecialRights(ctx, appUri, podWebId))) {
           throw new E.ForbiddenError(`Only registered applications may fetch the proxy endpoint`);
         }
 
@@ -341,13 +327,13 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podWebId);
+        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
 
         // Ensure the webId is a registered application
-        if (!appRegistration)
+        if (!specialRights)
           throw new E.ForbiddenError(`Only registered applications may post to the user outbox. WebID: ${appUri}`);
 
-        if (!arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:PostOutbox')) {
+        if (!specialRights.includes('apods:PostOutbox')) {
           throw new E.ForbiddenError(`The application has no permission to post to the outbox (apods:PostOutbox)`);
         }
 
@@ -404,14 +390,14 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
           return next(ctx);
         }
 
-        const appRegistration = await getRegistration(ctx, appUri, podWebId);
+        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
 
         // Ensure the webId is a registered application
-        if (!appRegistration) {
+        if (!specialRights) {
           throw new E.ForbiddenError(`Only registered applications may handle ACL groups`);
         }
 
-        if (!arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:CreateWacGroup')) {
+        if (!specialRights.includes('apods:CreateWacGroup')) {
           throw new E.ForbiddenError(`The application has no permission to handle ACL groups (apods:CreateWacGroup)`);
         }
 
@@ -426,11 +412,11 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podWebId);
+        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
 
         // If the webId is a registered application, use the system webId to bypass WAC checks
-        if (appRegistration) {
-          if (!arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:CreateWacGroup')) {
+        if (specialRights) {
+          if (!specialRights.includes('apods:CreateWacGroup')) {
             throw new E.ForbiddenError(`The application has no permission to handle ACL groups (apods:CreateWacGroup)`);
           }
 
@@ -455,11 +441,11 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podWebId);
+        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
 
         // If the webId is a registered application, check it has the special right
-        if (appUri !== 'anon' && appUri !== 'system' && appRegistration) {
-          if (!arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:QuerySparqlEndpoint')) {
+        if (appUri !== 'anon' && appUri !== 'system' && specialRights) {
+          if (!specialRights.includes('apods:QuerySparqlEndpoint')) {
             throw new E.ForbiddenError(
               `The application has no permission to query the SPARQL endpoint (apods:QuerySparqlEndpoint)`
             );
@@ -481,17 +467,17 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const appRegistration = await getRegistration(ctx, appUri, podWebId);
+        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
 
         // If the webId is a registered application
-        if (appRegistration) {
+        if (specialRights) {
           // If the app is trying to get the outbox or inbox, use webId system to improve performances
           if (collectionUri === urlJoin(podWebId, 'outbox')) {
-            if (arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:ReadOutbox')) {
+            if (specialRights.includes('apods:ReadOutbox')) {
               ctx.params.webId = 'system';
             }
           } else if (collectionUri === urlJoin(podWebId, 'inbox')) {
-            if (arrayOf(appRegistration['apods:hasSpecialRights']).includes('apods:ReadInbox')) {
+            if (specialRights.includes('apods:ReadInbox')) {
               ctx.params.webId = 'system';
             }
           }

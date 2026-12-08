@@ -1,4 +1,4 @@
-import { ControlledContainerMixin, getId } from '@semapps/ldp';
+import { ControlledContainerMixin, arrayOf, getDatasetFromUri, getId } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import AgentRegistrationsMixin from '../../../mixins/agent-registrations.ts';
 import { arraysEqual } from '../../../utils.ts';
@@ -15,6 +15,25 @@ const AppRegistrationsSchema = {
     typeIndex: 'private'
   },
   actions: {
+    getSpecialRights: {
+      // Returns undefined in specialRights if the application is not registered
+      cache: { keys: ['podWebId', 'appUri'] },
+      async handler(ctx) {
+        const { podWebId, appUri } = ctx.params;
+        // The registration may be on another Pod than the one of the request
+        // The meta is shared with the caller, so its dataset must be restored
+        const { dataset } = ctx.meta;
+        try {
+          const registration = await this.actions.getForAgent(
+            { agentUri: appUri, podWebId },
+            { parentCtx: ctx, meta: { dataset: getDatasetFromUri(podWebId) } }
+          );
+          return { specialRights: registration ? arrayOf(registration['apods:hasSpecialRights']) : undefined };
+        } finally {
+          ctx.meta.dataset = dataset;
+        }
+      }
+    },
     createOrUpdate: {
       async handler(ctx) {
         const { agentUri, podWebId, specialRightsUris } = ctx.params;
@@ -59,6 +78,11 @@ const AppRegistrationsSchema = {
       }
     }
   },
+  methods: {
+    async cleanSpecialRightsCache() {
+      if (this.broker.cacher) await this.broker.cacher.clean(`${this.name}.getSpecialRights:**`);
+    }
+  },
   hooks: {
     after: {
       async post(ctx, res) {
@@ -70,7 +94,7 @@ const AppRegistrationsSchema = {
         // - Known when the app must be upgraded by comparing the dc:modified predicate
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
         await ctx.call('applications.attach', { resourceUri: appUri, webId });
-        await ctx.call('special-rights.authorizer.invalidate');
+        await this.cleanSpecialRightsCache();
 
         return res;
       },
@@ -79,7 +103,7 @@ const AppRegistrationsSchema = {
         const appUri = ctx.params.resource['interop:registeredAgent'];
         const webId = ctx.params.resource['interop:registeredBy'];
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
-        await ctx.call('special-rights.authorizer.invalidate');
+        await this.cleanSpecialRightsCache();
 
         return res;
       },
@@ -91,7 +115,7 @@ const AppRegistrationsSchema = {
         const appUri = appRegistration['interop:registeredAgent'];
         const webId = appRegistration['interop:registeredBy'];
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
-        await ctx.call('special-rights.authorizer.invalidate');
+        await this.cleanSpecialRightsCache();
 
         return res;
       },
@@ -99,7 +123,7 @@ const AppRegistrationsSchema = {
         // Delete Application resource kept in cache
         const appUri = res.oldData['interop:registeredAgent'];
         await ctx.call('applications.delete', { resourceUri: appUri });
-        await ctx.call('special-rights.authorizer.invalidate');
+        await this.cleanSpecialRightsCache();
 
         return res;
       }

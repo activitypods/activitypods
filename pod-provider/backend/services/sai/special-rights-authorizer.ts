@@ -1,4 +1,4 @@
-import { arrayOf, getDatasetFromUri, getWebIdFromUri, isValidIri } from '@semapps/ldp';
+import { getWebIdFromUri, isValidIri } from '@semapps/ldp';
 import { ServiceSchema } from 'moleculer';
 
 const READ = ['acl:Read'];
@@ -26,11 +26,8 @@ const SpecialRightsAuthorizerSchema = {
         const podWebId = getWebIdFromUri(uri);
         if (!podWebId || webId === podWebId) return undefined;
 
-        const { registered, specialRights } = await this.actions.getSpecialRights(
-          { podWebId, appUri: webId },
-          { parentCtx: ctx }
-        );
-        if (!registered) return undefined;
+        const { specialRights } = await ctx.call('app-registrations.getSpecialRights', { podWebId, appUri: webId });
+        if (!specialRights) return undefined;
 
         // Some callers don't know if the URI is a container
         const { name: containerName } = await ctx.call('ldp.registry.getByUri', { containerUri: uri });
@@ -41,33 +38,6 @@ const SpecialRightsAuthorizerSchema = {
         const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
 
         return this.getResourceModes(name, specialRights).includes(mode) || undefined;
-      }
-    },
-    getSpecialRights: {
-      visibility: 'private',
-      cache: { keys: ['podWebId', 'appUri'] },
-      async handler(ctx) {
-        const { podWebId, appUri } = ctx.params;
-        // The meta is shared with the caller, so its dataset must be restored
-        const { dataset } = ctx.meta;
-        try {
-          const registration = await ctx.call(
-            'app-registrations.getForAgent',
-            { agentUri: appUri, podWebId },
-            { meta: { dataset: getDatasetFromUri(podWebId) } }
-          );
-          return {
-            registered: !!registration,
-            specialRights: arrayOf(registration?.['apods:hasSpecialRights'])
-          };
-        } finally {
-          ctx.meta.dataset = dataset;
-        }
-      }
-    },
-    invalidate: {
-      async handler() {
-        if (this.broker.cacher) await this.broker.cacher.clean(`${this.name}.getSpecialRights:**`);
       }
     }
   },

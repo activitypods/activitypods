@@ -247,11 +247,19 @@ const SaiAuthorizerSchema = {
       const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
       if (!AGENT_PREDICATES[name]) return undefined;
 
-      const resource = await ctx.call('ldp.resource.get', {
-        resourceUri: uri,
-        accept: MIME_TYPES.JSON,
-        webId: 'system'
-      });
+      // Read in the dataset of the resource, otherwise it is considered as remote
+      // The meta is shared with the caller, so its dataset must be restored
+      const { dataset } = ctx.meta;
+      let resource;
+      try {
+        resource = await ctx.call(
+          'ldp.resource.get',
+          { resourceUri: uri, accept: MIME_TYPES.JSON, webId: 'system' },
+          { meta: { dataset: getDatasetFromUri(uri) } }
+        );
+      } finally {
+        ctx.meta.dataset = dataset;
+      }
       if (name === 'delegated-access-grants' && resource['interop:grantedBy'] === webId) {
         return ['acl:Read', 'acl:Write', 'acl:Delete'].includes(mode);
       }

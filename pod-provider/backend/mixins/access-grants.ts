@@ -1,7 +1,6 @@
 import { arrayOf, getId, getType } from '@semapps/ldp';
 import { ACTIVITY_TYPES, ActivitiesHandlerMixin, matchActivity } from '@semapps/activitypub';
 import { ServiceSchema } from 'moleculer';
-import { getPublicAgentClass } from '../utils.ts';
 
 /**
  * Mixin used by the AccessGrantsService and DelegatedAccessGrantsService
@@ -13,31 +12,6 @@ const AccessGrantsMixin = {
     after: {
       async create(ctx, res) {
         const grant = res.newData;
-
-        // The grantee must be able to read the grant
-        const publicAgentClass = getPublicAgentClass(grant['interop:grantee']);
-        await ctx.call('webacl.resource.addRights', {
-          resourceUri: getId(grant),
-          additionalRights: publicAgentClass
-            ? { [publicAgentClass]: { read: true } }
-            : { user: { uri: grant['interop:grantee'], read: true } },
-          webId: 'system'
-        });
-
-        // The granter must be able to read and delete the grant
-        if (getType(grant) === 'interop:DelegatedAccessGrant') {
-          await ctx.call('webacl.resource.addRights', {
-            resourceUri: getId(grant),
-            additionalRights: {
-              user: {
-                uri: grant['interop:grantedBy'],
-                read: true,
-                write: true
-              }
-            },
-            webId: 'system'
-          });
-        }
 
         // Attach grant to agent registrations, unless it is a delegated grant (will be done by the issuer)
         if (getType(grant) === 'interop:AccessGrant') {

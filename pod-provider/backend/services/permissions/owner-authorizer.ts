@@ -1,4 +1,4 @@
-import { getWebIdFromUri, isValidIri } from '@semapps/ldp';
+import { getDatasetFromUri, getWebIdFromUri, isValidIri } from '@semapps/ldp';
 import { ServiceSchema } from 'moleculer';
 
 /**
@@ -25,7 +25,17 @@ const OwnerAuthorizerSchema = {
         if (webId === podWebId) return true;
 
         if (await this.actions.isGroup({ podWebId }, { parentCtx: ctx })) {
-          return await ctx.call('role-registrations.hasRole', { groupWebId: podWebId, agentUri: webId, role: 'owner' });
+          // The meta is shared with the caller, so its dataset must be restored
+          const { dataset } = ctx.meta;
+          try {
+            return await ctx.call(
+              'role-registrations.hasRole',
+              { groupWebId: podWebId, agentUri: webId, role: 'owner' },
+              { meta: { dataset: getDatasetFromUri(podWebId) } }
+            );
+          } finally {
+            ctx.meta.dataset = dataset;
+          }
         }
 
         return undefined;

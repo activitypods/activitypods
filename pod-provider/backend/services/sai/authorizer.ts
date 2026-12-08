@@ -1,7 +1,7 @@
 import { arrayOf, getWebIdFromUri, getDatasetFromUri, isValidIri, hasType, cleanCacheByUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
-import { GRANTED_MODES } from '../../utils.ts';
+import { GRANTED_MODES, getPublicAgentClass } from '../../utils.ts';
 
 const PUBLIC_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
 const AUTHENTICATED_AGENT = 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent';
@@ -11,6 +11,14 @@ const INTEROP = 'http://www.w3.org/ns/solid/interop#';
 
 type Grant = { allFromRegistry: boolean; instances: string[]; modes: string[]; creatorModes: string[] };
 
+// The agent who can read the resources of these containers
+const AGENT_PREDICATES: Record<string, string> = {
+  'access-grants': 'interop:grantee',
+  'delegated-access-grants': 'interop:grantee',
+  'social-agent-registrations': 'interop:registeredAgent',
+  'app-registrations': 'interop:registeredAgent'
+};
+
 /**
  * Give the rights of the access grants and delegated access grants stored on the Pod
  * The grants are not mapped to WAC permissions anymore (only older grants still have WAC rules)
@@ -18,7 +26,7 @@ type Grant = { allFromRegistry: boolean; instances: string[]; modes: string[]; c
  */
 const SaiAuthorizerSchema = {
   name: 'sai.authorizer' as const,
-  dependencies: ['permissions', 'data-registrations'],
+  dependencies: ['permissions', 'data-registrations', 'ldp.registry'],
   async started() {
     await this.broker.call('permissions.addAuthorizer', { actionName: `${this.name}.hasPermission`, priority: 20 });
   },
@@ -33,6 +41,11 @@ const SaiAuthorizerSchema = {
         const baseUrl = await ctx.call('ldp.getBaseUrl');
         if (!uri.startsWith(baseUrl)) return undefined;
         if (webId !== 'anon' && !isValidIri(webId)) return undefined;
+
+        if (type === 'resource') {
+          const registryAccess = await this.hasRegistryAccess(ctx, uri, mode, webId);
+          if (registryAccess !== undefined) return registryAccess;
+        }
 
         const { dataRegistrationUri, isDataRegistration } = await ctx.call('sai.authorizer.getDataRegistration', {
           uri
@@ -226,6 +239,30 @@ const SaiAuthorizerSchema = {
     }
   },
   methods: {
+    // The grants are readable by their grantee and the registrations by their registered agent
+    // The granter of a delegated grant can also delete it
+    async hasRegistryAccess(ctx, uri: string, mode: string, webId: string): Promise<boolean | undefined> {
+      const containerUri = await ctx.call('ldp.registry.getContainerUri', { resourceUri: uri });
+      if (!containerUri) return undefined;
+      const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
+      if (!AGENT_PREDICATES[name]) return undefined;
+
+      const resource = await ctx.call('ldp.resource.get', {
+        resourceUri: uri,
+        accept: MIME_TYPES.JSON,
+        webId: 'system'
+      });
+      if (name === 'delegated-access-grants' && resource['interop:grantedBy'] === webId) {
+        return ['acl:Read', 'acl:Write', 'acl:Delete'].includes(mode);
+      }
+
+      if (mode !== 'acl:Read') return false;
+      const agentUri = resource[AGENT_PREDICATES[name]];
+      const publicAgentClass = getPublicAgentClass(agentUri);
+      if (publicAgentClass === 'anon') return true;
+      if (publicAgentClass === 'anyUser') return webId !== 'anon';
+      return agentUri === webId;
+    },
     async cleanByUri(actionName, uri) {
       if (this.broker.cacher && uri) await cleanCacheByUri(this.broker.cacher, `${this.name}.${actionName}`, uri);
     },

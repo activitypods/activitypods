@@ -5,11 +5,6 @@ module.exports = {
   mixins: [ControlledContainerMixin],
   settings: {
     acceptedTypes: ['interop:DataGrant'],
-    newResourcesPermissions: {
-      anon: {
-        read: true
-      }
-    },
     excludeFromMirror: true,
     activateTombstones: false,
     typeIndex: 'private'

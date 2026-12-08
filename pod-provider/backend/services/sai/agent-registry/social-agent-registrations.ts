@@ -15,11 +15,6 @@ const SocialAgentRegistrationsSchema = {
   mixins: [ControlledContainerMixin, AgentRegistrationsMixin, ActivitiesHandlerMixin],
   settings: {
     acceptedTypes: ['interop:SocialAgentRegistration'],
-    newResourcesPermissions: {
-      anon: {
-        read: true
-      }
-    },
     excludeFromMirror: true,
     activateTombstones: false,
     typeIndex: 'private'

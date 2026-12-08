@@ -10,11 +10,6 @@ const AppRegistrationsSchema = {
   mixins: [ControlledContainerMixin, AgentRegistrationsMixin],
   settings: {
     acceptedTypes: ['interop:ApplicationRegistration'],
-    newResourcesPermissions: {
-      anon: {
-        read: true
-      }
-    },
     excludeFromMirror: true,
     activateTombstones: false,
     typeIndex: 'private'
@@ -90,7 +85,7 @@ const AppRegistrationsSchema = {
         const { resourceUri } = res;
 
         // Update the Application resource kept in cache
-        const appRegistration = await this.actions.get({ resourceUri }, { parentCtx: ctx });
+        const appRegistration = await this.actions.get({ resourceUri, webId: 'system' }, { parentCtx: ctx });
         const appUri = appRegistration['interop:registeredAgent'];
         const webId = appRegistration['interop:registeredBy'];
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });

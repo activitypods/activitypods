@@ -329,7 +329,14 @@ describe('Test the authorization endpoint', () => {
     await expect(hasRights({ id: 'anon' }, groupEvent2Uri, { read: true })).resolves.toMatchObject({ read: false });
 
     const group: any = await fetchAnonymously(groupWebId);
-    const registration: any = await fetchAnonymously(group['interop:hasConnectedAgentRegistration']);
+    const registrationUri = group['interop:hasConnectedAgentRegistration'];
+    await expect(hasRights(craig, registrationUri, { read: true })).resolves.toMatchObject({ read: true });
+    await expect(hasRights({ id: 'anon' }, registrationUri, { read: true })).resolves.toMatchObject({ read: false });
+    const registration: any = await podProvider.call(
+      'ldp.resource.get',
+      { resourceUri: registrationUri, accept: MIME_TYPES.JSON },
+      { meta: { webId: craig.id } }
+    );
     const [grantUri] = arrayOf(registration['interop:hasAccessGrant']);
     await expect(hasRights(craig, grantUri, { read: true })).resolves.toMatchObject({ read: true });
     await expect(hasRights({ id: 'anon' }, grantUri, { read: true })).resolves.toMatchObject({ read: false });

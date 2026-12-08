@@ -1,6 +1,7 @@
 import urlJoin from 'url-join';
 import waitForExpect from 'wait-for-expect';
 import { connectPodProvider, clearAllData } from './initialize.ts';
+import { hasPermissions } from './utils.ts';
 jest.setTimeout(80000);
 
 describe('Test groups creation', () => {
@@ -68,11 +69,7 @@ describe('Test groups creation', () => {
 
   test('Alice has full rights on the group storage', async () => {
     await expect(
-      podProvider.call('webacl.resource.hasRights', {
-        resourceUri: group['pim:storage'],
-        rights: { read: true, write: true, control: true },
-        webId: alice.id
-      })
+      hasPermissions(podProvider, group['pim:storage'], { read: true, write: true, control: true }, alice.id)
     ).resolves.toMatchObject({ read: true, write: true, control: true });
   });
 });

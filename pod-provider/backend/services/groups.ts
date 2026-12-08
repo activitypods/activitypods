@@ -146,7 +146,7 @@ const GroupsService = {
           '@type': GROUP_TYPES[type]
         });
 
-        await this.setOwnerRights(ctx, groupWebId, ownerWebId, true);
+        await this.setOwnerClaim(ctx, groupWebId, ownerWebId, true);
 
         await ctx.call('role-registrations.initializeForGroup', { groupWebId, ownerWebId });
         await this.getCollection(ctx, groupWebId, this.settings.pendingInvitationsCollectionOptions);
@@ -373,7 +373,7 @@ const GroupsService = {
           return;
 
         await ctx.call('role-registrations.addMember', { roleRegistrationUri, agentUri: memberUri });
-        if (role === 'owner') await this.setOwnerRights(ctx, groupWebId, memberUri, true);
+        if (role === 'owner') await this.setOwnerClaim(ctx, groupWebId, memberUri, true);
       }
     },
 
@@ -594,7 +594,7 @@ const GroupsService = {
             return;
           }
           await ctx.call('role-registrations.removeMember', { roleRegistrationUri: ownersUri, agentUri: memberUri });
-          await this.setOwnerRights(ctx, groupWebId, memberUri, false);
+          await this.setOwnerClaim(ctx, groupWebId, memberUri, false);
         }
 
         await this.removeFromGroup(ctx, groupWebId, memberUri);
@@ -898,25 +898,14 @@ const GroupsService = {
       if (ownersUris.length === 1) throw403('The last owner of a group cannot be removed');
 
       await ctx.call('role-registrations.removeMember', { roleRegistrationUri, agentUri: ownerWebId });
-      await this.setOwnerRights(ctx, groupWebId, ownerWebId, false);
+      await this.setOwnerClaim(ctx, groupWebId, ownerWebId, false);
     },
-    async setOwnerRights(ctx, groupWebId, ownerWebId, granted) {
-      const storageUrl = await ctx.call('solid-storage.getUrl', { webId: groupWebId });
-      const fullRights = { uri: ownerWebId, read: true, write: true, control: true };
-      const action = granted ? 'webacl.resource.addRights' : 'webacl.resource.removeRights';
-      const key = granted ? 'additionalRights' : 'rights';
-
-      await ctx.call(action, { resourceUri: groupWebId, [key]: { user: fullRights }, webId: 'system' });
-      await ctx.call(action, {
-        resourceUri: storageUrl,
-        [key]: { user: fullRights, default: { user: fullRights } },
-        webId: 'system'
-      });
-
+    // The rights of the owners are given by the owner.authorizer
+    async setOwnerClaim(ctx, groupWebId, ownerWebId, claimed) {
       const account = await ctx.call('auth.account.findByWebId', { webId: ownerWebId });
       if (account) {
         await ctx.call(
-          granted ? 'groups.claim' : 'groups.undoClaim',
+          claimed ? 'groups.claim' : 'groups.undoClaim',
           { username: account.username, groupWebId },
           { meta: { webId: 'system', clientId: undefined } }
         );

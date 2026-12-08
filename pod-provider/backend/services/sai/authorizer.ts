@@ -19,6 +19,9 @@ const AGENT_PREDICATES: Record<string, string> = {
   'app-registrations': 'interop:registeredAgent'
 };
 
+// The registries that can be read by the roles with the ManageAccess right
+const ADMIN_REGISTRIES = ['registry-set', 'data-registry', 'auth-registry', 'access-authorizations'];
+
 /**
  * Give the rights of the access grants and delegated access grants stored on the Pod
  * The grants are not mapped to WAC permissions anymore (only older grants still have WAC rules)
@@ -26,7 +29,7 @@ const AGENT_PREDICATES: Record<string, string> = {
  */
 const SaiAuthorizerSchema = {
   name: 'sai.authorizer' as const,
-  dependencies: ['permissions', 'data-registrations', 'ldp.registry'],
+  dependencies: ['permissions', 'data-registrations', 'ldp.registry', 'auth.account', 'role-registrations'],
   async started() {
     await this.broker.call('permissions.addAuthorizer', { actionName: `${this.name}.hasPermission`, priority: 20 });
   },
@@ -42,10 +45,8 @@ const SaiAuthorizerSchema = {
         if (!uri.startsWith(baseUrl)) return undefined;
         if (webId !== 'anon' && !isValidIri(webId)) return undefined;
 
-        if (type === 'resource') {
-          const registryAccess = await this.hasRegistryAccess(ctx, uri, mode, webId);
-          if (registryAccess !== undefined) return registryAccess;
-        }
+        const registryAccess = await this.hasRegistryAccess(ctx, uri, type, mode, webId);
+        if (registryAccess !== undefined) return registryAccess;
 
         const { dataRegistrationUri, isDataRegistration } = await ctx.call('sai.authorizer.getDataRegistration', {
           uri
@@ -241,11 +242,16 @@ const SaiAuthorizerSchema = {
   methods: {
     // The grants are readable by their grantee and the registrations by their registered agent
     // The granter of a delegated grant can also delete it
-    async hasRegistryAccess(ctx, uri: string, mode: string, webId: string): Promise<boolean | undefined> {
-      const containerUri = await ctx.call('ldp.registry.getContainerUri', { resourceUri: uri });
+    async hasRegistryAccess(ctx, uri: string, type: string, mode: string, webId: string) {
+      const containerUri =
+        type === 'container' ? uri : await ctx.call('ldp.registry.getContainerUri', { resourceUri: uri });
       if (!containerUri) return undefined;
       const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
-      if (!AGENT_PREDICATES[name]) return undefined;
+
+      if (ADMIN_REGISTRIES.includes(name)) {
+        return mode === 'acl:Read' && webId !== 'anon' && (await this.canManageAccess(ctx, uri, webId));
+      }
+      if (type !== 'resource' || !AGENT_PREDICATES[name]) return undefined;
 
       // Read in the dataset of the resource, otherwise it is considered as remote
       // The meta is shared with the caller, so its dataset must be restored
@@ -270,6 +276,22 @@ const SaiAuthorizerSchema = {
       if (publicAgentClass === 'anon') return true;
       if (publicAgentClass === 'anyUser') return webId !== 'anon';
       return agentUri === webId;
+    },
+    async canManageAccess(ctx, uri: string, webId: string): Promise<boolean> {
+      const podWebId = getWebIdFromUri(uri);
+      const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
+      if (!account?.group) return false;
+      // The meta is shared with the caller, so its dataset must be restored
+      const { dataset } = ctx.meta;
+      try {
+        return await ctx.call(
+          'role-registrations.hasSpecialRight',
+          { groupWebId: podWebId, agentUri: webId, right: 'interop:ManageAccess' },
+          { meta: { dataset: getDatasetFromUri(podWebId) } }
+        );
+      } finally {
+        ctx.meta.dataset = dataset;
+      }
     },
     async cleanByUri(actionName, uri) {
       if (this.broker.cacher && uri) await cleanCacheByUri(this.broker.cacher, `${this.name}.${actionName}`, uri);

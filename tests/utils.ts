@@ -134,14 +134,20 @@ const RIGHTS_MODES: Record<string, string> = {
 };
 
 // Same result as webacl.resource.hasRights, but through all the authorizers
-const hasPermissions = async (broker: any, resourceUri: string, rights: Record<string, boolean>, webId: string) =>
+const hasPermissions = async (
+  broker: any,
+  resourceUri: string,
+  rights: Record<string, boolean>,
+  webId: string,
+  type = 'resource'
+) =>
   Object.fromEntries(
     await Promise.all(
       Object.keys(rights)
         .filter(right => rights[right])
         .map(async right => [
           right,
-          await broker.call('permissions.has', { uri: resourceUri, mode: RIGHTS_MODES[right], webId })
+          await broker.call('permissions.has', { uri: resourceUri, type, mode: RIGHTS_MODES[right], webId })
         ])
     )
   );

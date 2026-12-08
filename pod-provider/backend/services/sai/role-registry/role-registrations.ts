@@ -174,12 +174,6 @@ const RoleRegistrationsSchema = {
 
         await ctx.call('role-registry.remove', { podWebId: groupWebId, roleRegistrationUri: resourceUri });
         await this.actions.delete({ resourceUri, webId: 'system' }, { parentCtx: ctx });
-
-        await ctx.call(
-          'webacl.group.delete',
-          { groupUri: await this.getWacGroupUri(ctx, groupWebId, resourceUri), webId: 'system' },
-          { meta: { dataset: getDatasetFromUri(groupWebId) } }
-        );
         await this.syncAccess(ctx, groupWebId);
       }
     },
@@ -207,46 +201,6 @@ const RoleRegistrationsSchema = {
         const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
         const effectiveMembers = this.getEffectiveMembers(roles);
         return Object.fromEntries([...effectiveMembers].map(([roleUri, members]) => [roleUri, [...members]]));
-      }
-    },
-
-    getWacGroupUri: {
-      async handler(ctx) {
-        const { groupWebId, roleRegistrationUri } = ctx.params;
-        return this.getWacGroupUri(ctx, groupWebId, roleRegistrationUri);
-      }
-    },
-
-    syncWacGroups: {
-      // Each role has a WAC group with its effective members, used to give rights to the role
-      async handler(ctx) {
-        const { groupWebId } = ctx.params;
-        const meta = { dataset: getDatasetFromUri(groupWebId) };
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
-        const effectiveMembers = this.getEffectiveMembers(roles);
-
-        for (const role of roles) {
-          const groupUri = await this.getWacGroupUri(ctx, groupWebId, getId(role));
-          let currentMembers: string[] = [];
-
-          if (await ctx.call('webacl.group.exist', { groupUri, webId: 'system' }, { meta })) {
-            currentMembers = await ctx.call('webacl.group.getMembers', { groupUri, webId: 'system' }, { meta });
-          } else {
-            await ctx.call('webacl.group.create', { groupUri, webId: groupWebId }, { meta });
-          }
-
-          const members = effectiveMembers.get(getId(role))!;
-          for (const memberUri of members) {
-            if (!currentMembers.includes(memberUri)) {
-              await ctx.call('webacl.group.addMember', { groupUri, memberUri, webId: 'system' }, { meta });
-            }
-          }
-          for (const memberUri of currentMembers) {
-            if (!members.has(memberUri)) {
-              await ctx.call('webacl.group.removeMember', { groupUri, memberUri, webId: 'system' }, { meta });
-            }
-          }
-        }
       }
     },
 
@@ -331,38 +285,16 @@ const RoleRegistrationsSchema = {
   },
   methods: {
     async syncAccess(ctx, groupWebId) {
-      await this.actions.syncWacGroups({ groupWebId }, { parentCtx: ctx });
       await ctx.call('role-access.syncGrants', { groupWebId });
     },
     canManageAccess(role) {
       return arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageAccess');
     },
-    getAdminRights(groupUri: string, withDefault: boolean) {
-      const rights = { group: { uri: groupUri, read: true } };
-      return withDefault ? { ...rights, default: rights } : rights;
-    },
-    // The roles with the ManageAccess right can read the registries and have full access to the data of the group
+    // The roles with the ManageAccess right have full access to the data of the group
+    // They can also read the registries (see the sai.authorizer)
     async setAdminRights(ctx, groupWebId: string, roleRegistrationUri: string, granted: boolean) {
-      const groupUri = await this.getWacGroupUri(ctx, groupWebId, roleRegistrationUri);
-
-      const registriesUris = [];
-      for (const service of ['registry-set', 'data-registry', 'auth-registry'] as const) {
-        registriesUris.push(await ctx.call(`${service}.waitForResourceCreation`, { webId: groupWebId }));
-      }
-      const authorizationsUri = await ctx.call('access-authorizations.getContainerUri', { webId: groupWebId });
-      await ctx.call('access-authorizations.waitForContainerCreation', { containerUri: authorizationsUri });
-      const dataRegistry = await ctx.call('data-registry.get', { resourceUri: registriesUris[1], webId: 'system' });
-
-      const resources = [...registriesUris.map(uri => [uri, false]), [authorizationsUri, true]];
-      for (const [resourceUri, withDefault] of resources) {
-        const rights = this.getAdminRights(groupUri, withDefault);
-        await ctx.call(granted ? 'webacl.resource.addRights' : 'webacl.resource.removeRights', {
-          resourceUri,
-          [granted ? 'additionalRights' : 'rights']: rights,
-          webId: 'system'
-        });
-      }
-
+      const dataRegistryUri = await ctx.call('data-registry.waitForResourceCreation', { webId: groupWebId });
+      const dataRegistry = await ctx.call('data-registry.get', { resourceUri: dataRegistryUri, webId: 'system' });
       for (const dataRegistrationUri of arrayOf(dataRegistry['interop:hasDataRegistration'])) {
         await this.setAdminAccess(ctx, groupWebId, roleRegistrationUri, dataRegistrationUri, granted);
       }
@@ -385,11 +317,6 @@ const RoleRegistrationsSchema = {
       } else {
         await ctx.call('access-authorizations.removeForShapeTree', params, opts);
       }
-    },
-    async getWacGroupUri(ctx, groupWebId, roleRegistrationUri) {
-      return await ctx.call('webacl.group.getUri', {
-        groupSlug: `${new URL(groupWebId).pathname}/roles/${getSlugFromUri(roleRegistrationUri)}`
-      });
     },
     getEffectiveMembers(roles: any[]) {
       const members = new Map<string, Set<string>>(

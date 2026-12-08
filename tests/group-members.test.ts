@@ -2,7 +2,7 @@ import urlJoin from 'url-join';
 import waitForExpect from 'wait-for-expect';
 import fetch from 'node-fetch';
 import { connectPodProvider, clearAllData } from './initialize.ts';
-import { arrayOf, fetchMails } from './utils.ts';
+import { arrayOf, fetchMails, hasPermissions } from './utils.ts';
 jest.setTimeout(100000);
 
 describe('Test groups members handling', () => {
@@ -335,11 +335,7 @@ describe('Test groups members handling', () => {
     });
     await expect(call(bob, 'groups.list', {})).resolves.toEqual([groupWebId]);
     await expect(
-      podProvider.call('webacl.resource.hasRights', {
-        resourceUri: urlJoin(groupWebId, 'data'),
-        rights: { write: true },
-        webId: bob.id
-      })
+      hasPermissions(podProvider, urlJoin(groupWebId, 'data'), { write: true }, bob.id)
     ).resolves.toMatchObject({ write: true });
 
     await call(bob, 'groups.addMember', { username: 'acme', memberUri: craig.id });
@@ -382,11 +378,7 @@ describe('Test groups members handling', () => {
     expect(arrayOf(owner['interop:hasMember'])).toEqual([bob.id]);
     await expect(call(alice, 'groups.list', {})).resolves.toEqual([]);
     await expect(
-      podProvider.call('webacl.resource.hasRights', {
-        resourceUri: urlJoin(groupWebId, 'data'),
-        rights: { write: true },
-        webId: alice.id
-      })
+      hasPermissions(podProvider, urlJoin(groupWebId, 'data'), { write: true }, alice.id)
     ).resolves.toMatchObject({ write: false });
 
     await expect(

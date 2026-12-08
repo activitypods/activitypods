@@ -23,7 +23,9 @@ describe('Test app installation', () => {
     optionalAccessNeedGroup: any,
     requiredAccessGrant: any,
     optionalAccessGrant,
-    appRegistrationUri: any;
+    appRegistrationUri: any,
+    activityUri: string,
+    filesContainerUri: string;
 
   beforeAll(async () => {
     await clearAllData();
@@ -126,8 +128,8 @@ describe('Test app installation', () => {
         optionalAccessNeedGroup['interop:hasAccessNeed']
       ],
       acceptedSpecialRights: [
-        requiredAccessNeedGroup['apods:hasSpecialRights'],
-        optionalAccessNeedGroup['apods:hasSpecialRights']
+        ...arrayOf(requiredAccessNeedGroup['apods:hasSpecialRights']),
+        ...arrayOf(optionalAccessNeedGroup['apods:hasSpecialRights'])
       ]
     });
 
@@ -306,6 +308,23 @@ describe('Test app installation', () => {
     ).resolves.toEqual({ read: true, append: true, write: false, control: false });
   });
 
+  test('Special rights give access to the activities, the WebID and the files', async () => {
+    // An activity not addressed to the app
+    activityUri = getId(
+      await alice.call('activitypub.outbox.post', { collectionUri: alice.outbox, type: 'Note', content: 'Hello' })
+    );
+    filesContainerUri = await podProvider.call('files.getContainerUri', { webId: alice.id });
+
+    await expect(hasPermissions(podProvider, activityUri, { read: true, write: true }, APP_URI)).resolves.toEqual({
+      read: true,
+      write: false
+    });
+    await expect(hasPermissions(podProvider, alice.id, { write: true }, APP_URI)).resolves.toEqual({ write: true });
+    await expect(hasPermissions(podProvider, filesContainerUri, { append: true }, APP_URI)).resolves.toEqual({
+      append: true
+    });
+  });
+
   test('Types are correctly registered in the TypeIndex', async () => {
     const typeIndex = await alice.call('type-indexes.get', {
       resourceUri: alice['solid:publicTypeIndex'],
@@ -406,6 +425,11 @@ describe('Test app installation', () => {
     await expect(
       hasPermissions(podProvider, eventsContainerUri, { read: true, write: true }, APP_URI)
     ).resolves.toEqual({ read: false, write: false });
+    await expect(hasPermissions(podProvider, activityUri, { read: true }, APP_URI)).resolves.toEqual({ read: false });
+    await expect(hasPermissions(podProvider, alice.id, { write: true }, APP_URI)).resolves.toEqual({ write: false });
+    await expect(hasPermissions(podProvider, filesContainerUri, { append: true }, APP_URI)).resolves.toEqual({
+      append: false
+    });
   });
 
   test('Types are still registered in the TypeIndex', async () => {

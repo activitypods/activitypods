@@ -70,6 +70,7 @@ const AppRegistrationsSchema = {
         // - Known when the app must be upgraded by comparing the dc:modified predicate
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
         await ctx.call('applications.attach', { resourceUri: appUri, webId });
+        await ctx.call('special-rights.authorizer.invalidate');
 
         return res;
       },
@@ -78,6 +79,7 @@ const AppRegistrationsSchema = {
         const appUri = ctx.params.resource['interop:registeredAgent'];
         const webId = ctx.params.resource['interop:registeredBy'];
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
+        await ctx.call('special-rights.authorizer.invalidate');
 
         return res;
       },
@@ -89,6 +91,7 @@ const AppRegistrationsSchema = {
         const appUri = appRegistration['interop:registeredAgent'];
         const webId = appRegistration['interop:registeredBy'];
         await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
+        await ctx.call('special-rights.authorizer.invalidate');
 
         return res;
       },
@@ -96,6 +99,7 @@ const AppRegistrationsSchema = {
         // Delete Application resource kept in cache
         const appUri = res.oldData['interop:registeredAgent'];
         await ctx.call('applications.delete', { resourceUri: appUri });
+        await ctx.call('special-rights.authorizer.invalidate');
 
         return res;
       }

@@ -16,7 +16,7 @@ const RoleRegistrationsSchema = {
     activateTombstones: false,
     typeIndex: 'private'
   },
-  dependencies: ['role-registry'],
+  dependencies: ['role-registry', 'auth.account'],
   actions: {
     initializeForGroup: {
       async handler(ctx) {
@@ -213,10 +213,20 @@ const RoleRegistrationsSchema = {
       }
     },
 
+    isGroup: {
+      cache: { keys: ['podWebId'] },
+      async handler(ctx) {
+        const account = await ctx.call('auth.account.findByWebId', { webId: ctx.params.podWebId });
+        return !!account?.group;
+      }
+    },
+
     listForGroup: {
       async handler(ctx) {
         const { groupWebId } = ctx.params;
-        const container = await this.actions.list({ webId: groupWebId }, { parentCtx: ctx });
+        const containerUri = await this.actions.getContainerUri({ webId: groupWebId }, { parentCtx: ctx });
+        // Read as system, otherwise the permissions of each role are checked
+        const container = await this.actions.list({ containerUri, webId: 'system' }, { parentCtx: ctx });
         return arrayOf(container['ldp:contains']);
       }
     },

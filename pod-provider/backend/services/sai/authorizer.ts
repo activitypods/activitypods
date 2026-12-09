@@ -29,7 +29,7 @@ const ADMIN_REGISTRIES = ['registry-set', 'data-registry', 'auth-registry', 'acc
  */
 const SaiAuthorizerSchema = {
   name: 'sai.authorizer' as const,
-  dependencies: ['permissions', 'data-registrations', 'ldp.registry', 'auth.account', 'role-registrations'],
+  dependencies: ['permissions', 'data-registrations', 'ldp.registry', 'role-registrations'],
   async started() {
     await this.broker.call('permissions.addAuthorizer', { actionName: `${this.name}.hasPermission`, priority: 20 });
   },
@@ -279,8 +279,7 @@ const SaiAuthorizerSchema = {
     },
     async canManageAccess(ctx, uri: string, webId: string): Promise<boolean> {
       const podWebId = getWebIdFromUri(uri);
-      const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
-      if (!account?.group) return false;
+      if (!(await ctx.call('role-registrations.isGroup', { podWebId }))) return false;
       // The meta is shared with the caller, so its dataset must be restored
       const { dataset } = ctx.meta;
       try {

@@ -6,10 +6,10 @@ import { ServiceSchema } from 'moleculer';
  */
 const OwnerAuthorizerSchema = {
   name: 'owner.authorizer' as const,
-  dependencies: ['permissions', 'ldp', 'auth.account', 'role-registrations'],
+  dependencies: ['permissions', 'ldp', 'role-registrations'],
   async started() {
     this.baseUrl = await this.broker.call('ldp.getBaseUrl');
-    await this.broker.call('permissions.addAuthorizer', { actionName: `${this.name}.hasPermission`, priority: 5 });
+    await this.broker.call('permissions.addAuthorizer', { actionName: `${this.name}.hasPermission`, priority: 1 });
   },
   actions: {
     hasPermission: {
@@ -24,7 +24,7 @@ const OwnerAuthorizerSchema = {
         if (!podWebId) return undefined;
         if (webId === podWebId) return true;
 
-        if (await this.actions.isGroup({ podWebId }, { parentCtx: ctx })) {
+        if (await ctx.call('role-registrations.isGroup', { podWebId })) {
           // The meta is shared with the caller, so its dataset must be restored
           const { dataset } = ctx.meta;
           try {
@@ -39,14 +39,6 @@ const OwnerAuthorizerSchema = {
         }
 
         return undefined;
-      }
-    },
-    isGroup: {
-      visibility: 'private',
-      cache: { keys: ['podWebId'] },
-      async handler(ctx) {
-        const account = await ctx.call('auth.account.findByWebId', { webId: ctx.params.podWebId });
-        return !!account?.group;
       }
     }
   }

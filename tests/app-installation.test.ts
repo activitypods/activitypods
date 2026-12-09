@@ -152,6 +152,30 @@ describe('Test app installation', () => {
     });
   });
 
+  test('The optional access needs are only granted on demand', async () => {
+    const getGrantedNeeds = async () => {
+      const authorizations = await alice.call('access-authorizations.listByGrantee', {
+        grantee: APP_URI,
+        webId: alice.id
+      });
+      return authorizations.map((a: any) => a['interop:satisfiesAccessNeed']);
+    };
+
+    await expect(getGrantedNeeds()).resolves.toEqual([requiredAccessNeedGroup['interop:hasAccessNeed']]);
+
+    await alice.call('registration-endpoint.grant', {
+      appUri: APP_URI,
+      accessNeedGroup: optionalAccessNeedGroup.id
+    });
+
+    await expect(getGrantedNeeds()).resolves.toEqual(
+      expect.arrayContaining([
+        requiredAccessNeedGroup['interop:hasAccessNeed'],
+        optionalAccessNeedGroup['interop:hasAccessNeed']
+      ])
+    );
+  });
+
   test('Application registration is correctly created', async () => {
     let appRegistration;
 

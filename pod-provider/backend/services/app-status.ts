@@ -1,5 +1,5 @@
 const { MoleculerError } = require('moleculer').Errors;
-import { getDatasetFromUri } from '@semapps/ldp';
+import { arrayOf, getDatasetFromUri } from '@semapps/ldp';
 import * as CONFIG from '../config/config.ts';
 import { arraysEqual } from '../utils.ts';
 import { ServiceSchema } from 'moleculer';
@@ -65,11 +65,16 @@ const AppStatusService = {
           ? await ctx.call('solid-notifications.provider.webhook.getAppChannels', { appUri, webId })
           : undefined;
 
-        // A upgrade is needed if the access need group(s) have changed, or if the user joined a group used by the app
+        // A upgrade is needed if the needs have changed, or if the user joined a group used by the app
         const upgradeNeeded =
           onlineBackend &&
           installed &&
-          (!arraysEqual(localAppData['interop:hasAccessNeedGroup'], remoteAppData['interop:hasAccessNeedGroup']) ||
+          ((!arraysEqual(localAppData['interop:hasAccessNeedGroup'], remoteAppData['interop:hasAccessNeedGroup']) &&
+            (await ctx.call('registration-endpoint.hasChangedNeeds', {
+              appUri,
+              webId,
+              previousGroups: arrayOf(localAppData['interop:hasAccessNeedGroup'])
+            }))) ||
             (webId === ctx.meta.webId &&
               (await ctx.call('registration-endpoint.hasMissingGroupAccess', { appUri, webId }))));
 

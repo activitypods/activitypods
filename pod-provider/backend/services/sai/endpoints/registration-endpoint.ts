@@ -4,8 +4,11 @@ const { MoleculerError } = require('moleculer').Errors;
 import { ACTIVITY_TYPES } from '@semapps/activitypub';
 import { arrayOf, getId, getDatasetFromUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { arraysEqual } from '../../../utils.ts';
+import { arraysEqual, expandPublicGrantee, getPublicAgentClass } from '../../../utils.ts';
 import { ServiceSchema } from 'moleculer';
+
+const isTrue = (value: any) => `${value}` === 'true';
+const isRequired = (group: any) => group['interop:accessNecessity'] === 'interop:AccessRequired';
 
 const RegistrationEndpointSchema = {
   name: 'registration-endpoint' as const,
@@ -24,6 +27,7 @@ const RegistrationEndpointSchema = {
         aliases: {
           'POST /register': 'registration-endpoint.register',
           'POST /upgrade': 'registration-endpoint.upgrade',
+          'POST /grant': 'registration-endpoint.grant',
           'POST /remove': 'registration-endpoint.remove',
           'GET /': 'registration-endpoint.getForAgent'
         }
@@ -38,7 +42,8 @@ const RegistrationEndpointSchema = {
           acceptedAccessNeeds,
           acceptedSpecialRights,
           acceptAllRequirements = false,
-          storages
+          storages,
+          selectedResources
         } = ctx.params;
 
         const callerWebId = ctx.meta.webId;
@@ -72,8 +77,9 @@ const RegistrationEndpointSchema = {
           acceptedAccessNeeds = requirements.accessNeeds;
           acceptedSpecialRights = requirements.specialRights;
         }
+        // The optional needs are granted on demand
         ({ acceptedAccessNeeds, acceptedSpecialRights } = this.filterAccepted(
-          ownGroups,
+          ownGroups.filter(isRequired),
           acceptedAccessNeeds,
           acceptedSpecialRights
         ));
@@ -86,11 +92,7 @@ const RegistrationEndpointSchema = {
         });
 
         if (ownGroups.length > 0) {
-          await ctx.call('access-authorizations.generateFromAccessNeeds', {
-            accessNeedsUris: acceptedAccessNeeds,
-            podWebId: webId,
-            grantee: appUri
-          });
+          await this.authorizeNeeds(ctx, appUri, webId, acceptedAccessNeeds, selectedResources);
 
           await ctx.call('permissions-mapper.addPermissionsFromSpecialRights', {
             podWebId: webId,
@@ -126,7 +128,13 @@ const RegistrationEndpointSchema = {
 
     upgrade: {
       async handler(ctx) {
-        let { appUri, acceptedAccessNeeds, acceptedSpecialRights, acceptAllRequirements = false } = ctx.params;
+        let {
+          appUri,
+          acceptedAccessNeeds,
+          acceptedSpecialRights,
+          acceptAllRequirements = false,
+          selectedResources
+        } = ctx.params;
 
         const webId = await this.actAsPod(ctx);
         const { dataset } = ctx.meta;
@@ -169,11 +177,25 @@ const RegistrationEndpointSchema = {
           acceptedAccessNeeds = requirements.accessNeeds;
           acceptedSpecialRights = requirements.specialRights;
         }
+        // The optional needs are granted on demand
         ({ acceptedAccessNeeds, acceptedSpecialRights } = this.filterAccepted(
-          ownGroups,
+          ownGroups.filter(isRequired),
           acceptedAccessNeeds,
           acceptedSpecialRights
         ));
+
+        // Keep the special rights granted on demand, if they are still asked
+        const optionalSpecialRights = ownGroups
+          .filter((group: any) => !isRequired(group))
+          .flatMap((group: any) => arrayOf(group['apods:hasSpecialRights']));
+        acceptedSpecialRights = [
+          ...new Set([
+            ...acceptedSpecialRights,
+            ...arrayOf(oldAppRegistration['apods:hasSpecialRights']).filter(right =>
+              optionalSpecialRights.includes(right)
+            )
+          ])
+        ];
 
         // Update the app registration. Access grants will be added later.
         const appRegistrationUri = await ctx.call('app-registrations.createOrUpdate', {
@@ -182,11 +204,7 @@ const RegistrationEndpointSchema = {
           specialRightsUris: acceptedSpecialRights
         });
 
-        await ctx.call('access-authorizations.generateFromAccessNeeds', {
-          accessNeedsUris: acceptedAccessNeeds,
-          podWebId: webId,
-          grantee: appUri
-        });
+        await this.authorizeNeeds(ctx, appUri, webId, acceptedAccessNeeds, selectedResources);
 
         for (const { storage, accessNeedGroups } of groupStorages) {
           const { accessNeeds } = await ctx.call('applications.getRequirements', { appUri, accessNeedGroups });
@@ -224,6 +242,76 @@ const RegistrationEndpointSchema = {
         }
 
         return appRegistrationUri;
+      }
+    },
+
+    grant: {
+      /**
+       * Grant an optional access need group, when the app asks for it.
+       * The resources chosen by the user for the needs with `interop:singleInstance` are given by access need.
+       */
+      async handler(ctx) {
+        const { appUri, accessNeedGroup: accessNeedGroupUri, selectedResources } = ctx.params;
+
+        const webId = await this.actAsPod(ctx);
+        const { dataset } = ctx.meta;
+
+        const appRegistration = await ctx.call('app-registrations.getForAgent', {
+          agentUri: appUri,
+          podWebId: webId
+        });
+        if (!appRegistration) {
+          throw new MoleculerError(`The application is not registered`, 400, 'BAD REQUEST');
+        }
+
+        const { ownGroups } = await this.getApplicableGroups(ctx, appUri, webId, [webId], webId);
+        ctx.meta.dataset = dataset;
+
+        const accessNeedGroup = ownGroups.find((group: any) => getId(group) === accessNeedGroupUri);
+        if (!accessNeedGroup) {
+          throw new MoleculerError(`${accessNeedGroupUri} is not an access need group of the app`, 400, 'BAD REQUEST');
+        }
+
+        await this.authorizeNeeds(
+          ctx,
+          appUri,
+          webId,
+          arrayOf(accessNeedGroup['interop:hasAccessNeed']),
+          selectedResources
+        );
+
+        const oldSpecialRights = arrayOf(appRegistration['apods:hasSpecialRights']);
+        const newSpecialRights = arrayOf(accessNeedGroup['apods:hasSpecialRights']).filter(
+          right => !oldSpecialRights.includes(right)
+        );
+        if (newSpecialRights.length > 0) {
+          await ctx.call('app-registrations.createOrUpdate', {
+            agentUri: appUri,
+            podWebId: webId,
+            specialRightsUris: [...oldSpecialRights, ...newSpecialRights]
+          });
+          await ctx.call('permissions-mapper.addPermissionsFromSpecialRights', {
+            podWebId: webId,
+            appUri,
+            specialRightsUris: newSpecialRights
+          });
+        }
+
+        if (this.broker.cacher) {
+          await ctx.call('webacl.cache.invalidateAllUserRightsOnPod', { webId: appUri, podWebId: webId });
+        }
+
+        const app = await ctx.call('ldp.remote.getNetwork', { resourceUri: appUri });
+        if (app.inbox) {
+          await ctx.call('activitypub.outbox.post', {
+            collectionUri: urlJoin(webId, 'outbox'),
+            '@type': ACTIVITY_TYPES.UPDATE,
+            object: getId(appRegistration),
+            to: appUri
+          });
+        }
+
+        return getId(appRegistration);
       }
     },
 
@@ -272,6 +360,36 @@ const RegistrationEndpointSchema = {
         const { agent } = ctx.params;
         const webId = await this.actAsPod(ctx);
         return await ctx.call('app-registrations.getForAgent', { agentUri: agent, podWebId: webId });
+      }
+    },
+
+    // True if a required group was added, or if a need or special right granted to the app is not asked anymore.
+    // The optional needs which were not granted have no effect, as they are granted on demand.
+    hasChangedNeeds: {
+      params: {
+        appUri: { type: 'string' },
+        webId: { type: 'string' },
+        previousGroups: { type: 'array', items: 'string', optional: true }
+      },
+      async handler(ctx) {
+        const { appUri, webId, previousGroups = [] } = ctx.params;
+        const accessNeedGroups = await ctx.call('applications.getAccessNeedGroups', { appUri });
+
+        if (accessNeedGroups.some((group: any) => isRequired(group) && !previousGroups.includes(getId(group))))
+          return true;
+
+        const accessNeeds = accessNeedGroups.flatMap((group: any) => arrayOf(group['interop:hasAccessNeed']));
+        const authorizations = await ctx.call('access-authorizations.listByGrantee', { grantee: appUri, webId });
+        if (
+          authorizations.some(
+            (a: any) => a['interop:satisfiesAccessNeed'] && !accessNeeds.includes(a['interop:satisfiesAccessNeed'])
+          )
+        )
+          return true;
+
+        const specialRights = accessNeedGroups.flatMap((group: any) => arrayOf(group['apods:hasSpecialRights']));
+        const appRegistration = await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podWebId: webId });
+        return arrayOf(appRegistration?.['apods:hasSpecialRights']).some(right => !specialRights.includes(right));
       }
     },
 
@@ -365,6 +483,103 @@ const RegistrationEndpointSchema = {
         }
       }
       return { ownGroups, groupStorages };
+    },
+
+    // The needs with `interop:singleInstance` are given access to the resource chosen by the user
+    async authorizeNeeds(ctx, appUri: string, webId: string, accessNeedsUris: string[], selectedResources: any = {}) {
+      const otherNeedsUris = [];
+      for (const accessNeedUri of arrayOf(accessNeedsUris)) {
+        const accessNeed = await ctx.call('ldp.remote.get', { resourceUri: accessNeedUri });
+        if (isTrue(accessNeed['interop:singleInstance'])) {
+          await this.authorizeSingleInstance(ctx, appUri, webId, accessNeed, selectedResources[accessNeedUri]);
+        } else {
+          otherNeedsUris.push(accessNeedUri);
+        }
+      }
+
+      await ctx.call('access-authorizations.generateFromAccessNeeds', {
+        accessNeedsUris: otherNeedsUris,
+        podWebId: webId,
+        grantee: appUri
+      });
+    },
+
+    async authorizeSingleInstance(ctx, appUri: string, webId: string, accessNeed: any, resourceUri?: string) {
+      const accessNeedUri = getId(accessNeed);
+      const shapeTreeUri = accessNeed['interop:registeredShapeTree'];
+
+      if (!resourceUri) throw new MoleculerError(`A resource must be chosen for ${accessNeedUri}`, 400, 'BAD REQUEST');
+      // The data registration of the cached resources of contacts is also the one of the user
+      if (!resourceUri.startsWith(`${webId}/`))
+        throw new MoleculerError(`${resourceUri} is not a resource of the user`, 403, 'FORBIDDEN');
+      const dataRegistration = await ctx.call('data-registrations.getByResourceUri', { resourceUri, webId });
+      if (dataRegistration['interop:registeredShapeTree'] !== shapeTreeUri)
+        throw new MoleculerError(`${resourceUri} does not match the shape tree ${shapeTreeUri}`, 400, 'BAD REQUEST');
+
+      const resource = {
+        type: 'interop:AccessAuthorization',
+        'interop:dataOwner': webId,
+        'interop:grantedBy': webId,
+        'interop:grantee': appUri,
+        'interop:granteeType': 'interop:Application',
+        'interop:registeredShapeTree': shapeTreeUri,
+        'interop:hasDataRegistration': getId(dataRegistration),
+        'interop:hasDataInstance': resourceUri,
+        'interop:accessMode': accessNeed['interop:accessMode'],
+        'interop:creatorAccessMode': accessNeed['interop:creatorAccessMode'],
+        'interop:scopeOfAuthorization': 'interop:SelectedFromRegistry',
+        'interop:satisfiesAccessNeed': accessNeedUri
+      };
+
+      const existing = await ctx.call('access-authorizations.getByAccessNeed', { accessNeedUri, podWebId: webId });
+      if (!existing) {
+        await ctx.call('access-authorizations.post', { resource, contentType: MIME_TYPES.JSON, webId });
+      } else if (!arraysEqual(arrayOf(existing['interop:hasDataInstance']), [resourceUri])) {
+        await ctx.call('access-authorizations.put', {
+          resource: { ...resource, id: getId(existing) },
+          contentType: MIME_TYPES.JSON,
+          webId
+        });
+      }
+
+      // The resource is shared by the user, so it may be used beyond the app
+      for (const target of arrayOf(accessNeed['interop:shareWith']).map(t => (typeof t === 'string' ? t : getId(t)))) {
+        if (getPublicAgentClass(target)) {
+          await ctx.call('access-authorizations.addForSingleResource', {
+            resourceUri,
+            grantee: expandPublicGrantee(target),
+            accessModes: ['acl:Read'],
+            webId
+          });
+        } else {
+          const groupWebId = await this.withMeta(ctx, async () => {
+            const [groupWebId] = await this.findGroupsByStorage(ctx, new Set([target]));
+            if (!groupWebId) throw new MoleculerError(`No group found with the storage ${target}`, 400, 'BAD REQUEST');
+            await this.checkGroupStorage(ctx, appUri, webId, groupWebId);
+            return groupWebId;
+          });
+          // Like any personal data shared with a group, the members may read it but not share it further
+          await ctx.call('access-authorizations.addForSingleResource', {
+            resourceUri,
+            grantee: groupWebId,
+            accessModes: ['acl:Read'],
+            delegationAllowed: true,
+            delegationLimit: 1,
+            webId
+          });
+        }
+      }
+    },
+
+    // The meta passed to the calls is merged in the context
+    async withMeta(ctx, fn: () => Promise<any>) {
+      const { webId, dataset } = ctx.meta;
+      try {
+        return await fn();
+      } finally {
+        ctx.meta.webId = webId;
+        ctx.meta.dataset = dataset;
+      }
     },
 
     // Only the needs and special rights of the given groups may be accepted

@@ -149,10 +149,15 @@ const authProvider = ({
       try {
         const { json: webIdData } = await fetchJson(session.webId, {}, session.token);
 
+        // The private profile is only readable if the app asked for it
         let profileData: Record<string, any> = {};
         if (webIdData?.url) {
-          const { json } = await fetchJson(webIdData.url, {}, session.token);
-          profileData = json || {};
+          try {
+            const { json } = await fetchJson(webIdData.url, {}, session.token);
+            profileData = json || {};
+          } catch {
+            // Fall back to the public profile
+          }
         }
 
         return {
@@ -160,10 +165,17 @@ const authProvider = ({
           name:
             profileData['vcard:given-name'] ||
             profileData['pair:label'] ||
+            webIdData?.name ||
             webIdData?.['foaf:name'] ||
             webIdData?.['pair:label'] ||
+            webIdData?.preferredUsername ||
             session.webId,
-          avatar: profileData['vcard:photo'] || webIdData?.image?.url || webIdData?.image || webIdData?.icon,
+          avatar:
+            profileData['vcard:photo'] ||
+            webIdData?.image?.url ||
+            webIdData?.image ||
+            webIdData?.icon?.url ||
+            webIdData?.icon,
           webIdData,
           profileData
         };

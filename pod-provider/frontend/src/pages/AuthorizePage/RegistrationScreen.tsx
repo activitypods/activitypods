@@ -17,19 +17,18 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
   const registerApp = useRegisterApp();
   const { data: group } = useGetOne('Actor', { id: podWebId }, { enabled: !!podWebId });
 
-  const { requiredAccessNeeds, optionalAccessNeeds, loaded } = useAccessNeeds(application, podWebId);
+  // The optional needs are asked by the app when it needs them
+  const { requiredAccessNeeds, loaded } = useAccessNeeds(application, podWebId);
 
   useEffect(() => {
     if (loaded) {
       // @ts-expect-error TS(2345): Argument of type 'any[]' is not assignable to para... Remove this comment to see the full error message
-      setGrantedAccessNeedsUris([
+      setGrantedAccessNeedsUris(
         // @ts-expect-error TS(2339): Property 'id' does not exist on type 'never'.
-        ...requiredAccessNeeds.map(a => (typeof a === 'string' ? a : a?.id)),
-        // @ts-expect-error TS(2339): Property 'id' does not exist on type 'never'.
-        ...optionalAccessNeeds.map(a => (typeof a === 'string' ? a : a?.id))
-      ]);
+        requiredAccessNeeds.map(a => (typeof a === 'string' ? a : a?.id))
+      );
     }
-  }, [loaded, requiredAccessNeeds, optionalAccessNeeds, setGrantedAccessNeedsUris]);
+  }, [loaded, requiredAccessNeeds, setGrantedAccessNeedsUris]);
 
   const onRegister = useCallback(async () => {
     try {
@@ -46,7 +45,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
   }, [registerApp, notify, application, grantedAccessNeedsUris, podWebId, accessApp, setIsRegistering]);
 
   // Nothing to ask, e.g. the app only needs the data of a group whose access is given by its admins
-  const nothingToAsk = loaded && requiredAccessNeeds.length + optionalAccessNeeds.length === 0;
+  const nothingToAsk = loaded && requiredAccessNeeds.length === 0;
   useEffect(() => {
     if (nothingToAsk && grantedAccessNeedsUris && !isRegistering) onRegister();
   }, [nothingToAsk, grantedAccessNeedsUris, isRegistering, onRegister]);
@@ -71,11 +70,6 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
           <AccessNeedsList
             required
             accessNeeds={requiredAccessNeeds}
-            allowedAccessNeeds={grantedAccessNeedsUris}
-            setAllowedAccessNeeds={setGrantedAccessNeedsUris}
-          />
-          <AccessNeedsList
-            accessNeeds={optionalAccessNeeds}
             allowedAccessNeeds={grantedAccessNeedsUris}
             setAllowedAccessNeeds={setGrantedAccessNeedsUris}
           />

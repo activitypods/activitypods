@@ -4471,6 +4471,16 @@
   resolved "https://registry.yarnpkg.com/@fastify/busboy/-/busboy-2.1.1.tgz#b9da6a878a371829a0502c9b6c1c143ef6663f4d"
   integrity sha512-vBZP4NlzfOlerQTnba4aqZoMhE/a9HY7HRqoOPaETQcSQuWEIyZMHGfVu6w9wGtGK5fED5qRs2DteVCjOH60sA==
 
+"@fontsource/inter@^5":
+  version "5.3.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/inter/-/inter-5.3.1.tgz#63e4e427c596834bd4943e78a96b78d573d688ad"
+  integrity sha512-RaUCOltVCcHt10SO6RK5+93r+TfQkvgqZNetztdxEfEwb/+nLNGrDryDKg3giaDv5w5b9jL3WGFh4PIBUHhRHw==
+
+"@fontsource/space-grotesk@^5":
+  version "5.3.1"
+  resolved "https://registry.yarnpkg.com/@fontsource/space-grotesk/-/space-grotesk-5.3.1.tgz#e37c5877ddf2cce01da46d42488b5035c67cdb92"
+  integrity sha512-z5zh+8Ik923J2wJy51NxiDVcGEV5PAkYCXKJ4PMle6m6A6p4nIYKdTcN+MWxxRvsQG25/8Cg3FzY7gn0V9Xsnw==
+
 "@frogcat/ttl2jsonld@^0.0.10":
   version "0.0.10"
   resolved "https://registry.yarnpkg.com/@frogcat/ttl2jsonld/-/ttl2jsonld-0.0.10.tgz#f1081632df60011cc1f4e60504722d8e8511750b"

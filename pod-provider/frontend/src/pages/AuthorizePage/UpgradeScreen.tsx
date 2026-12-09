@@ -24,7 +24,8 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) 
   const removeApp = useRemoveApp();
   const upgradeApp = useUpgradeApp();
 
-  const { requiredAccessNeeds, optionalAccessNeeds, loaded: accessNeedsLoaded } = useAccessNeeds(application, podWebId);
+  // The optional needs are asked by the app when it needs them
+  const { requiredAccessNeeds, loaded: accessNeedsLoaded } = useAccessNeeds(application, podWebId);
   const { accessGrants, loaded: accessGrantsLoaded } = useAccessGrants(application.id);
   const { agentRegistration, loaded: agentRegistrationLoaded } = useAgentRegistration(application.id);
 
@@ -60,10 +61,7 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) 
       const grantedAccessNeeds = [];
       const missingAccessNeeds = { required: [], optional: [] };
 
-      for (const [necessity, accessNeeds] of Object.entries({
-        required: requiredAccessNeeds,
-        optional: optionalAccessNeeds
-      })) {
+      for (const [necessity, accessNeeds] of Object.entries({ required: requiredAccessNeeds })) {
         for (const accessNeed of accessNeeds) {
           // The grants and registration of a group are not read: everything is asked again
           const matchingGrant =
@@ -118,7 +116,6 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) 
   }, [
     accessNeedsLoaded,
     requiredAccessNeeds,
-    optionalAccessNeeds,
     accessGrantsLoaded,
     accessGrants,
     agentRegistration,
@@ -156,11 +153,6 @@ const UpgradeScreen = ({ application, accessApp, isTrustedApp, podWebId }: any) 
           <AccessNeedsList
             required
             accessNeeds={missingAccessNeeds.required}
-            allowedAccessNeeds={allowedAccessNeeds}
-            setAllowedAccessNeeds={setAllowedAccessNeeds}
-          />
-          <AccessNeedsList
-            accessNeeds={missingAccessNeeds.optional}
             allowedAccessNeeds={allowedAccessNeeds}
             setAllowedAccessNeeds={setAllowedAccessNeeds}
           />

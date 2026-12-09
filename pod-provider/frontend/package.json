@@ -10,6 +10,8 @@
   "dependencies": {
     "@activitypods/ldo-shapes": "^0.2.0",
     "@activitypods/shape-definitions": "^0.2.1",
+    "@fontsource/inter": "^5",
+    "@fontsource/space-grotesk": "^5",
     "@ldo/connected": "^1.0.0-alpha.32",
     "@ldo/connected-solid": "^1.0.0-alpha.32",
     "@mui/icons-material": "^7.1.0",

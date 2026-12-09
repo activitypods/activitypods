@@ -33,6 +33,10 @@ export interface ShapeTreeNeed {
   /** What the user may do on the data they created */
   creatorAccessMode?: string | string[];
   preferredScope?: string;
+  /** The user picks or creates a single resource */
+  singleInstance?: boolean;
+  /** The resource is shared by the user: "public" and/or the key of a storage, whose owner is given read access */
+  shareWith?: string | string[];
 }
 
 export type AccessNeed = ShapeTreeNeed | SpecialRight;
@@ -65,10 +69,13 @@ export const isSpecialRight = (need: AccessNeed): need is SpecialRight => typeof
 
 export const needKey = (need: AccessNeed) => (isSpecialRight(need) ? need : need.shapeTreeUri);
 
+export const PUBLIC = 'public';
+
 const validate = (manifest: any): string[] => {
   const errors = [];
   if (typeof manifest?.name !== 'string' || !manifest.name) errors.push('"name" must be a non-empty string');
   if (!manifest?.description) errors.push('"description" is missing');
+  const storageKeys = Object.keys(normalizeAccessNeeds(manifest?.accessNeeds)).filter(key => key !== USER_STORAGE);
   for (const accessNeeds of Object.values(normalizeAccessNeeds(manifest?.accessNeeds)))
     for (const necessity of ['required', 'optional']) {
       for (const need of (accessNeeds as any)?.[necessity] ?? []) {
@@ -85,6 +92,17 @@ const validate = (manifest: any): string[] => {
             if (!creatorModes.length || !creatorModes.every(mode => ACCESS_MODES.includes(mode))) {
               errors.push(`Invalid creatorAccessMode for ${need?.shapeTreeUri}`);
             }
+          }
+          if (need?.singleInstance !== undefined && typeof need.singleInstance !== 'boolean') {
+            errors.push(`Invalid singleInstance for ${need?.shapeTreeUri}`);
+          }
+          if (need?.shareWith !== undefined) {
+            const targets = [need.shareWith].flat();
+            if (!targets.length || !targets.every(target => target === PUBLIC || storageKeys.includes(target))) {
+              errors.push(`shareWith of ${need?.shapeTreeUri} must be "${PUBLIC}" or the key of a storage`);
+            }
+            // Sharing all the resources of a shape tree would be too broad
+            if (need.singleInstance !== true) errors.push(`shareWith of ${need?.shapeTreeUri} requires singleInstance`);
           }
         }
       }

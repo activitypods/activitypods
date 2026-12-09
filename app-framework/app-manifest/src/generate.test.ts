@@ -170,3 +170,41 @@ test('a manifest without storages is read as the needs of the user', () => {
   assert.deepEqual(Object.keys(parsed.accessNeeds), ['@user']);
   assert.deepEqual(generateDocuments(parsed, BASE_URL), generateDocuments(manifest, BASE_URL));
 });
+
+test('a need for a single resource shared with the public and a storage', () => {
+  const STORAGE = 'https://pod.example/group/data';
+  const sharing: AppManifest = {
+    ...manifest,
+    accessNeeds: {
+      '@user': {
+        optional: [
+          { shapeTreeUri: PROFILE, accessMode: 'acl:Read', singleInstance: true, shareWith: ['public', 'org'] }
+        ]
+      },
+      org: { required: [{ shapeTreeUri: NOTE, accessMode: 'acl:Read' }] }
+    }
+  };
+  parseManifest(JSON.stringify(sharing));
+
+  const documents: Record<string, any> = generateDocuments(sharing, BASE_URL, { storages: { org: STORAGE } });
+  const need = Object.values(documents).find((doc: any) => doc['interop:registeredShapeTree'] === PROFILE);
+  assert.equal(need['interop:singleInstance'], true);
+  assert.equal(need['interop:preferredScope'], 'interop:SelectedFromRegistry');
+  assert.deepEqual(need['interop:shareWith'], [STORAGE, 'foaf:Agent'].sort());
+  assert.equal(need['interop:accessNecessity'], 'interop:AccessOptional');
+
+  // Without the URI of the storage, the resource cannot be shared as asked
+  const withoutStorage: Record<string, any> = generateDocuments(sharing, BASE_URL);
+  assert.ok(!Object.values(withoutStorage).some((doc: any) => doc['interop:registeredShapeTree'] === PROFILE));
+});
+
+test('sharing a resource requires a single instance and a known target', () => {
+  const parse = (need: object) =>
+    parseManifest(JSON.stringify({ name: 'x', description: 'x', accessNeeds: { '@user': { optional: [need] } } }));
+  assert.throws(() => parse({ shapeTreeUri: PROFILE, accessMode: 'acl:Read', shareWith: 'public' }), /singleInstance/);
+  assert.throws(
+    () => parse({ shapeTreeUri: PROFILE, accessMode: 'acl:Read', singleInstance: true, shareWith: 'org' }),
+    /shareWith/
+  );
+  assert.doesNotThrow(() => parse({ shapeTreeUri: PROFILE, accessMode: 'acl:Read', singleInstance: true }));
+});

@@ -36,6 +36,7 @@ const ProfilesProfileSchema = {
             containerUri,
             resource: {
               '@type': ['vcard:Individual', OBJECT_TYPES.PROFILE],
+              'skos:prefLabel': profileData['schema:knowsLanguage'] === 'fr' ? 'Profil privé' : 'Private profile',
               'vcard:fn': profileData.familyName
                 ? `${profileData.name} ${profileData.familyName.toUpperCase()}`
                 : profileData.name,

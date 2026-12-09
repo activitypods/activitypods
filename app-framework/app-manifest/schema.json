@@ -68,7 +68,15 @@
                   { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/accessMode" } }
                 ]
               },
-              "preferredScope": { "type": "string" }
+              "preferredScope": { "type": "string" },
+              "singleInstance": {
+                "type": "boolean",
+                "description": "The user picks or creates a single resource"
+              },
+              "shareWith": {
+                "description": "The resource is shared by the user: \"public\" and/or the key of a storage, whose owner is given read access. Requires singleInstance",
+                "oneOf": [{ "type": "string" }, { "type": "array", "minItems": 1, "items": { "type": "string" } }]
+              }
             }
           }
         ]

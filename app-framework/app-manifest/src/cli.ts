@@ -167,6 +167,8 @@ const describe = (need: AccessNeed) =>
     ? `${need}: ${rightLabel(need)}`
     : `${shortName(need.shapeTreeUri)}: ${[need.accessMode].flat().join(', ')}${
         need.creatorAccessMode ? ` (creator: ${[need.creatorAccessMode].flat().join(', ')})` : ''
+      }${need.singleInstance ? ' (single instance)' : ''}${
+        need.shareWith ? ` (shared with ${[need.shareWith].flat().join(', ')})` : ''
       }`;
 
 const allNeeds = (manifest: AppManifest) =>

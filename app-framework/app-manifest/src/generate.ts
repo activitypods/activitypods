@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   isSpecialRight,
   normalizeAccessNeeds,
+  PUBLIC,
   USER_STORAGE,
   type AppManifest,
   type Necessity,
@@ -23,7 +24,9 @@ const NEED_CONTEXT = {
   'interop:accessMode': { '@type': '@id' },
   'interop:creatorAccessMode': { '@type': '@id' },
   'interop:accessNecessity': { '@type': '@id' },
-  'interop:preferredScope': { '@type': '@id' }
+  'interop:preferredScope': { '@type': '@id' },
+  'interop:shareWith': { '@type': '@id' },
+  foaf: 'http://xmlns.com/foaf/0.1/'
 };
 
 const GROUP_CONTEXT = {
@@ -101,17 +104,27 @@ export const generateDocuments = (
 
     const needUris = needs
       .filter((need): need is ShapeTreeNeed => !isSpecialRight(need))
+      // A resource cannot be shared with a storage whose URI is not known
+      .filter(need => [need.shareWith ?? []].flat().every(target => target === PUBLIC || options.storages?.[target]))
       .map(need => {
         const accessMode = [need.accessMode].flat().sort();
         const creatorAccessMode = need.creatorAccessMode ? [need.creatorAccessMode].flat().sort() : undefined;
-        const preferredScope = need.preferredScope ?? 'interop:All';
+        const preferredScope =
+          need.preferredScope ?? (need.singleInstance ? 'interop:SelectedFromRegistry' : 'interop:All');
+        const shareWith = need.shareWith
+          ? [need.shareWith]
+              .flat()
+              .map(target => (target === PUBLIC ? 'foaf:Agent' : options.storages![target]))
+              .sort()
+          : undefined;
         // The URIs of the existing needs must not change
         const path = `access-needs/need-${hash([
           need.shapeTreeUri,
           accessMode,
           necessity,
           preferredScope,
-          ...(creatorAccessMode ? [creatorAccessMode] : [])
+          ...(creatorAccessMode ? [creatorAccessMode] : []),
+          ...(need.singleInstance ? [{ singleInstance: true, shareWith }] : [])
         ])}.json`;
         documents[path] = {
           '@context': NEED_CONTEXT,
@@ -122,7 +135,9 @@ export const generateDocuments = (
           'interop:accessMode': accessMode,
           ...(creatorAccessMode && { 'interop:creatorAccessMode': creatorAccessMode }),
           'interop:accessNecessity': NECESSITIES[necessity],
-          'interop:preferredScope': preferredScope
+          'interop:preferredScope': preferredScope,
+          ...(need.singleInstance && { 'interop:singleInstance': true }),
+          ...(shareWith && { 'interop:shareWith': shareWith })
         };
         return url(path);
       })

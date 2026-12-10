@@ -9,3 +9,4 @@ export * from './types';
 export * from './utils';
 export * from './grants';
 export * from './storages';
+export * from './access-needs';

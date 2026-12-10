@@ -1,6 +1,8 @@
 import type { DataProvider } from '@refinedev/core';
 import LinkHeader from 'http-link-header';
 import { storagesResolver } from './storages';
+import { findAccessNeed, getGrantsForNeed, redirectToAccessRequest } from './access-needs';
+import { STORAGE_KEY_REDIRECT } from './auth-provider';
 import {
   getDataRegistrationFromHeaders,
   invalidateAppGrants,
@@ -66,6 +68,17 @@ const dataProvider = ({
     rememberCreator(id, raw);
     const json = await compactJson(raw, jsonContext);
     return normalizeRecord(json, json['@context']);
+  };
+
+  const getAccessNeed = (resource: string) => findAccessNeed(authProvider.clientId, requireResourceConfig(resource));
+
+  // The resource chosen by the user, for a need with a single instance
+  const getSelectedId = async (resource: string) => {
+    const session = requireSession();
+    const need = await getAccessNeed(resource);
+    if (!need?.singleInstance) throw new Error(`Resource "${resource}" has no access need with a single instance`);
+    const [grant] = await getGrantsForNeed(need, session);
+    return arrayOf<string>(grant?.['interop:hasDataInstance'])[0];
   };
 
   // The rights of the app may have been reduced since its grants were loaded
@@ -187,13 +200,25 @@ const dataProvider = ({
   return {
     getConfig: () => ({ resources, storages, authProvider, jsonContext, readAccessGrants }),
 
+    getAccessNeed,
+
+    requestAccess: async resource => {
+      const session = requireSession();
+      const need = await getAccessNeed(resource);
+      if (!need) throw new Error(`The app has declared no access need for resource "${resource}"`);
+      localStorage.setItem(STORAGE_KEY_REDIRECT, window.location.pathname + window.location.search);
+      await redirectToAccessRequest(authProvider.clientId, need.accessNeedGroup, session);
+    },
+
     getApiUrl: () => '',
 
     getList: list,
 
+    // Without id, the resource chosen by the user (see `requestAccess`), or null
     getOne: async ({ resource, id }) => {
       requireResourceConfig(resource);
-      return { data: (await fetchOne(`${id}`)) as any };
+      const resourceUri = id === undefined || id === '' ? await getSelectedId(resource) : `${id}`;
+      return { data: (resourceUri ? await fetchOne(resourceUri) : null) as any };
     },
 
     getMany: async ({ resource, ids }) => {

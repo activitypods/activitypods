@@ -1,4 +1,5 @@
 import type { AuthProvider as CoreAuthProvider, DataProvider } from '@refinedev/core';
+import type { AccessNeed } from './access-needs';
 
 /** A JSON-LD context: a URL, an inline object, or an array mixing both. */
 export type JsonContext = string | string[] | Record<string, any>;
@@ -69,6 +70,8 @@ export type LoginParams = {
 };
 
 export type AuthProvider = CoreAuthProvider & {
+  /** URI that identifies this application (its client ID document) */
+  clientId: string;
   /** Returns the current session (token + webId), or undefined if not logged in */
   getSession: () => AuthSession | undefined;
   /**
@@ -163,6 +166,14 @@ export type DataProviderConfig = {
 /** The Refine data provider, with the config it was created with */
 export type ActivityPodsDataProvider = DataProvider & {
   getConfig: () => DataProviderConfig;
+  /** The need declared by the app for a resource in the Pod of the user, read from its client ID document */
+  getAccessNeed: (resource: string) => Promise<AccessNeed | undefined>;
+  /**
+   * Send the user to their authorization agent, to grant the optional access need of a resource (see `getAccessNeed`).
+   * With `singleInstance`, they choose the resource, which may also be shared (`shareWith`).
+   * They come back to the current page.
+   */
+  requestAccess: (resource: string) => Promise<void>;
 };
 
 export type LiveProviderConfig = {

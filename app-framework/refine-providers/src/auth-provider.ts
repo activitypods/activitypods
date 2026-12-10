@@ -103,6 +103,7 @@ const authProvider = ({
   };
 
   const provider: AuthProvider = {
+    clientId,
     login: startLogin,
     register: (params: LoginParams) => startLogin({ ...params, isSignup: true }),
 

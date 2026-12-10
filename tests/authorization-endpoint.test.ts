@@ -134,7 +134,14 @@ describe('Test the authorization endpoint', () => {
       resourceUri: groupEventUri,
       authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read'] }]
     });
-    expect(result.roles).toContainEqual({ uri: memberRoleUri, id: 'member', label: 'Member', isAdmin: false });
+    expect(result.roles).toContainEqual({
+      uri: memberRoleUri,
+      id: 'member',
+      label: 'Member',
+      isAdmin: false,
+      isDefaultRole: true,
+      membersCount: 2
+    });
     expect(result.members.sort()).toEqual([alice.id, bob.id].sort());
     await expect(hasRights(bob, groupEventUri, { read: true })).resolves.toMatchObject({ read: true });
   });

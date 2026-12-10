@@ -43,8 +43,6 @@ export default {
       view_private_profile: 'Voir votre profil privé',
       view_public_profile: 'Voir votre profil public',
       create_group: 'Créer un groupe',
-      create_new_group: 'Créer un nouveau groupe',
-      select_group: 'Choisir un groupe',
       skip_to_main: 'Passer au contenu principal',
       view_contact_profile: 'Voir le profil de %{name}',
       add_member: 'Inviter',
@@ -172,6 +170,9 @@ export default {
       edit: 'Modifier les droits'
     },
     authorization: {
+      read_inbox_group: 'Lire la boîte de réception',
+      read_outbox_group: "Lire la boîte d'envoi",
+      post_outbox_group: "Poster dans la boîte d'envoi",
       required: 'Accès requis',
       optional: 'Accès optionnel',
       read: 'Lire',
@@ -253,9 +254,6 @@ export default {
       set_new_password: 'Veuillez entrer votre adresse mail et un nouveau mot de passe ci-dessous',
       create_profile:
         'Maintenant que votre compte est créé, veuillez créer votre profil. Celui-ci ne sera visible par défaut que des personnes que vous acceptez dans votre réseau.',
-      authorize_register: "Pour être utilisée, l'application requiert les autorisations suivantes",
-      authorize_register_group:
-        "Pour être utilisée, l'application requiert les autorisations suivantes sur le porte-données de %{name}",
       authorize_upgrade:
         "L'application a été mise à jour et requiert maintenant les nouvelles autorisations ci-dessous",
       share: 'Sélectionner les contacts avec lesquels vous souhaitez partager la resource %{resourceName}',
@@ -283,7 +281,6 @@ export default {
       username_cannot_be_modified: 'Votre identifiant ne peut être modifié',
       public_profile_view: 'Vous visualisez votre profil public, visible de tout le monde.',
       private_profile_view: 'Vous visualisez votre profil privé, visible seulement de vos contacts.',
-      select_group: 'Choisissez un groupe existant ou créez-en un nouveau.',
       create_group:
         'Veuillez sélectionner dans la liste ci-dessous le fournisseur que vous souhaitez utiliser pour créer votre groupe',
       cannot_show_permissions_of_offline_app:
@@ -375,12 +372,10 @@ export default {
     group: {
       role: 'Rôle',
       id: 'Identifiant unique',
-      type: 'Type',
       type_organization: 'Organisation',
       type_group: 'Groupe',
       type_application: 'Application',
       name: 'Nom',
-      image: 'Logo',
       my_roles: 'Mes rôles',
       join_policy: 'Adhésion'
     },
@@ -422,8 +417,8 @@ export default {
       applications: 'Mes applications - %{appName}',
       settings: 'Paramètres - %{appName}',
       network: 'Mon réseau - %{appName}',
-      create_group: 'Créer un groupe - %{appName}',
-      select_group: 'Choisir un groupe - %{appName}',
+      create_group: 'Créer un porte-données collectif - %{appName}',
+      select_group: 'Choisir un porte-données collectif - %{appName}',
       group_settings: 'Paramètres du groupe %{groupName} - %{appName}',
       group_members: 'Membres du groupe %{groupName} - %{appName}',
       group_roles: 'Rôles du groupe %{groupName} - %{appName}',
@@ -431,6 +426,16 @@ export default {
       share: 'Partager - %{appName}'
     },
     consent: {
+      register_title: "Enregistrer l'application",
+      register_text:
+        "Pour être utilisée, l'application requiert les autorisations suivantes sur votre porte-données personnel.",
+      register_text_group:
+        "Pour être utilisée, l'application requiert les autorisations suivantes sur le porte-données de %{name}.",
+      register: 'Enregistrer',
+      register_and_continue: 'Enregistrer et continuer',
+      new_data: 'Nouveau',
+      will_be_added: 'Sera ajouté au porte-données',
+      item_count: '%{smart_count} élément |||| %{smart_count} éléments',
       via: 'via',
       choose_public: 'Choisissez un profil à partager publiquement',
       choose_members: 'Choisissez un profil à partager avec les membres de %{name}',
@@ -469,6 +474,52 @@ export default {
       profile_name: 'Nom du profil',
       profile_name_helper: 'Vu par vous seul·e',
       unknown_request: "Cette demande ne fait pas partie de celles déclarées par l'application"
+    },
+    grant: {
+      title: 'Donner des droits',
+      text: "L'application est maintenant enregistrée sur le porte-données de %{name}. Vous pouvez maintenant donner des droits particuliers.",
+      admins: 'Administrateurs',
+      members: 'Membres',
+      people: '%{smart_count} personne |||| %{smart_count} personnes',
+      authenticated_hint: 'Membres ou non',
+      everyone_hint: 'Même sans se connecter',
+      full: 'Accès complet',
+      like_members: 'Comme les membres',
+      mixed: 'Varié',
+      all_data: '%{rights} toutes les données',
+      some_data: '%{rights} : %{types}',
+      from_members: 'Déjà accordé à tous les membres',
+      locked: 'Non modifiable',
+      later: 'Plus tard',
+      save: 'Enregistrer'
+    },
+    group_setup: {
+      select_title: 'Choisir un porte-données collectif',
+      select_text: 'Choisissez un porte-données collectif que vous administrez.',
+      select_text_app: "L'application sera enregistrée sur le porte-données d'un collectif que vous administrez.",
+      create_new: 'Créer un nouveau porte-données collectif',
+      continue: 'Continuer',
+      create_title: 'Créer un porte-données collectif',
+      create_text: 'Vous en serez propriétaire.',
+      create_text_app: "Vous en serez propriétaire. L'application y sera enregistrée ensuite.",
+      name: 'Nom',
+      name_placeholder: 'Ex. Amap du Val',
+      id: 'Identifiant',
+      id_placeholder: 'amap-du-val',
+      id_helper: 'Ne pourra plus être modifié.',
+      type: 'Type',
+      type_group_hint: 'Un collectif, formel ou non',
+      type_organization_hint: 'Association, coopérative, entreprise…',
+      type_application_hint: 'Une appli ou un service en ligne',
+      logo: 'Logo',
+      optional: '(facultatif)',
+      choose_image: 'Choisir une image',
+      hosted_on: 'Hébergé sur %{host}',
+      change_provider: "changer d'hébergeur",
+      create: 'Créer',
+      create_and_continue: 'Créer et continuer',
+      created: 'Porte-données collectif créé',
+      create_error: 'Impossible de créer le porte-données collectif : %{error}'
     },
     placeholder: {
       user_id: '@utilisateur@serveur.com',

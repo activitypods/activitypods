@@ -7,6 +7,9 @@ import { MIME_TYPES } from '@semapps/mime-types';
 import { arraysEqual, expandPublicGrantee, getPublicAgentClass } from '../../../utils.ts';
 import { ServiceSchema } from 'moleculer';
 
+const FOAF_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
+const READ_MODES = ['acl:Read', 'http://www.w3.org/ns/auth/acl#Read'];
+
 const isTrue = (value: any) => `${value}` === 'true';
 const isRequired = (group: any) => group['interop:accessNecessity'] === 'interop:AccessRequired';
 
@@ -545,6 +548,13 @@ const RegistrationEndpointSchema = {
         );
       }
 
+      // The resource is as public as the data of this type in the groups
+      const publicTargets = targets.filter(t => getPublicAgentClass(t)).map(expandPublicGrantee);
+      for (const groupWebId of groupWebIds) {
+        if (!publicTargets.includes(FOAF_AGENT) && (await this.isPublicInGroup(ctx, groupWebId, shapeTreeUri)))
+          publicTargets.push(FOAF_AGENT);
+      }
+
       const existing = await ctx.call('access-authorizations.getByAccessNeed', { accessNeedUri, podWebId: webId });
       if (!existing) {
         await ctx.call('access-authorizations.post', { resource, contentType: MIME_TYPES.JSON, webId });
@@ -556,10 +566,10 @@ const RegistrationEndpointSchema = {
         });
       }
 
-      for (const target of targets.filter(t => getPublicAgentClass(t))) {
+      for (const grantee of publicTargets) {
         await ctx.call('access-authorizations.addForSingleResource', {
           resourceUri,
-          grantee: expandPublicGrantee(target),
+          grantee,
           accessModes: ['acl:Read'],
           webId
         });
@@ -588,6 +598,22 @@ const RegistrationEndpointSchema = {
           });
         }
       }
+    },
+
+    async isPublicInGroup(ctx, groupWebId: string, shapeTreeUri: string) {
+      return this.withMeta(ctx, async () => {
+        const groupAccount = await ctx.call('auth.account.findByWebId', { webId: groupWebId });
+        const authorizations = await ctx.call(
+          'access-authorizations.listForShapeTree',
+          { shapeTreeUri, webId: groupWebId },
+          { meta: { dataset: groupAccount.username } }
+        );
+        return authorizations.some(
+          (authorization: any) =>
+            expandPublicGrantee(authorization['interop:grantee']) === FOAF_AGENT &&
+            arrayOf(authorization['interop:accessMode']).some(mode => READ_MODES.includes(mode))
+        );
+      });
     },
 
     // The meta passed to the calls is merged in the context

@@ -47,12 +47,12 @@ import useFetchShapeTree from '../../hooks/useFetchShapeTree';
 import { arrayOf, formatUsername, getRights, isGroupActor, withoutOwnerRole, Rights } from '../../utils';
 
 // All the rights imply reading
-type Access = Partial<Rights> & { share?: boolean };
-type Right = keyof Access;
+export type Access = Partial<Rights> & { share?: boolean };
+export type Right = keyof Access;
 const RIGHTS: Right[] = ['read', 'create', 'update', 'delete', 'share'];
 const FULL_ACCESS: Access = { read: true, create: true, update: true, delete: true, share: true };
 
-const toAccess = (accessModes: string[], onContainer: boolean, delegationAllowed?: boolean): Access => ({
+export const toAccess = (accessModes: string[], onContainer: boolean, delegationAllowed?: boolean): Access => ({
   ...getRights(accessModes, onContainer),
   share: !!delegationAllowed && accessModes.length > 0
 });
@@ -60,7 +60,7 @@ const toAccess = (accessModes: string[], onContainer: boolean, delegationAllowed
 // Who may create resources may also update and delete them
 const CREATOR_MODES = ['acl:Update', 'acl:Delete'];
 
-const toModes = (access: Access = {}) => {
+export const toModes = (access: Access = {}) => {
   if (!access.read) return { accessModes: [], creatorAccessModes: [] };
   const accessModes = [
     'acl:Read',
@@ -74,17 +74,17 @@ const toModes = (access: Access = {}) => {
   };
 };
 
-const toggleRight = (access: Access = {}, right: Right): Access => {
+export const toggleRight = (access: Access = {}, right: Right): Access => {
   const value = !access[right];
   if (right === 'read' && !value) return {};
   return { ...access, [right]: value, read: true };
 };
 
-const sameAccess = (a: Access = {}, b: Access = {}) => RIGHTS.every(right => !!a[right] === !!b[right]);
+export const sameAccess = (a: Access = {}, b: Access = {}) => RIGHTS.every(right => !!a[right] === !!b[right]);
 
 // The authorizations are managed by the server of the data owner, which may be another one (e.g. a remote group).
 // The data provider reaches it through the proxy of the user's Pod.
-const getAuthorizationsEndpoint = (ownerUri?: string | null) => {
+export const getAuthorizationsEndpoint = (ownerUri?: string | null) => {
   const serverUrl =
     !ownerUri || ownerUri.startsWith(CONFIG.BACKEND_URL) ? CONFIG.BACKEND_URL : new URL(ownerUri).origin;
   return urlJoin(serverUrl, '.auth-agent/authorizations');

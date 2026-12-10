@@ -247,6 +247,26 @@ describe('Optional access needs granted on demand', () => {
     });
   });
 
+  test('The profile is as public as the profiles of the group', async () => {
+    await call(alice, 'authorization-endpoint.updateAuthorizations', {
+      shapeTreeUri: PROFILE_SHAPE_TREE,
+      podWebId: groupWebId,
+      authorizations: [{ grantee: 'http://xmlns.com/foaf/0.1/Agent', accessModes: ['acl:Read'] }]
+    });
+
+    await call(bob, 'registration-endpoint.grant', {
+      appUri: APP_URI,
+      accessNeedGroup: getOptionalGroup().id,
+      selectedResources: { [getProfileNeedUri()]: bob.url }
+    });
+
+    await waitForExpect(async () => {
+      await expect(hasPermissions(podProvider, bob.url, { read: true }, 'anon')).resolves.toMatchObject({
+        read: true
+      });
+    });
+  });
+
   test('Changing an optional need which was granted requires an upgrade', async () => {
     const oldNeedUri = getProfileNeedUri();
     manifest = manifestFor(['public', 'org']);

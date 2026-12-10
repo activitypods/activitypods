@@ -234,7 +234,9 @@ const AuthorizationEndpointSchema = {
           id: getSlugFromUri(getId(role)),
           label: role['skos:prefLabel'],
           // The admins have full access to the data of the group
-          isAdmin: arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageAccess')
+          isAdmin: arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageAccess'),
+          isDefaultRole: role['interop:isDefaultRole'] === true,
+          membersCount: arrayOf(members[getId(role)]).filter(uri => uri !== groupWebId).length
         })),
         members: [...new Set(Object.values(members).flat())].filter(uri => uri !== groupWebId)
       };

@@ -69,10 +69,28 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
   const shareWith = arrayOf(singleNeed?.['interop:shareWith']).map(t =>
     typeof t === 'string' ? t : t?.id || t?.['@id']
   );
-  const isPublic = shareWith.some(target => PUBLIC_AGENTS.includes(target));
   const targetGroup = groups.find(group => shareWith.includes(group.webIdData?.['pim:storage']));
+  const [groupIsPublic, setGroupIsPublic] = useState(false);
+  const isPublic = groupIsPublic || shareWith.some(target => PUBLIC_AGENTS.includes(target));
   const container = containers.find(c => c.shapeTreeUri === singleNeed?.['interop:registeredShapeTree']);
   const isProfile = arrayOf(container?.types).includes(PROFILE_TYPE);
+
+  // The resource is also made public if the group makes this type of data public
+  const shapeTreeUri = singleNeed?.['interop:registeredShapeTree'];
+  const targetGroupUri = targetGroup?.id;
+  useEffect(() => {
+    if (!targetGroupUri || !shapeTreeUri) return;
+    (async () => {
+      const config = await dataProvider.addPodServer(targetGroupUri);
+      const groupContainer = config.dataServers[targetGroupUri]?.containers?.find(c => c.shapeTreeUri === shapeTreeUri);
+      if (!groupContainer?.uri) return;
+      // Without credentials, as a visitor
+      const response = await fetch(groupContainer.uri, { headers: { Accept: 'application/ld+json' } });
+      setGroupIsPublic(response.ok);
+    })().catch(() => {
+      // The backend decides anyway
+    });
+  }, [targetGroupUri, shapeTreeUri, dataProvider]);
 
   // The resources of the user matching the shape tree, with whom they are already shared
   useEffect(() => {

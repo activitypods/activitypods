@@ -359,6 +359,11 @@ const RegistrationEndpointSchema = {
       async handler(ctx) {
         const { agent } = ctx.params;
         const webId = await this.actAsPod(ctx);
+        if (!agent) {
+          // The applications registered on the pod, as stored on registration
+          const container = await ctx.call('applications.list', { webId });
+          return arrayOf(container['ldp:contains']);
+        }
         return await ctx.call('app-registrations.getForAgent', { agentUri: agent, podWebId: webId });
       }
     },
@@ -531,6 +536,20 @@ const RegistrationEndpointSchema = {
         'interop:satisfiesAccessNeed': accessNeedUri
       };
 
+      // The resource is shared by the user, so it may be used beyond the app
+      const targets = arrayOf(accessNeed['interop:shareWith']).map(t => (typeof t === 'string' ? t : getId(t)));
+      const groupWebIds: string[] = [];
+      for (const target of targets.filter(t => !getPublicAgentClass(t))) {
+        groupWebIds.push(
+          await this.withMeta(ctx, async () => {
+            const [groupWebId] = await this.findGroupsByStorage(ctx, new Set([target]));
+            if (!groupWebId) throw new MoleculerError(`No group found with the storage ${target}`, 400, 'BAD REQUEST');
+            await this.checkGroupStorage(ctx, appUri, webId, groupWebId);
+            return groupWebId;
+          })
+        );
+      }
+
       const existing = await ctx.call('access-authorizations.getByAccessNeed', { accessNeedUri, podWebId: webId });
       if (!existing) {
         await ctx.call('access-authorizations.post', { resource, contentType: MIME_TYPES.JSON, webId });
@@ -542,29 +561,34 @@ const RegistrationEndpointSchema = {
         });
       }
 
-      // The resource is shared by the user, so it may be used beyond the app
-      for (const target of arrayOf(accessNeed['interop:shareWith']).map(t => (typeof t === 'string' ? t : getId(t)))) {
-        if (getPublicAgentClass(target)) {
-          await ctx.call('access-authorizations.addForSingleResource', {
-            resourceUri,
-            grantee: expandPublicGrantee(target),
-            accessModes: ['acl:Read'],
-            webId
-          });
-        } else {
-          const groupWebId = await this.withMeta(ctx, async () => {
-            const [groupWebId] = await this.findGroupsByStorage(ctx, new Set([target]));
-            if (!groupWebId) throw new MoleculerError(`No group found with the storage ${target}`, 400, 'BAD REQUEST');
-            await this.checkGroupStorage(ctx, appUri, webId, groupWebId);
-            return groupWebId;
-          });
-          // Like any personal data shared with a group, the members may read it but not share it further
-          await ctx.call('access-authorizations.addForSingleResource', {
-            resourceUri,
+      for (const target of targets.filter(t => getPublicAgentClass(t))) {
+        await ctx.call('access-authorizations.addForSingleResource', {
+          resourceUri,
+          grantee: expandPublicGrantee(target),
+          accessModes: ['acl:Read'],
+          webId
+        });
+      }
+      for (const groupWebId of groupWebIds) {
+        // Like any personal data shared with a group, the members may read it but not share it further
+        await ctx.call('access-authorizations.addForSingleResource', {
+          resourceUri,
+          grantee: groupWebId,
+          accessModes: ['acl:Read'],
+          delegationAllowed: true,
+          delegationLimit: 1,
+          webId
+        });
+      }
+
+      // The resource chosen before is not shared with the groups anymore, which removes it from their cache.
+      // It stays public, as it may have been public before.
+      const previousUris: string[] = arrayOf(existing?.['interop:hasDataInstance']).filter(uri => uri !== resourceUri);
+      for (const previousUri of previousUris) {
+        for (const groupWebId of groupWebIds) {
+          await ctx.call('access-authorizations.removeForSingleResource', {
+            resourceUri: previousUri,
             grantee: groupWebId,
-            accessModes: ['acl:Read'],
-            delegationAllowed: true,
-            delegationLimit: 1,
             webId
           });
         }

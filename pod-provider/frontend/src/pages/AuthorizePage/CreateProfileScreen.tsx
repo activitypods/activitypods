@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { useDataProvider, useGetIdentity, useNotify, useTranslate } from 'react-admin';
+import { useDataProvider, useGetIdentity, useGetOne, useNotify, useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ConsentLayout, {
@@ -23,48 +23,56 @@ const FIELDS: { key: FieldKey; label: string }[] = [
 const sectionLabelSx = { fontSize: 14, fontWeight: 600 };
 
 /**
- * Create a profile from the public profile, the private profile or from scratch, keeping only the chosen fields
+ * Create a profile from the public profile, the private profile or from scratch, keeping only the chosen fields.
+ * With a profileUri, edit this profile instead.
  */
 const CreateProfileScreen = ({
+  profileUri,
   defaultLabel,
   submitLabel,
   onCancel,
-  onCreated
+  onSaved
 }: {
+  profileUri?: string;
   defaultLabel: string;
   submitLabel: string;
   onCancel: () => void;
-  onCreated: (profileUri: string) => Promise<void>;
+  onSaved: (profileUri: string) => Promise<void>;
 }) => {
   const translate = useTranslate();
   const notify = useNotify();
   const dataProvider = useDataProvider();
   const { data: identity } = useGetIdentity();
+  const { data: profile } = useGetOne('Profile', { id: profileUri }, { enabled: !!profileUri });
   const [source, setSource] = useState<Source>('private');
   const [excluded, setExcluded] = useState<Record<string, boolean>>({});
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const [label, setLabel] = useState(defaultLabel);
+  const [labelEdit, setLabel] = useState<string>();
   const [file, setFile] = useState<File>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const values: Record<string, string | undefined> = useMemo(() => {
     const webId = identity?.webIdData || {};
-    const profile = identity?.profileData || {};
+    const privateProfile = identity?.profileData || {};
+    const fromProfile = (p: any) => ({
+      'vcard:given-name': p['vcard:given-name'],
+      'vcard:family-name': p['vcard:family-name'],
+      'vcard:note': p['vcard:note'],
+      'vcard:photo': p['vcard:photo']
+    });
+    if (profileUri) return profile ? fromProfile(profile) : {};
     switch (source) {
       case 'public':
         return { 'vcard:given-name': webId.name, 'vcard:note': webId.summary, 'vcard:photo': webId.icon?.url };
       case 'private':
-        return {
-          'vcard:given-name': profile['vcard:given-name'],
-          'vcard:family-name': profile['vcard:family-name'],
-          'vcard:note': profile['vcard:note'],
-          'vcard:photo': profile['vcard:photo']
-        };
+        return fromProfile(privateProfile);
       default:
         return {};
     }
-  }, [identity, source]);
+  }, [identity, source, profileUri, profile]);
+
+  const label = labelEdit ?? (profileUri ? profile?.['skos:prefLabel'] || '' : defaultLabel);
 
   const fileUrl = useMemo(() => file && URL.createObjectURL(file), [file]);
   const photo = fileUrl || (!excluded['vcard:photo'] ? values['vcard:photo'] : undefined);
@@ -76,18 +84,22 @@ const CreateProfileScreen = ({
     try {
       const givenName = value('vcard:given-name');
       const familyName = value('vcard:family-name');
-      const { data } = await dataProvider.create('Profile', {
-        data: {
-          'skos:prefLabel': label,
-          'as:describes': identity?.id,
-          'vcard:given-name': givenName,
-          'vcard:family-name': familyName,
-          'vcard:fn': [givenName, familyName].filter(Boolean).join(' ') || undefined,
-          'vcard:note': value('vcard:note'),
-          'vcard:photo': file ? { rawFile: await compressImage(file) } : photo
-        }
-      });
-      await onCreated(data.id as string);
+      const data = {
+        'skos:prefLabel': label,
+        describes: identity?.id,
+        'vcard:given-name': givenName,
+        'vcard:family-name': familyName,
+        'vcard:fn': [givenName, familyName].filter(Boolean).join(' ') || undefined,
+        'vcard:note': value('vcard:note'),
+        'vcard:photo': file ? { rawFile: await compressImage(file) } : photo
+      };
+      if (profileUri) {
+        await dataProvider.update('Profile', { id: profileUri, data: { ...profile, ...data }, previousData: profile });
+        await onSaved(profileUri);
+      } else {
+        const { data: created } = await dataProvider.create('Profile', { data });
+        await onSaved(created.id as string);
+      }
     } catch (e: any) {
       setIsSubmitting(false);
       notify(e.message, { type: 'error' });
@@ -101,7 +113,10 @@ const CreateProfileScreen = ({
           <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
             {translate('ra.action.cancel')}
           </SecondaryButton>
-          <PrimaryButton onClick={onSubmit} disabled={isSubmitting || !label.trim() || !value('vcard:given-name')}>
+          <PrimaryButton
+            onClick={onSubmit}
+            disabled={isSubmitting || (!!profileUri && !profile) || !label.trim() || !value('vcard:given-name')}
+          >
             {submitLabel}
           </PrimaryButton>
         </>
@@ -123,41 +138,43 @@ const CreateProfileScreen = ({
           <ArrowBackIcon sx={{ fontSize: 16 }} />
           {translate('app.consent.your_profiles')}
         </ButtonBase>
-        <Title>{translate('app.consent.create_profile')}</Title>
+        <Title>{translate(profileUri ? 'app.consent.edit_profile' : 'app.consent.create_profile')}</Title>
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <Box component="span" sx={sectionLabelSx}>
-          {translate('app.consent.start_from')}
+      {!profileUri && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Box component="span" sx={sectionLabelSx}>
+            {translate('app.consent.start_from')}
+          </Box>
+          <Box role="group" aria-label={translate('app.consent.start_from')} sx={{ display: 'flex', gap: 0.75 }}>
+            {(['empty', 'public', 'private'] as Source[]).map(id => (
+              <ButtonBase
+                key={id}
+                aria-pressed={id === source}
+                onClick={() => {
+                  setSource(id);
+                  setEdits({});
+                }}
+                sx={{
+                  flex: 1,
+                  minHeight: 40,
+                  px: 1,
+                  borderRadius: 999,
+                  fontFamily: 'inherit',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  whiteSpace: 'nowrap',
+                  ...(id === source
+                    ? { bgcolor: colors.text, color: '#FFFFFF', border: `1px solid ${colors.text}` }
+                    : { bgcolor: colors.surface, color: colors.text, border: `1px solid ${colors.border}` })
+                }}
+              >
+                {translate(`app.consent.source_${id}`)}
+              </ButtonBase>
+            ))}
+          </Box>
         </Box>
-        <Box role="group" aria-label={translate('app.consent.start_from')} sx={{ display: 'flex', gap: 0.75 }}>
-          {(['empty', 'public', 'private'] as Source[]).map(id => (
-            <ButtonBase
-              key={id}
-              aria-pressed={id === source}
-              onClick={() => {
-                setSource(id);
-                setEdits({});
-              }}
-              sx={{
-                flex: 1,
-                minHeight: 40,
-                px: 1,
-                borderRadius: 999,
-                fontFamily: 'inherit',
-                fontSize: 13,
-                fontWeight: 500,
-                whiteSpace: 'nowrap',
-                ...(id === source
-                  ? { bgcolor: colors.text, color: '#FFFFFF', border: `1px solid ${colors.text}` }
-                  : { bgcolor: colors.surface, color: colors.text, border: `1px solid ${colors.border}` })
-              }}
-            >
-              {translate(`app.consent.source_${id}`)}
-            </ButtonBase>
-          ))}
-        </Box>
-      </Box>
+      )}
 
       <Box sx={{ display: 'flex', gap: 1.75, alignItems: 'center' }}>
         {photo ? (

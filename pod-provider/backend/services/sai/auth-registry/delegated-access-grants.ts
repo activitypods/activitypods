@@ -42,6 +42,18 @@ const copyGrant = (grant: any) => {
   return properties;
 };
 
+// A delegated grant may be delegated again only if the limit of the original grant allows it
+const delegationOf = (grant: any) => {
+  const delegationAllowed =
+    grant['interop:delegationAllowed'] &&
+    (grant['interop:delegationLimit'] === undefined || grant['interop:delegationLimit'] > 1);
+  return {
+    'interop:delegationAllowed': delegationAllowed ? true : undefined,
+    'interop:delegationLimit':
+      delegationAllowed && grant['interop:delegationLimit'] ? grant['interop:delegationLimit'] - 1 : undefined
+  };
+};
+
 const DelegatedAccessGrantsSchema = {
   name: 'delegated-access-grants' as const,
   mixins: CONFIG.QUEUE_SERVICE_URL
@@ -267,7 +279,8 @@ const DelegatedAccessGrantsSchema = {
           'interop:granteeType': authorization['interop:granteeType'],
           'interop:grantedBy': authorization['interop:grantedBy'],
           'interop:satisfiesAccessNeed': authorization['interop:satisfiesAccessNeed'],
-          'interop:delegationOfGrant': getId(grant)
+          'interop:delegationOfGrant': getId(grant),
+          ...delegationOf(grant)
         };
 
         if (delegatedGrant) {
@@ -456,10 +469,6 @@ const DelegatedAccessGrantsSchema = {
           }
         }
 
-        const delegationAllowed =
-          grant['interop:delegationAllowed'] &&
-          (grant['interop:delegationLimit'] === undefined || grant['interop:delegationLimit'] > 1);
-
         const accessModes = isFromRegistry
           ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
           : authorization['interop:accessMode'];
@@ -488,9 +497,7 @@ const DelegatedAccessGrantsSchema = {
               'interop:accessMode': accessModes,
               'interop:creatorAccessMode': creatorAccessModes,
               'interop:derivedFromRoleRegistration': authorization['interop:derivedFromRoleRegistration'],
-              'interop:delegationAllowed': delegationAllowed ? true : undefined,
-              'interop:delegationLimit':
-                delegationAllowed && grant['interop:delegationLimit'] ? grant['interop:delegationLimit'] - 1 : undefined
+              ...delegationOf(grant)
             }
           },
           { parentCtx: ctx }

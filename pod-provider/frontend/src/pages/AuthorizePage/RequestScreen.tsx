@@ -40,6 +40,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
   const [resources, setResources] = useState<ResourceChoice[]>();
   const [selected, setSelected] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
+  const [editing, setEditing] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [version, setVersion] = useState(0);
 
@@ -151,10 +152,25 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
         defaultLabel={targetGroup?.name || appName}
         submitLabel={translate('app.consent.create_and_share')}
         onCancel={() => setIsCreating(false)}
-        onCreated={async profileUri => {
+        onSaved={async profileUri => {
           setVersion(v => v + 1);
           setIsCreating(false);
           await grant(profileUri);
+        }}
+      />
+    );
+  }
+
+  if (editing) {
+    return (
+      <CreateProfileScreen
+        profileUri={editing}
+        defaultLabel={targetGroup?.name || appName}
+        submitLabel={translate('ra.action.save')}
+        onCancel={() => setEditing(undefined)}
+        onSaved={async () => {
+          setVersion(v => v + 1);
+          setEditing(undefined);
         }}
       />
     );
@@ -245,6 +261,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
             resource={resource}
             selected={resource.id === selected}
             onSelect={() => setSelected(resource.id)}
+            onEdit={isProfile ? () => setEditing(resource.id) : undefined}
             willBePublic={isPublic && !resource.isPublic}
           />
         ))}

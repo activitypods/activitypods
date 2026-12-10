@@ -237,6 +237,12 @@ const SaiAuthorizerSchema = {
       async handler(ctx) {
         await this.cleanByUri('getDataRegistration', ctx.params.resourceUri);
       }
+    },
+    // E.g. a resource shared with a group which is removed from its cache
+    'ldp.container.detached': {
+      async handler(ctx) {
+        await this.cleanByUri('getDataRegistration', ctx.params.resourceUri);
+      }
     }
   },
   methods: {

@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import { colors } from '../../common/consent/ConsentLayout';
 
 export type ResourceChoice = {
@@ -17,11 +18,13 @@ const ResourceCard = ({
   resource,
   selected,
   onSelect,
+  onEdit,
   willBePublic
 }: {
   resource: ResourceChoice;
   selected: boolean;
   onSelect: () => void;
+  onEdit?: () => void;
   willBePublic: boolean;
 }) => {
   const translate = useTranslate();
@@ -142,6 +145,23 @@ const ResourceCard = ({
               <WarningAmberIcon sx={{ fontSize: 16 }} />
               {translate('app.consent.public_warning')}
             </Box>
+          )}
+          {onEdit && (
+            <ButtonBase
+              onClick={onEdit}
+              sx={{
+                alignSelf: 'flex-start',
+                minHeight: 36,
+                gap: 0.75,
+                color: colors.accent,
+                fontFamily: 'inherit',
+                fontSize: 14,
+                fontWeight: 500
+              }}
+            >
+              <EditOutlinedIcon sx={{ fontSize: 16 }} />
+              {translate('app.consent.edit')}
+            </ButtonBase>
           )}
         </Box>
       )}

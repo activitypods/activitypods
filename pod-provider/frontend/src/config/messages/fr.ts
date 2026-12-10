@@ -445,6 +445,8 @@ export default {
       create_profile: 'Créer un nouveau profil',
       share: 'Partager',
       share_profile: 'Partager ce profil',
+      edit: 'Modifier',
+      edit_profile: 'Modifier le profil',
       make_public_and_share: 'Rendre public et partager',
       share_with_members: 'Partager avec les membres',
       create_and_share: 'Créer et partager',

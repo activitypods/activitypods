@@ -22,7 +22,11 @@ const manifestFor = (shareWith: string[]) => ({
       optional: [{ shapeTreeUri: PROFILE_SHAPE_TREE, accessMode: 'acl:Read', singleInstance: true, shareWith }]
     },
     org: {
-      required: [{ shapeTreeUri: EVENT_SHAPE_TREE, accessMode: ['acl:Read', 'acl:Write'] }]
+      required: [
+        { shapeTreeUri: EVENT_SHAPE_TREE, accessMode: ['acl:Read', 'acl:Write'] },
+        // The app of the group may read the profiles shared with it
+        { shapeTreeUri: PROFILE_SHAPE_TREE, accessMode: 'acl:Read' }
+      ]
     }
   }
 });
@@ -48,6 +52,14 @@ describe('Optional access needs granted on demand', () => {
 
   const getBobAuthorizations = () =>
     call(bob, 'access-authorizations.listByGrantee', { grantee: APP_URI, webId: bob.id });
+
+  // Without the optional need, only the needs on the data of the group are granted
+  const expectOnlyGroupNeeds = (authorizations: any[]) => {
+    expect(authorizations.map((a: any) => a['interop:registeredShapeTree']).sort()).toEqual(
+      [EVENT_SHAPE_TREE, PROFILE_SHAPE_TREE].sort()
+    );
+    expect(authorizations.some((a: any) => a['interop:satisfiesAccessNeed'] === getProfileNeedUri())).toBe(false);
+  };
 
   const getStatus = () => podProvider.call('app-status.get', { appUri: APP_URI }, { meta: { webId: bob.id } });
 
@@ -113,8 +125,7 @@ describe('Optional access needs granted on demand', () => {
       acceptedSpecialRights: ['apods:PostOutbox']
     });
 
-    const authorizations = await getBobAuthorizations();
-    expect(authorizations.map((a: any) => a['interop:registeredShapeTree'])).toEqual([EVENT_SHAPE_TREE]);
+    expectOnlyGroupNeeds(await getBobAuthorizations());
 
     await expect(getStatus()).resolves.toMatchObject({ installed: true, upgradeNeeded: false });
   });
@@ -173,6 +184,60 @@ describe('Optional access needs granted on demand', () => {
     });
   });
 
+  test('Choosing another profile removes the previous one from the group', async () => {
+    const profilesUri = urlJoin(bob.id, 'data/vcard/individual');
+    const otherProfileUri = await call(bob, 'ldp.container.post', {
+      containerUri: profilesUri,
+      resource: {
+        '@context': 'https://www.w3.org/ns/activitystreams',
+        type: ['vcard:Individual', 'Profile'],
+        'vcard:given-name': 'Bob',
+        describes: bob.id
+      },
+      contentType: MIME_TYPES.JSON,
+      webId: bob.id
+    });
+
+    const getCachedProfiles = async () => {
+      const container = await podProvider.call(
+        'ldp.container.get',
+        { containerUri: urlJoin(groupWebId, 'data/vcard/individual'), accept: MIME_TYPES.JSON, webId: alice.id },
+        { meta: { dataset: 'acme' } }
+      );
+      return arrayOf(container['ldp:contains']).map((r: any) => r.id);
+    };
+
+    await call(bob, 'registration-endpoint.grant', {
+      appUri: APP_URI,
+      accessNeedGroup: getOptionalGroup().id,
+      selectedResources: { [getProfileNeedUri()]: otherProfileUri }
+    });
+
+    await waitForExpect(async () => {
+      const cached = await getCachedProfiles();
+      expect(cached).toContain(otherProfileUri);
+      expect(cached).not.toContain(bob.url);
+    });
+    await waitForExpect(async () => {
+      await expect(hasPermissions(podProvider, bob.url, { read: true }, alice.id)).resolves.toMatchObject({
+        read: false
+      });
+    });
+
+    // Back to the first profile
+    await call(bob, 'registration-endpoint.grant', {
+      appUri: APP_URI,
+      accessNeedGroup: getOptionalGroup().id,
+      selectedResources: { [getProfileNeedUri()]: bob.url }
+    });
+
+    await waitForExpect(async () => {
+      const cached = await getCachedProfiles();
+      expect(cached).toContain(bob.url);
+      expect(cached).not.toContain(otherProfileUri);
+    });
+  });
+
   test('Changing an optional need which was granted requires an upgrade', async () => {
     const oldNeedUri = getProfileNeedUri();
     manifest = manifestFor(['public', 'org']);
@@ -184,8 +249,7 @@ describe('Optional access needs granted on demand', () => {
 
     // The profile must be chosen again
     await waitForExpect(async () => {
-      const authorizations = await getBobAuthorizations();
-      expect(authorizations.map((a: any) => a['interop:registeredShapeTree'])).toEqual([EVENT_SHAPE_TREE]);
+      expectOnlyGroupNeeds(await getBobAuthorizations());
     });
 
     await call(bob, 'registration-endpoint.grant', {

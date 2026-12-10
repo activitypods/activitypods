@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useDataProvider, useGetIdentity } from 'react-admin';
 import { useLocation } from 'react-router-dom';
 import { useWebfinger } from '@semapps/activitypub-components';
+import { SemanticDataProvider } from '@semapps/semantic-data-provider';
 import RealmContext from '../contexts/RealmContext';
 
 const RealmContextProvider = ({ children }: any) => {
@@ -10,7 +11,7 @@ const RealmContextProvider = ({ children }: any) => {
   const { data: userData, isLoading: isUserLoading, refetch: refetchUser } = useGetIdentity();
   const webfinger = useWebfinger();
   const location = useLocation();
-  const dataProvider = useDataProvider();
+  const dataProvider = useDataProvider<SemanticDataProvider>();
 
   const isGroup = location.pathname.startsWith('/group/');
   const webfingerId = isGroup ? location.pathname.split('/')[2] : undefined;
@@ -18,6 +19,8 @@ const RealmContextProvider = ({ children }: any) => {
   const loadGroup = useCallback(
     async (groupUri: string) => {
       const { data } = await dataProvider.getOne('Actor', { id: groupUri });
+      // The containers of the group are then available with its WebID as server key
+      await dataProvider.addPodServer(groupUri);
       setGroupData({
         // @ts-expect-error TS(2345): Argument of type '{ id: any; fullName: any; avatar... Remove this comment to see the full error message
         id: data.id,

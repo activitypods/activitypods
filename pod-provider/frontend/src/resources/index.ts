@@ -1,3 +1,4 @@
+export { default as AccessAuthorization } from './AccessAuthorization';
 export { default as AccessGrant } from './AccessGrant';
 export { default as Actor } from './Actor';
 export { default as App } from './App';

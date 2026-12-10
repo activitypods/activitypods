@@ -61,6 +61,15 @@ const MenuBar = () => {
               {translate('app.page.members')}
             </Link>
           )}
+          {isGroup && rights.includes('interop:ManageAccess') && (
+            <Link
+              to={`/group/${data?.webfingerId}/apps`}
+              className={classes.link}
+              aria-label={translate('app.page.group_apps')}
+            >
+              {translate('app.page.group_apps')}
+            </Link>
+          )}
           {(!isGroup || rights.includes('interop:ManageAccess')) && (
             <Link
               to={isGroup ? `/group/${data?.webfingerId}/data` : '/data'}

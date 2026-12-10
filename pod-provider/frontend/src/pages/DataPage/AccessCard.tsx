@@ -120,7 +120,7 @@ const AccessCard = ({ container, resourceUri }: { container: any; resourceUri?: 
         podWebId={pod?.id}
         onClose={() => {
           setOpen(false);
-          queryClient.invalidateQueries({ queryKey: ['podAuthorizations'] });
+          queryClient.invalidateQueries({ queryKey: ['AccessAuthorization'] });
         }}
       />
     </Card>

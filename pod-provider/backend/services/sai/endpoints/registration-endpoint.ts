@@ -359,11 +359,6 @@ const RegistrationEndpointSchema = {
       async handler(ctx) {
         const { agent } = ctx.params;
         const webId = await this.actAsPod(ctx);
-        if (!agent) {
-          // The applications registered on the pod, as stored on registration
-          const container = await ctx.call('applications.list', { webId });
-          return arrayOf(container['ldp:contains']);
-        }
         return await ctx.call('app-registrations.getForAgent', { agentUri: agent, podWebId: webId });
       }
     },

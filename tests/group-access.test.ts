@@ -46,15 +46,28 @@ describe('Test access to groups data through roles', () => {
 
   const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { groupWebId, role });
 
-  // Registry set, data registry, auth registry and access authorizations
+  // The registries, the registered applications and the private type index
   const getRegistries = async () => {
     const registries = [];
-    for (const service of ['registry-set', 'data-registry', 'auth-registry']) {
+    for (const service of [
+      'registry-set',
+      'data-registry',
+      'auth-registry',
+      'agent-registry',
+      'solid-preferences-file'
+    ]) {
       const uri = await callAsGroup(`${service}.waitForResourceCreation`, { webId: groupWebId });
       registries.push({ uri, type: 'resource' });
     }
-    const uri = await callAsGroup('access-authorizations.getContainerUri', { webId: groupWebId });
-    return [...registries, { uri, type: 'container' }];
+    registries.push({
+      uri: await callAsGroup('type-indexes.getPrivateIndex', { webId: groupWebId }),
+      type: 'resource'
+    });
+    for (const service of ['access-authorizations', 'app-registrations', 'applications', 'type-registrations']) {
+      const uri = await callAsGroup(`${service}.getContainerUri`, { webId: groupWebId });
+      registries.push({ uri, type: 'container' });
+    }
+    return registries;
   };
 
   const canReadRegistries = async (actor: any) =>
@@ -113,16 +126,16 @@ describe('Test access to groups data through roles', () => {
   });
 
   test('Only the roles with the ManageAccess right can read the registries', async () => {
-    await expect(canReadRegistries(alice)).resolves.toEqual([true, true, true, true]);
-    await expect(canReadRegistries(bob)).resolves.toEqual([false, false, false, false]);
+    await expect(canReadRegistries(alice)).resolves.not.toContain(false);
+    await expect(canReadRegistries(bob)).resolves.not.toContain(true);
 
     await addToRole(bob, 'member');
-    await expect(canReadRegistries(bob)).resolves.toEqual([false, false, false, false]);
+    await expect(canReadRegistries(bob)).resolves.not.toContain(true);
   });
 
   test('A member of the Admin role can read the registries, but not modify them', async () => {
     await addToRole(craig, 'admin');
-    await expect(canReadRegistries(craig)).resolves.toEqual([true, true, true, true]);
+    await expect(canReadRegistries(craig)).resolves.not.toContain(false);
 
     for (const { uri, type } of await getRegistries()) {
       await expect(
@@ -133,7 +146,7 @@ describe('Test access to groups data through roles', () => {
 
   test('Removing someone from the Admin role removes its access to the registries', async () => {
     await removeFromRole(craig, 'admin');
-    await expect(canReadRegistries(craig)).resolves.toEqual([false, false, false, false]);
+    await expect(canReadRegistries(craig)).resolves.not.toContain(true);
     await expect(podProvider.call('role-registrations.getMembers', { groupWebId })).resolves.not.toHaveProperty(
       craig.id
     );
@@ -146,13 +159,13 @@ describe('Test access to groups data through roles', () => {
       slug: 'moderator',
       role: { 'skos:prefLabel': 'Moderator', 'interop:hasMember': bob.id }
     });
-    await expect(canReadRegistries(bob)).resolves.toEqual([false, false, false, false]);
+    await expect(canReadRegistries(bob)).resolves.not.toContain(true);
 
     await podProvider.call('role-registrations.updateRole', {
       resourceUri: await getRoleUri('moderator'),
       role: { 'interop:extendsRole': adminUri }
     });
-    await expect(canReadRegistries(bob)).resolves.toEqual([true, true, true, true]);
+    await expect(canReadRegistries(bob)).resolves.not.toContain(false);
   });
 
   test('Deleting a role removes the access it gave to the registries', async () => {
@@ -160,7 +173,7 @@ describe('Test access to groups data through roles', () => {
       groupWebId,
       resourceUri: await getRoleUri('moderator')
     });
-    await expect(canReadRegistries(bob)).resolves.toEqual([false, false, false, false]);
+    await expect(canReadRegistries(bob)).resolves.not.toContain(true);
 
     const members = await podProvider.call('role-registrations.getMembers', { groupWebId });
     expect(Object.keys(members).sort()).toEqual([alice.id, bob.id].sort());

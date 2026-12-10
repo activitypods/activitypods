@@ -2,16 +2,19 @@ import { useCallback, useState, useEffect } from 'react';
 import { useDataProvider, useGetIdentity } from 'react-admin';
 import urlJoin from 'url-join';
 
-const useAgentRegistration = agentUri => {
+const useAgentRegistration = (agentUri, podWebId) => {
   const [agentRegistration, setAgentRegistration] = useState();
   const [loaded, setLoaded] = useState(false);
   const dataProvider = useDataProvider();
   const { data: identity } = useGetIdentity();
 
   const fetchAgentRegistration = useCallback(async () => {
-    const oidcIssuer = identity?.webIdData?.['solid:oidcIssuer'] || new URL(identity?.id).origin;
-    const endpointUrl = new URL(urlJoin(oidcIssuer, '.auth-agent/app-registrations'));
+    const serverUrl = podWebId
+      ? new URL(podWebId).origin
+      : identity?.webIdData?.['solid:oidcIssuer'] || new URL(identity?.id).origin;
+    const endpointUrl = new URL(urlJoin(serverUrl, '.auth-agent/app-registrations'));
     endpointUrl.searchParams.append('agent', agentUri);
+    if (podWebId) endpointUrl.searchParams.append('podWebId', podWebId);
 
     const { json } = await dataProvider.fetch(endpointUrl.toString());
     if (json) {
@@ -20,7 +23,7 @@ const useAgentRegistration = agentUri => {
     } else {
       throw new Error(`Unable to fetch ${endpointUrl}`);
     }
-  }, [dataProvider, identity, setAgentRegistration]);
+  }, [dataProvider, identity, podWebId, setAgentRegistration]);
 
   useEffect(() => {
     if (identity?.webIdData) {

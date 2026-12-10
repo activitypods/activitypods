@@ -10,6 +10,7 @@ import useAccessGrants from '../../hooks/useAccessGrants';
 import useAgentRegistration from '../../hooks/useAgentRegistration';
 import useUpgradeApp from '../../hooks/useUpgradeApp';
 import useRemoveApp from '../../hooks/useRemoveApp';
+import useRealmContext from '../../hooks/useRealmContext';
 import { arraysEqual, arrayOf } from '../../utils';
 
 const AppSettingsDialog = ({ application, open, onClose }: any) => {
@@ -19,15 +20,17 @@ const AppSettingsDialog = ({ application, open, onClose }: any) => {
   const translate = useTranslate();
   const notify = useNotify();
   const refresh = useRefresh();
+  const { isGroup, data: pod } = useRealmContext() as any;
+  const podWebId = isGroup ? pod?.id : undefined;
 
   const {
     requiredAccessNeeds,
     optionalAccessNeeds,
     loaded: accessNeedsLoaded,
     error: accessNeedsError
-  } = useAccessNeeds(application);
-  const { accessGrants, loaded: accessGrantsLoaded } = useAccessGrants(application.id);
-  const { agentRegistration, loaded: agentRegistrationLoaded } = useAgentRegistration(application.id);
+  } = useAccessNeeds(application, podWebId);
+  const { accessGrants, loaded: accessGrantsLoaded } = useAccessGrants(application.id, podWebId);
+  const { agentRegistration, loaded: agentRegistrationLoaded } = useAgentRegistration(application.id, podWebId);
   const removeApp = useRemoveApp();
   const upgradeApp = useUpgradeApp();
 
@@ -66,19 +69,24 @@ const AppSettingsDialog = ({ application, open, onClose }: any) => {
     setNewAccessNeedsUris
   ]);
 
-  const onRemove = useCallback(() => {
+  const onRemove = useCallback(async () => {
     try {
       notify('app.notification.app_removal_in_progress');
       setIsPending(true);
-      // This will redirect to the app logout and then back to the applications page
-      removeApp({ application });
+      // For the user's pod, this will redirect to the app logout and then back to the applications page
+      await removeApp({ application, podWebId });
+      if (podWebId) {
+        notify('app.notification.app_removed', { type: 'success' });
+        refresh();
+        onClose();
+      }
     } catch (e) {
       setIsPending(false);
       // @ts-expect-error TS(2571): Object is of type 'unknown'.
       notify(`Error on app removal: ${e.message}`, { type: 'error' });
       console.error(e);
     }
-  }, [removeApp, application, setIsPending, notify]);
+  }, [removeApp, application, podWebId, setIsPending, notify, refresh, onClose]);
 
   const onUpgrade = useCallback(async () => {
     try {
@@ -86,7 +94,8 @@ const AppSettingsDialog = ({ application, open, onClose }: any) => {
       setIsPending(true);
       await upgradeApp({
         appUri: application.id,
-        grantedAccessNeeds: newAccessNeedsUris
+        grantedAccessNeeds: newAccessNeedsUris,
+        podWebId
       });
       notify(`app.notification.app_upgraded`, { type: 'success' });
       setIsPending(false);
@@ -98,7 +107,7 @@ const AppSettingsDialog = ({ application, open, onClose }: any) => {
       notify(`Error on app upgrade: ${e.message}`, { type: 'error' });
       console.error(e);
     }
-  }, [upgradeApp, newAccessNeedsUris, setIsPending, onClose, notify, refresh]);
+  }, [upgradeApp, newAccessNeedsUris, podWebId, setIsPending, onClose, notify, refresh]);
 
   // Will be true if there is a difference between the old and the new access needs
   const showUpgradeButton = useMemo(() => {

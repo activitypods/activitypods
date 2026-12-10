@@ -50,7 +50,7 @@ const BottomBar = () => {
     } else if (location.pathname.startsWith('/network') || location.pathname.startsWith('/Tag')) {
       // @ts-expect-error TS(2345): Argument of type '"network"' is not assignable to ... Remove this comment to see the full error message
       setValue('network');
-    } else if (location.pathname.startsWith('/apps')) {
+    } else if (location.pathname.startsWith('/apps') || (isGroup && location.pathname.endsWith('/apps'))) {
       // @ts-expect-error TS(2345): Argument of type '"apps"' is not assignable to par... Remove this comment to see the full error message
       setValue('apps');
     } else if (location.pathname.startsWith('/data') || (isGroup && location.pathname.includes('/data'))) {
@@ -107,6 +107,17 @@ const BottomBar = () => {
               classes={{ selected: classes.selected }}
               aria-label={translate('app.page.apps')}
               aria-description={translate('app.accessibility.apps_link_description')}
+            />
+          )}
+          {isGroup && rights.includes('interop:ManageAccess') && (
+            <BottomNavigationAction
+              label={translate('app.page.apps_short')}
+              value="apps"
+              icon={<AppsIcon />}
+              component={Link}
+              to={`/group/${group?.webfingerId}/apps`}
+              classes={{ selected: classes.selected }}
+              aria-label={translate('app.page.group_apps')}
             />
           )}
           {(!isGroup || rights.includes('interop:ManageAccess')) && (

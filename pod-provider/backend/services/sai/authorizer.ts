@@ -19,8 +19,19 @@ const AGENT_PREDICATES: Record<string, string> = {
   'app-registrations': 'interop:registeredAgent'
 };
 
-// The registries that can be read by the roles with the ManageAccess right
-const ADMIN_REGISTRIES = ['registry-set', 'data-registry', 'auth-registry', 'access-authorizations'];
+// The containers that can be read by the roles with the ManageAccess right
+const ADMIN_CONTAINERS = [
+  'registry-set',
+  'data-registry',
+  'auth-registry',
+  'access-authorizations',
+  'agent-registry',
+  'app-registrations',
+  'applications',
+  'solid-preferences-file',
+  'type-indexes',
+  'type-registrations'
+];
 
 /**
  * Give the rights of the access grants and delegated access grants stored on the Pod
@@ -254,8 +265,8 @@ const SaiAuthorizerSchema = {
       if (!containerUri) return undefined;
       const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
 
-      if (ADMIN_REGISTRIES.includes(name)) {
-        return mode === 'acl:Read' && webId !== 'anon' && (await this.canManageAccess(ctx, uri, webId));
+      if (ADMIN_CONTAINERS.includes(name) && mode === 'acl:Read' && webId !== 'anon') {
+        if (await this.canManageAccess(ctx, uri, webId)) return true;
       }
       if (type !== 'resource' || !AGENT_PREDICATES[name]) return undefined;
 

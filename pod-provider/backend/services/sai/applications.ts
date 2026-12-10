@@ -7,7 +7,9 @@ const ApplicationsSchema = {
   mixins: [ControlledContainerMixin],
   settings: {
     acceptedTypes: ['interop:Application'],
-    typeIndex: 'private'
+    typeIndex: 'private',
+    // The copies of the applications are public, like the originals. The list of applications is not.
+    publicRead: true
   },
   actions: {
     get: {

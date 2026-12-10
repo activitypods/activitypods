@@ -109,6 +109,50 @@ describe('Applications registered on a group, used by its members', () => {
     await podProvider.stop();
   });
 
+  test('The admins of the group can list its applications and read their registrations', async () => {
+    const meta = { dataset: 'acme' };
+    const registration = await podProvider.call(
+      'app-registrations.getForAgent',
+      { agentUri: APP_URI, podWebId: groupWebId },
+      { meta }
+    );
+    const registrationUri = registration.id || registration['@id'];
+    const appsContainerUri = await podProvider.call('applications.getContainerUri', { webId: groupWebId });
+
+    const listApps = (actor: any) =>
+      podProvider.call(
+        'ldp.container.get',
+        { containerUri: appsContainerUri, accept: MIME_TYPES.JSON, webId: actor.id },
+        { meta }
+      );
+    const container = await listApps(alice);
+    expect(arrayOf(container['ldp:contains']).map((app: any) => app.id || app['@id'])).toEqual([APP_URI]);
+    await expect(listApps(bob)).rejects.toThrow();
+    await expect(
+      podProvider.call('permissions.has', { uri: APP_URI, type: 'resource', mode: 'acl:Read', webId: 'anon' }, { meta })
+    ).resolves.toBe(true);
+
+    const canRead = (webId: string) =>
+      podProvider.call('permissions.has', { uri: registrationUri, type: 'resource', mode: 'acl:Read', webId });
+    await expect(canRead(alice.id)).resolves.toBe(true);
+    await expect(canRead(APP_URI)).resolves.toBe(true);
+    await expect(canRead(bob.id)).resolves.toBe(false);
+
+    await podProvider.call('role-registrations.addMember', {
+      roleRegistrationUri: await getRoleUri('admin'),
+      agentUri: craig.id
+    });
+    const adminContainer = await listApps(craig);
+    expect(arrayOf(adminContainer['ldp:contains']).map((app: any) => app.id || app['@id'])).toEqual([APP_URI]);
+    await expect(canRead(craig.id)).resolves.toBe(true);
+
+    await podProvider.call('role-registrations.removeMember', {
+      roleRegistrationUri: await getRoleUri('admin'),
+      agentUri: craig.id
+    });
+    await expect(listApps(craig)).rejects.toThrow();
+  });
+
   test('A member who did not register the app cannot use it on the group', async () => {
     const res = await fetchWithApp(bob, eventUri);
     expect(res.status).toBe(403);

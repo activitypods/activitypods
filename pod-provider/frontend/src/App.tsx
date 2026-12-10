@@ -116,6 +116,7 @@ const App = () => (
           <Route path="/group/:groupId">
             <Route index element={<Navigate to="members" replace />} />
             <Route path="members" element={<GroupMembersPage />} />
+            <Route path="apps" element={<ApplicationsPage />} />
             <Route path="data">
               <Route index element={<DataPage />} />
               <Route path=":resourceUri" element={<DataResourcePage />} />

@@ -91,6 +91,18 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
     });
   }, [podWebId, loaded, requiredAccessNeeds, dataProvider]);
 
+  // On a group storage, the user comes from the app, which may propose another storage
+  const onReject = useCallback(() => {
+    const callback = application['interop:hasAuthorizationCallbackEndpoint'];
+    if (podWebId && typeof callback === 'string' && URL.canParse(callback)) {
+      const url = new URL(callback);
+      url.searchParams.set('error', 'access_denied');
+      window.location.href = url.toString();
+    } else {
+      navigate('/apps');
+    }
+  }, [application, podWebId, navigate]);
+
   const onRegister = useCallback(async () => {
     try {
       setIsRegistering(true);
@@ -136,7 +148,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
     <ConsentLayout
       actions={
         <>
-          <SecondaryButton onClick={() => navigate('/apps')}>{translate('app.action.reject')}</SecondaryButton>
+          <SecondaryButton onClick={onReject}>{translate('app.action.reject')}</SecondaryButton>
           <PrimaryButton onClick={onRegister}>
             {translate(podWebId ? 'app.consent.register_and_continue' : 'app.consent.register')}
           </PrimaryButton>
@@ -151,31 +163,6 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
             : translate('app.consent.register_text')}
         </Box>
       </Box>
-
-      {group && (
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            px: 1.75,
-            py: 1.25,
-            borderRadius: '12px',
-            bgcolor: colors.surface,
-            border: `1px solid ${colors.border}`
-          }}
-        >
-          <Thumbnail src={getUri(group.icon?.url || group.icon || group.image)} name={groupName} size={32} />
-          <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <Box component="span" sx={{ fontWeight: 600, fontSize: 14 }}>
-              {groupName}
-            </Box>
-            <Box component="span" sx={{ fontSize: 13, color: colors.muted }}>
-              @{group['foaf:nick'] || group.preferredUsername}@{new URL(podWebId).host}
-            </Box>
-          </Box>
-        </Box>
-      )}
 
       <Box
         component="section"

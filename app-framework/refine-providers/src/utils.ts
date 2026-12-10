@@ -561,10 +561,12 @@ const isNear = (record: any, near: NearFilterValue) => {
   return positions.length === 0 || positions.some(position => distanceKm(near, position) <= near.radius);
 };
 
+// Only the literals, not the URIs (of the creator…)
 const matchesSearch = (record: any, keywords: string) =>
   Object.entries(record).some(
     ([key, value]) =>
-      key !== '@context' && arrayOf<any>(value).some(v => typeof v === 'string' && includesString(v, keywords, false))
+      key !== '@context' &&
+      arrayOf<any>(value).some(v => typeof v === 'string' && !isURI(v) && includesString(v, keywords, false))
   );
 
 const matchesLogicalFilter = (record: any, filter: LogicalFilter): boolean => {

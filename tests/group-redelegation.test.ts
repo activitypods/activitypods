@@ -28,18 +28,29 @@ describe('Test private data of members shared with a group', () => {
   const hasRights = async (actor: any, resourceUri: string, rights: any) =>
     hasPermissions(podProvider, resourceUri, rights, actor.id);
 
-  const getGroupAuthorizations = async () => {
+  const setRoleAccess = (accessModes: string[]) =>
+    podProvider.call(
+      accessModes.length > 0 ? 'access-authorizations.addForShapeTree' : 'access-authorizations.removeForShapeTree',
+      { shapeTreeUri: EVENT_SHAPE_TREE, grantee: memberRoleUri, accessModes, webId: groupWebId },
+      { meta: { webId: groupWebId, dataset: 'acme' } }
+    );
+
+  const getReceivedGrants = async () => {
     const container = await podProvider.call(
-      'access-authorizations.list',
-      { filters: { [`${INTEROP}grantee`]: memberRoleUri }, webId: groupWebId },
+      'access-grants.list',
+      { filters: { [`${INTEROP}dataOwner`]: craig.id }, webId: groupWebId },
       { meta: { dataset: 'acme' } }
     );
     return arrayOf(container['ldp:contains']);
   };
 
+  // The delegated grants given through the member role (Alice also gets some as an admin)
   const getDelegatedGrants = async () => {
     const container = await call(craig, 'delegated-access-grants.list', {
-      filters: { [`${INTEROP}grantedBy`]: groupWebId },
+      filters: {
+        [`${INTEROP}grantedBy`]: groupWebId,
+        [`${INTEROP}derivedFromRoleRegistration`]: memberRoleUri
+      },
       webId: craig.id
     });
     return arrayOf(container['ldp:contains']);
@@ -104,30 +115,21 @@ describe('Test private data of members shared with a group', () => {
     eventUri = await createEvent('General assembly');
     privateEventUri = await createEvent('Birthday party');
     picnicUri = await createEvent('Picnic');
+
+    await setRoleAccess(['acl:Read']);
   }, 100000);
 
   afterAll(async () => {
     await podProvider.stop();
   });
 
-  test('Data shared with the group with the right to delegate it is shared with its members', async () => {
+  test('Data shared with the group with the right to delegate it is shared with the roles who can read this type of data', async () => {
     await call(craig, 'access-authorizations.addForSingleResource', {
       resourceUri: eventUri,
       grantee: groupWebId,
       accessModes: ['acl:Read'],
       delegationAllowed: true,
       delegationLimit: 1
-    });
-
-    await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
-      expect(authorizations).toHaveLength(1);
-      expect(authorizations[0]).toMatchObject({
-        'interop:dataOwner': craig.id,
-        'interop:grantedBy': groupWebId,
-        'interop:hasDataInstance': eventUri,
-        'interop:scopeOfAuthorization': 'interop:SelectedFromRegistry'
-      });
     });
 
     // One delegated grant per member, except the data owner
@@ -166,7 +168,7 @@ describe('Test private data of members shared with a group', () => {
       });
     });
 
-    await expect(getGroupAuthorizations()).resolves.toHaveLength(1);
+    await expect(getGrantees()).resolves.toEqual([alice.id, bob.id].sort());
     for (const actor of [alice, bob]) {
       await expect(hasRights(actor, privateEventUri, { read: true })).resolves.toMatchObject({ read: false });
     }
@@ -218,12 +220,6 @@ describe('Test private data of members shared with a group', () => {
     });
 
     await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
-      expect(authorizations).toHaveLength(1);
-      expect(arrayOf(authorizations[0]['interop:hasDataInstance']).sort()).toEqual([eventUri, picnicUri].sort());
-    });
-
-    await waitForExpect(async () => {
       const expected = { instances: [eventUri, picnicUri].sort(), modes: ['acl:Read'] };
       await expect(getGrantsByInstances()).resolves.toEqual({ [alice.id]: expected, [daisy.id]: expected });
     });
@@ -236,7 +232,7 @@ describe('Test private data of members shared with a group', () => {
     });
   });
 
-  test('If the member changes the rights on a resource, the grants of the members are changed', async () => {
+  test('If the member gives more rights on a resource, the members only get the rights of their role', async () => {
     await call(craig, 'access-authorizations.addForSingleResource', {
       resourceUri: eventUri,
       grantee: groupWebId,
@@ -246,22 +242,35 @@ describe('Test private data of members shared with a group', () => {
     });
 
     await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
+      const grants = await getReceivedGrants();
       expect(
-        authorizations.map((a: any) => [arrayOf(a['interop:hasDataInstance']), arrayOf(a['interop:accessMode']).sort()])
+        grants.map((g: any) => [arrayOf(g['interop:hasDataInstance']), arrayOf(g['interop:accessMode']).sort()])
       ).toEqual(
         expect.arrayContaining([
           [[picnicUri], ['acl:Read']],
           [[eventUri], ['acl:Read', 'acl:Write']]
         ])
       );
-      expect(authorizations).toHaveLength(2);
     });
 
     await waitForExpect(async () => {
       const delegatedGrants = await getDelegatedGrants();
       expect(delegatedGrants).toHaveLength(4);
+      for (const grant of delegatedGrants) expect(arrayOf(grant['interop:accessMode'])).toEqual(['acl:Read']);
     });
+
+    // The admins can modify all the data of the group
+    await waitForExpect(async () => {
+      await expect(hasRights(alice, eventUri, { write: true })).resolves.toMatchObject({ write: true });
+    });
+    await expect(hasRights(daisy, eventUri, { read: true, write: true })).resolves.toMatchObject({
+      read: true,
+      write: false
+    });
+  });
+
+  test('If the role is allowed to modify the events, the grants of the members are changed', async () => {
+    await setRoleAccess(['acl:Read', 'acl:Write']);
 
     await waitForExpect(async () => {
       for (const actor of [alice, daisy]) {
@@ -275,18 +284,16 @@ describe('Test private data of members shared with a group', () => {
         });
       }
     });
+
+    await waitForExpect(async () => {
+      await expect(getDelegatedGrants()).resolves.toHaveLength(4);
+    });
   });
 
   test('If the member stops sharing a resource, the members lose access to it', async () => {
     await call(craig, 'access-authorizations.removeForSingleResource', {
       resourceUri: eventUri,
       grantee: groupWebId
-    });
-
-    await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
-      expect(authorizations).toHaveLength(1);
-      expect(authorizations[0]['interop:hasDataInstance']).toBe(picnicUri);
     });
 
     await waitForExpect(async () => {
@@ -310,13 +317,6 @@ describe('Test private data of members shared with a group', () => {
       delegationAllowed: true,
       delegationLimit: 1,
       webId: craig.id
-    });
-
-    await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
-      expect(
-        authorizations.find(auth => auth['interop:scopeOfAuthorization'] === 'interop:AllFromRegistry')
-      ).toBeDefined();
     });
 
     await waitForExpect(async () => {
@@ -344,16 +344,24 @@ describe('Test private data of members shared with a group', () => {
     });
 
     await waitForExpect(async () => {
-      const authorizations = await getGroupAuthorizations();
-      expect(authorizations).toHaveLength(1);
-      expect(authorizations[0]['interop:hasDataInstance']).toBe(picnicUri);
-    });
-
-    await waitForExpect(async () => {
       for (const actor of [alice, daisy]) {
         await expect(hasRights(actor, privateEventUri, { read: true })).resolves.toMatchObject({ read: false });
         await expect(hasRights(actor, picnicUri, { read: true })).resolves.toMatchObject({ read: true });
       }
     });
+  });
+
+  test('If the role loses its access to the events, its members lose access to the data shared with the group', async () => {
+    await setRoleAccess([]);
+
+    await waitForExpect(async () => {
+      await expect(getDelegatedGrants()).resolves.toHaveLength(0);
+    });
+
+    await waitForExpect(async () => {
+      await expect(hasRights(daisy, picnicUri, { read: true })).resolves.toMatchObject({ read: false });
+    });
+    // Still readable by the admins
+    await expect(hasRights(alice, picnicUri, { read: true })).resolves.toMatchObject({ read: true });
   });
 });

@@ -219,9 +219,13 @@ describe('Optional access needs granted on demand', () => {
       expect(cached).not.toContain(bob.url);
     });
     await waitForExpect(async () => {
-      await expect(hasPermissions(podProvider, bob.url, { read: true }, alice.id)).resolves.toMatchObject({
-        read: false
+      await expect(hasPermissions(podProvider, otherProfileUri, { read: true }, alice.id)).resolves.toMatchObject({
+        read: true
       });
+    });
+    // Sharing a profile with the group doesn't reveal the main profile of its creator
+    await expect(hasPermissions(podProvider, bob.url, { read: true }, alice.id)).resolves.toMatchObject({
+      read: false
     });
 
     // Back to the first profile
@@ -235,6 +239,11 @@ describe('Optional access needs granted on demand', () => {
       const cached = await getCachedProfiles();
       expect(cached).toContain(bob.url);
       expect(cached).not.toContain(otherProfileUri);
+    });
+    await waitForExpect(async () => {
+      await expect(hasPermissions(podProvider, otherProfileUri, { read: true }, alice.id)).resolves.toMatchObject({
+        read: false
+      });
     });
   });
 

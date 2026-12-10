@@ -114,11 +114,6 @@ const AccessGrantsMixin = {
 
         // Delete from cache the old grant
         if (grant['interop:replaces']) {
-          await ctx.call('role-access.removeFromReceivedGrant', {
-            grantUri: grant['interop:replaces'],
-            podWebId: recipientUri
-          });
-
           await ctx.call('shared-resources.removeFromReceivedGrant', {
             grantUri: grant['interop:replaces'],
             podWebId: recipientUri,
@@ -144,8 +139,10 @@ const AccessGrantsMixin = {
           podWebId: recipientUri
         });
 
+        // The delegated grants of the replaced grant are also replaced
+        await ctx.call('role-access.syncFromReceivedGrant', { grant, podWebId: recipientUri });
+
         if (getType(grant) === 'interop:AccessGrant') {
-          await ctx.call('role-access.addFromReceivedGrant', { grant, podWebId: recipientUri });
           await ctx.call('shared-resources.addFromReceivedGrant', { grant, podWebId: recipientUri });
         }
       }
@@ -166,11 +163,6 @@ const AccessGrantsMixin = {
         );
       },
       async onReceive(ctx: any, activity: any, recipientUri: any) {
-        await ctx.call('role-access.removeFromReceivedGrant', {
-          grantUri: getId(activity.object),
-          podWebId: recipientUri
-        });
-
         await ctx.call('shared-resources.removeFromReceivedGrant', {
           grantUri: getId(activity.object),
           podWebId: recipientUri

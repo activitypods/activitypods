@@ -29,7 +29,7 @@ const byScopeAndRights = (a: any, b: any) =>
   Number(b['interop:scopeOfGrant'] === 'interop:AllFromRegistry') -
     Number(a['interop:scopeOfGrant'] === 'interop:AllFromRegistry') || byRights(a, b);
 
-const copyGrant = (grant: any) => {
+export const copyGrant = (grant: any) => {
   const {
     id,
     'interop:replaces': replaces,
@@ -43,7 +43,7 @@ const copyGrant = (grant: any) => {
 };
 
 // A delegated grant may be delegated again only if the limit of the original grant allows it
-const delegationOf = (grant: any) => {
+export const delegationOf = (grant: any) => {
   const delegationAllowed =
     grant['interop:delegationAllowed'] &&
     (grant['interop:delegationLimit'] === undefined || grant['interop:delegationLimit'] > 1);

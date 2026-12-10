@@ -85,20 +85,6 @@ const AnnouncerSchema = {
           },
           webId: creator.id
         });
-
-        if (creator.url) {
-          // Give read right for the creator's profile
-          await ctx.call('webacl.resource.addRights', {
-            resourceUri: creator.url,
-            additionalRights: {
-              group: {
-                uri: announcesGroupUri,
-                read: true
-              }
-            },
-            webId: creator.id
-          });
-        }
       }
     },
 
@@ -312,6 +298,9 @@ const AnnouncerSchema = {
           }
         }
 
+        // @ts-expect-error TS(2339): Property 'giveReadOnCreatorProfile' does not exist on type '{ match(... Remove this comment to see the full error message
+        await this.giveReadOnCreatorProfile(resource);
+
         /**
          * CREATE AUTHORIZATIONS FOR AGENTS
          * This is the costly part (authorization, grant, social agent registration, activities), so it is done
@@ -403,6 +392,28 @@ const AnnouncerSchema = {
     }
   },
   methods: {
+    // The recipients of an Announce may see who created the resource (e.g. the organizer of an event)
+    // Not for the other ways of sharing, e.g. a profile shared with a group must not reveal the creator's profile
+    async giveReadOnCreatorProfile(resource) {
+      const creator = await this.broker.call('activitypub.actor.get', { actorUri: resource['dc:creator'] });
+      if (!creator.url) return;
+
+      const announcesGroupUri = getAnnouncesGroupUri(resource.id);
+      const opts = { meta: { webId: creator.id, dataset: getDatasetFromUri(creator.id) } };
+      if (!(await this.broker.call('webacl.group.exist', { groupUri: announcesGroupUri, webId: 'system' }, opts))) {
+        await this.broker.call('webacl.group.create', { groupUri: announcesGroupUri, webId: creator.id }, opts);
+      }
+
+      await this.broker.call(
+        'webacl.resource.addRights',
+        {
+          resourceUri: creator.url,
+          additionalRights: { group: { uri: announcesGroupUri, read: true } },
+          webId: creator.id
+        },
+        opts
+      );
+    },
     async queueAuthorization(ctx, params) {
       if (this.createJob) {
         await this.createJob('addAuthorization', params.grantee, params, authorizationJobOptions);

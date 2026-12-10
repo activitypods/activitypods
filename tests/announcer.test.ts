@@ -85,6 +85,13 @@ describe('Test sharing through announcer', () => {
         })
       ).resolves.toBeTruthy();
     });
+
+    // Bob can see who organizes the event
+    await waitForExpect(async () => {
+      await expect(hasPermissions(podProvider, alice.url, { read: true }, bob.id)).resolves.toMatchObject({
+        read: true
+      });
+    });
   });
 
   test('Alice gives Bob delegation permission and he is added to the announcers collection', async () => {
@@ -180,6 +187,12 @@ describe('Test sharing through announcer', () => {
           accept: MIME_TYPES.JSON
         })
       ).resolves.not.toThrow();
+    });
+
+    await waitForExpect(async () => {
+      await expect(hasPermissions(podProvider, alice.url, { read: true }, craig.id)).resolves.toMatchObject({
+        read: true
+      });
     });
 
     // Craig cannot fetch the announces collection

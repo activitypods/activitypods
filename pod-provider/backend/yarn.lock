@@ -656,18 +656,18 @@
     localforage "^1.9.0"
     util "^0.12.4"
 
-"@semapps/activitypub@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/activitypub/-/activitypub-1.4.0-next.1.tgz#5cb3c564380a2a2d8e3bdfd1ee9b93660509e6d7"
-  integrity sha512-NE9Z3tcfUcHnKMP3eZal0bEp6spx/wyexCpXsKNsxXzCPAASrvi3w3Sv5Mxer/WQ6LSfMgGqj0yCuSGhRbyWPw==
+"@semapps/activitypub@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/activitypub/-/activitypub-1.4.0-next.2.tgz#d363eb6c205e20522af3024d9be220d9930c3f77"
+  integrity sha512-sKMCQ1Gqnagyc65yZAX1e7X7Ud3XyS/d9YC9nC3BkSixORIkZIEiWV6151aESwkeOsDTM2Ifmg1ZppZQoBHbWQ==
   dependencies:
     "@rdfjs/data-model" "2.1.1"
-    "@semapps/crypto" "1.4.0-next.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/crypto" "1.4.0-next.2"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
     handlebars "^4.7.7"
     moleculer-bull "^0.2.5"
     moleculer-db "^0.8.16"
@@ -676,15 +676,15 @@
     sparqljs "^3.5.2"
     url-join "^4.0.1"
 
-"@semapps/auth@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/auth/-/auth-1.4.0-next.1.tgz#0b34f568c598854793905baba37ac154ec5fe2ff"
-  integrity sha512-oWhAawnbDQUgtcfPfwADQzT6VYW4ZoglZcUPeek4hx7et4TH8QKigQb21G7Ys7VL+EK+c6Va+dHsUp2t0ubsQA==
+"@semapps/auth@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/auth/-/auth-1.4.0-next.2.tgz#5bb8bc1d1416b482116433e8c1d46a955b56bd12"
+  integrity sha512-tjtJ0Pb1yWHZQWdox18GRBCO5juPb9D+LIgksKTQxlHEITAGbRZyPw1GkqGPG8IzN36S3x1xyx5GLEhqtvyHEQ==
   dependencies:
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
     bcrypt "^5.0.1"
     express-session "^1.17.0"
     jsonwebtoken "^9.0.2"
@@ -699,20 +699,20 @@
     speakingurl "^14.0.1"
     url-join "^4.0.1"
 
-"@semapps/backup@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/backup/-/backup-1.4.0-next.1.tgz#e738dce40e1a20a6e01c29b889761d5427e55388"
-  integrity sha512-mGldnVL4ZvQwrwU5pKGp00E2mNCwLMsL7vc6qcdCiLwwy+fy7TEBP6aETJhvkxjcjom41BZEfXYhspyxrv8myA==
+"@semapps/backup@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/backup/-/backup-1.4.0-next.2.tgz#2e1022141b5c2f1ae7ba529a0efa780274bf335e"
+  integrity sha512-oz5b8Gh8SRRE6YMbfcEQIPO6IszuhTacA2IGhu720dwAsseu1Ipu+G7RRVzVSy/PcLMqgwvOFHwrqDy0wG8ueQ==
   dependencies:
     cron "^4.3.3"
     fs-extra "^10.0.0"
     rsync "^0.6.1"
     ssh2-sftp-client "^7.2.1"
 
-"@semapps/crypto@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/crypto/-/crypto-1.4.0-next.1.tgz#9aa80cd215ce94d70674305de81d70af2fcdfe8d"
-  integrity sha512-rMpPY3vpf0Xl5SwmuwvETgJ/SxMXWtsz9lf1ErZlHUbqZTCnFJUdxsACJPAwc6mpnPz7YrHLikjSlHFVBWqvHw==
+"@semapps/crypto@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/crypto/-/crypto-1.4.0-next.2.tgz#8dbe02448125f00ad0e1b2749ca40694869f0e3a"
+  integrity sha512-3z0qanPfMPXFXuWsoPXZNnG2s2SA99IjDBRoQ41NrumEbeLKf+XLd7KUiX2nEpbiT+8FlYGc4Kq/NVN2kVOj3w==
   dependencies:
     "@digitalbazaar/data-integrity" "^2.5.0"
     "@digitalbazaar/ed25519-multikey" "^1.3.0"
@@ -721,10 +721,10 @@
     "@digitalbazaar/eddsa-rdfc-2022-cryptosuite" "^1.2.0"
     "@digitalbazaar/vc" "^7.1.0"
     "@rdfjs/data-model" "2.1.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
     crypto-ld "^7.0.0"
     http-signature "^1.3.4"
     http-signature-header "^1.3.1"
@@ -734,10 +734,10 @@
     url-join "^4.0.1"
     vc-js "^0.6.4"
 
-"@semapps/jsonld@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/jsonld/-/jsonld-1.4.0-next.1.tgz#a0ba13205a7134974333b52bee0731de1415333d"
-  integrity sha512-naltLFoCmBgVSp//ZebMKA3G1QmQljANqty7gy4hjQR0lmKCJlzn/0Hvv5HVdO5laenrcTOZbPYGfOqyChdN3A==
+"@semapps/jsonld@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/jsonld/-/jsonld-1.4.0-next.2.tgz#2588956ee75ef32435ad34fb3f89784c5e63a0d0"
+  integrity sha512-WmLubcRQVIG1Y1wYQ+fLePRrMnvpJH27s59h/cbIooguJvqJWqnGJ+ukAMs/h56rOi7c8fD6oAJLWxj/ZNthMA==
   dependencies:
     jsonld "^3.3.2"
     jsonld-context-parser "^2.4.0"
@@ -746,17 +746,17 @@
     streamify-string "^1.0.1"
     url-join "^4.0.1"
 
-"@semapps/ldp@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/ldp/-/ldp-1.4.0-next.1.tgz#52796d39a86c48d333beba44d75b1a2a4789ae47"
-  integrity sha512-JSIAENREbX0T6IHhuYJs4P9sJz4+khP0PV+gWa8wDLtDDO+4h+ZUPo4spHFbzzWYWkkFdqZL12rZVOZSVXW3Kw==
+"@semapps/ldp@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/ldp/-/ldp-1.4.0-next.2.tgz#1972af25ca7b0af5a290cbd0c13a8ae4959c45da"
+  integrity sha512-vYsLmeLqRZpNAlUV7lunbjHiN2nE7oSfShZH1CNhesy5zXxQcHxkCj4mSXA24bFQVXlJ6UCEXjYw3dsbZcZUvQ==
   dependencies:
     "@rdfjs/data-model" "2.1.1"
     "@rdfjs/types" "^2.0.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
     bytes "^3.1.2"
     cron "^4.1.4"
     dashify "^2.0.0"
@@ -775,59 +775,59 @@
     url-join "^4.0.1"
     uuid "^9.0.1"
 
-"@semapps/middlewares@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/middlewares/-/middlewares-1.4.0-next.1.tgz#8640c2c2c38c3c90719c337bc2e2c044efa2827c"
-  integrity sha512-yBUBTObBxjl0Fz6VBUNFdkDpqrhgHkizT0/NTCBG0TtYXm5Xqqdjh1iRLLKbmISZE10MWULMi+IdTOKHRmIP9g==
+"@semapps/middlewares@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/middlewares/-/middlewares-1.4.0-next.2.tgz#be3af605efaeb002f53d9f37b87fac26ea5bfc60"
+  integrity sha512-MpWbLBmCy1qFTxTA3P/yXExCcZsEY+G5jRtvLoDez51ZlZG62xE/m4pxDGJjFrotcXxR8sCCEqEt9hw1K97CBg==
   dependencies:
-    "@semapps/mime-types" "1.4.0-next.1"
+    "@semapps/mime-types" "1.4.0-next.2"
     busboy "^0.3.1"
     memory-streams "^0.1.3"
 
-"@semapps/migration@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/migration/-/migration-1.4.0-next.1.tgz#375b8c370891e84b9ad17a1d2aa3ab4fcd78cb45"
-  integrity sha512-VPJzyCgBa0nqwxlRQ4cekMPHdcPUFnizAAY1/aCXSRakIjeGLzQw+M66/pNc0zke8w6Yupd2nxWe7wN+ACeSRA==
+"@semapps/migration@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/migration/-/migration-1.4.0-next.2.tgz#16abc11c3d36b9674e551e8360a29ad2f6a9f25b"
+  integrity sha512-4VvF0chIlG/hqyuEIdxwiTtMqI1UpxR6OkMvRO5yvAhzvzb5TSNtMWkEpVW0OODIV2e2gWKULCIIsU2zcO/A7w==
   dependencies:
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/webacl" "1.4.0-next.1"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/webacl" "1.4.0-next.2"
 
-"@semapps/mime-types@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/mime-types/-/mime-types-1.4.0-next.1.tgz#8d6b31d2f8fcf03a6059c169359529b90eb5938f"
-  integrity sha512-kuiVT829gcCS2AApUWgS58S4K83gAnKt3Dlz5M5RHE7QCh0JvQayiflppMArQBj8uM+JrAtdIYyhIokEbNUDGA==
+"@semapps/mime-types@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/mime-types/-/mime-types-1.4.0-next.2.tgz#460bd7e2fd1ca3a2dde29514c431e06caa0ae661"
+  integrity sha512-YqTZ7b4o2XDxCO4LHdVXWDJZIDGlCCKO0KmtK3ygpl6VPlHdTHuVW1ltSUZWCH+XQREMm0QA3wkvVio83KAhhA==
   dependencies:
     negotiator "^0.6.2"
 
-"@semapps/nodeinfo@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/nodeinfo/-/nodeinfo-1.4.0-next.1.tgz#0c12c957662a1c3a06bed884f7b1bb3da1791037"
-  integrity sha512-5wFd7kXQ53i0g5tCPbxcB38UXCWIpoHRpdd3up5rNqWs6m6Yofa9JDBVpH+28YyIpolymB5R+zmCvqZoQleouQ==
+"@semapps/nodeinfo@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/nodeinfo/-/nodeinfo-1.4.0-next.2.tgz#61e5188f982fe396b30866feba53a622b9120b54"
+  integrity sha512-QOhnwZkAK4NkxReKga4IwfQU3faQP8CMs8Xy47K5ZkJw9Zm7Ow/5zNCZvQFswU64q/iDaC5zcZOFdM4NS+ByXA==
   dependencies:
     url-join "^4.0.1"
 
-"@semapps/ontologies@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/ontologies/-/ontologies-1.4.0-next.1.tgz#06aca04b9f464c059665d68c083982400b389ea1"
-  integrity sha512-6cE+5d/Eg0kXXfMI7o9kuYXkB4XkgtDGMUuR2juJNTvddMEPx6EuMhkuR7F//gabEAGxc5nW+hMgpn8WkkyCLw==
+"@semapps/ontologies@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/ontologies/-/ontologies-1.4.0-next.2.tgz#3e00c09a1f49c2db91054f1a495d6d9581e5f4ea"
+  integrity sha512-SJaAVXxIzKPI89ET8p5NQy51U26QwQiN5JRwTDl49MIvWfuqi6RDt/Nm7OoQhWNX/HILgAfjQWL6IBH1XQ3xYQ==
   dependencies:
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/triplestore" "1.4.0-next.2"
     moleculer-db "^0.8.16"
     node-fetch "^2.6.6"
 
-"@semapps/solid@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/solid/-/solid-1.4.0-next.1.tgz#495a354fba5441cfe68be27bb4b1ed59819d0832"
-  integrity sha512-yUmLGq5DdAUkHdABmiyjxO5ZbJSQK44VJs862AjAMvyPUu7N8U8hbbFx0co+PO1pMZXiNorY7b5dilbPKX/1zQ==
+"@semapps/solid@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/solid/-/solid-1.4.0-next.2.tgz#820f025d719fb2e70e58de9d23c8ac42d245b5f5"
+  integrity sha512-BmEEiP8aHLZmD1ieLissYlCUsxksJSXARW39BLf7Tew4nx77bvBw8M5fZ+nl9IFPQ+7GiSiQtbhAlBai1znEKA==
   dependencies:
     "@rdfjs/data-model" "2.1.1"
-    "@semapps/activitypub" "1.4.0-next.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
-    "@semapps/webid" "1.4.0-next.1"
+    "@semapps/activitypub" "1.4.0-next.2"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
+    "@semapps/webid" "1.4.0-next.2"
     http-link-header "^1.1.1"
     moleculer-bull "^0.2.5"
     moleculer-db "^0.8.16"
@@ -837,36 +837,36 @@
     url-join "^4.0.1"
     uuid "^9.0.1"
 
-"@semapps/sparql-endpoint@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/sparql-endpoint/-/sparql-endpoint-1.4.0-next.1.tgz#1cfc3d397de2130504fa6691c64d26b76c2eedd0"
-  integrity sha512-IbZUzBdwpkzJNsR7QH7GkCHNg77mrxP8hPaVYibm1qM6n1vw1Cq9Tq3WYf89Q9OqqCTVUYYtZCz4kd0SobDQeA==
+"@semapps/sparql-endpoint@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/sparql-endpoint/-/sparql-endpoint-1.4.0-next.2.tgz#e54d48e5ea918197422de46f1ad4ded81b40142d"
+  integrity sha512-hOTAcie8vLxzf1mdUSaOJ0OjjpX4BGI/lwAMvuhO7gvySpl/xcMSNVUAE8mxZf97QFKh0PTqL6Lz4czeq+gOAw==
   dependencies:
     "@rdfjs/data-model" "2.1.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
     moleculer-web "^0.10.0-beta1"
     url-join "^4.0.1"
 
-"@semapps/sync@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/sync/-/sync-1.4.0-next.1.tgz#0ae13f34452daf3fb8e9234826aeacc0f260d47d"
-  integrity sha512-4eEUXTLEy0fxnwIysPJuCHK+5Wnjqn6zUkZ/3D0mWdtA++WhzcuMIqlJnBgQa30UGiTDsM4RwNZmitZUPGNE4g==
+"@semapps/sync@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/sync/-/sync-1.4.0-next.2.tgz#7179c339e55a35977cc100094fdc4f57c9bcb42e"
+  integrity sha512-yJj29ImWYgfri0mQI48ww4FdMhswQqM486yHqyQ1kZjw87woWAIDGhGfs3bizsnQFZVEkEpuB8oBzXyrwi687A==
   dependencies:
-    "@semapps/activitypub" "1.4.0-next.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
+    "@semapps/activitypub" "1.4.0-next.2"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
     node-fetch "^2.6.6"
     url-join "^4.0.1"
 
-"@semapps/triplestore@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/triplestore/-/triplestore-1.4.0-next.1.tgz#749d4bd3b59a577037c0bdf759637c0c9698faeb"
-  integrity sha512-ADbOZQzVdt8Z1p37c/Cyg9oLjojikdgfLL7yk3GiqS0rX203wC3d8TM+LCGy1TFAZoJOITqhGTIl9FlcB6Uu6A==
+"@semapps/triplestore@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/triplestore/-/triplestore-1.4.0-next.2.tgz#ebaf28e1a32ae96fab7ac762976d9a7c0de946a8"
+  integrity sha512-2GsqKiJV0rRKnZpKFFr1S20k4US3zj+PVPuh2RxxNs5t46djb731P0ORn63WTygTvxupwInuWvD3GZC+rZZS8A==
   dependencies:
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
     jsonld "^3.3.2"
     negotiator "^0.6.2"
     node-fetch "^2.6.6"
@@ -875,17 +875,17 @@
     url-join "^4.0.1"
     uuid "^9.0.1"
 
-"@semapps/webacl@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/webacl/-/webacl-1.4.0-next.1.tgz#ed50c8103785a3903acaadda08bfac1d49dda43d"
-  integrity sha512-l59l9/56IiqGdd1qGPKdne/e0lh8+sW0By+56LV2juxcJDGhO9kKK2yUhySuzCg7IS5Z5iTFG5P3Gnj/0egNlA==
+"@semapps/webacl@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/webacl/-/webacl-1.4.0-next.2.tgz#e6aa3c24ccb837da4fcc17cc176f991e85965270"
+  integrity sha512-Q/stYbQEBubDyYQNg+EnllCl2pCDQDv4e59jop4P7d5kInFVune5fID/ZrTWP53PF519D5eRkkrUIVzTBkpllQ==
   dependencies:
-    "@semapps/activitypub" "1.4.0-next.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/middlewares" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
-    "@semapps/triplestore" "1.4.0-next.1"
+    "@semapps/activitypub" "1.4.0-next.2"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/middlewares" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
+    "@semapps/triplestore" "1.4.0-next.2"
     jsonld-streaming-serializer "^1.2.0"
     n3 "^1.8.0"
     rdf-parse "^1.7.0"
@@ -893,23 +893,23 @@
     streamify-string "^1.0.1"
     url-join "^4.0.1"
 
-"@semapps/webfinger@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/webfinger/-/webfinger-1.4.0-next.1.tgz#7fd3ba099647e86e15bc4123448f54f414e0285e"
-  integrity sha512-sstbxiTCPWUib9DDmZV3CWAdGKzfDVETpfXN9hqNLuEN/CrtssLNOB9S2eGa+CZMrf6XkBu2Y6aXYdZ77BpUoQ==
+"@semapps/webfinger@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/webfinger/-/webfinger-1.4.0-next.2.tgz#605236df5b253f6caab8c8d44ff7a0c429d73d2a"
+  integrity sha512-H/OrbdHNpmmLKUBIIB0lTAyNG1Ak42reI5uWUsTjtM0vQCxTkjkKIdq4egQzaJI7ls83ZWY9Jn/3p8xUCOKKEg==
   dependencies:
-    "@semapps/mime-types" "1.4.0-next.1"
+    "@semapps/mime-types" "1.4.0-next.2"
     node-fetch "^2.6.6"
 
-"@semapps/webid@1.4.0-next.1":
-  version "1.4.0-next.1"
-  resolved "https://registry.yarnpkg.com/@semapps/webid/-/webid-1.4.0-next.1.tgz#cefe392a32fb56219ae4d12264c4d8b3e3307a48"
-  integrity sha512-WEQT+Ye6LeQcyHGpMxTfZpPXlAlHpr0V1sxzdTCAHgAsxJ0pANojE3YG1crw4WUk4ibOPA0naOvcSogqr5frXg==
+"@semapps/webid@1.4.0-next.2":
+  version "1.4.0-next.2"
+  resolved "https://registry.yarnpkg.com/@semapps/webid/-/webid-1.4.0-next.2.tgz#d2db48a2429828f66e13c30a49acdced0c660de3"
+  integrity sha512-FmskCRSXakToH3S2+YoegU3nmQFcYQ5CAvxGtPXKPDd+FJiaU9WnwnY419itSJaJkchr9hoLBBlDnimkJ1/x6g==
   dependencies:
-    "@semapps/activitypub" "1.4.0-next.1"
-    "@semapps/ldp" "1.4.0-next.1"
-    "@semapps/mime-types" "1.4.0-next.1"
-    "@semapps/ontologies" "1.4.0-next.1"
+    "@semapps/activitypub" "1.4.0-next.2"
+    "@semapps/ldp" "1.4.0-next.2"
+    "@semapps/mime-types" "1.4.0-next.2"
+    "@semapps/ontologies" "1.4.0-next.2"
     url-join "^4.0.1"
 
 "@sindresorhus/is@^4.0.0":

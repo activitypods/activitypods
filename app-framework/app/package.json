@@ -1,6 +1,6 @@
 {
   "name": "@activitypods/app",
-  "version": "2.3.3",
+  "version": "2.4.0-next.0",
   "main": "./index.ts",
   "description": "Base services for ActivityPods backend apps",
   "license": "Apache-2.0",

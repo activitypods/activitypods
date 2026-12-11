@@ -1,6 +1,6 @@
 {
   "name": "@activitypods/app-manifest",
-  "version": "2.3.2",
+  "version": "2.4.0-next.0",
   "private": false,
   "type": "module",
   "description": "Declare an ActivityPods app and its access needs, and generate its client ID document",

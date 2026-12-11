@@ -49,7 +49,8 @@ const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
       // staleTime: 5 * 60 * 1000, // Considering data fresh for 5 minutes, might cause caching-related hard to find bugs..
       gcTime: 30 * 60 * 1000, // Cache unused data for 30 minutes.
-      retry: 3
+      // Retrying client errors (e.g. an invalid token) only delays the error by several seconds
+      retry: (failureCount, error: any) => !(error?.status >= 400 && error?.status < 500) && failureCount < 3
     }
   }
 });

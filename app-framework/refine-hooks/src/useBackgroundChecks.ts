@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useGetIdentity, useGo, useTranslate } from '@refinedev/core';
+import { useGetIdentity, useGo, useOnError, useTranslate } from '@refinedev/core';
 import { STORAGE_KEY_REDIRECT, arrayOf } from '@activitypods/refine-providers';
 import useAuthProvider from './useAuthProvider';
 
@@ -21,6 +21,7 @@ const useBackgroundChecks = ({ listeningTo = [], checkInterval = 120000 }: Backg
   const authProvider = useAuthProvider();
   const translate = useTranslate();
   const go = useGo();
+  const { mutate: onError } = useOnError();
   const { data: identity, isLoading: isIdentityLoading } = useGetIdentity();
   const [isChecked, setIsChecked] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -73,9 +74,11 @@ const useBackgroundChecks = ({ listeningTo = [], checkInterval = 120000 }: Backg
     } catch (e) {
       console.error(e);
       setError(translate('apods.error.app_status_unavailable'));
+      // Logs out if the token was refused
+      onError(e);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authProvider, translate, listeningToKey]);
+  }, [authProvider, translate, onError, listeningToKey]);
 
   useEffect(() => {
     if (!isLoggedIn) return;

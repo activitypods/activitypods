@@ -1,6 +1,6 @@
 import jwtDecode from 'jwt-decode';
 import * as oauth from 'oauth4webapi';
-import { fetchAppStatus, fetchJson, resolveAuthAgent } from './utils';
+import { fetchAppStatus, fetchJson, isInvalidTokenError, resolveAuthAgent } from './utils';
 import { clearAppGrants } from './grants';
 import { AuthProvider, AuthProviderConfig, AuthSession, LoginParams } from './types';
 
@@ -42,6 +42,24 @@ const clearSession = () => {
   localStorage.removeItem(STORAGE_KEY_REDIRECT);
 };
 
+// Unlike logout(), doesn't go back to the Pod provider
+const dropSession = async () => {
+  const session = readSession();
+  clearSession();
+  if (session) await clearAppGrants(session.webId);
+};
+
+// Checked once per token: a token may be refused long before it expires (e.g. the Pod provider was reset)
+const sessionChecks = new Map<string, Promise<unknown>>();
+const checkSession = (session: AuthSession) => {
+  if (!sessionChecks.has(session.token)) {
+    const check = fetchJson(session.webId, {}, session.token);
+    check.catch(() => sessionChecks.delete(session.token));
+    sessionChecks.set(session.token, check);
+  }
+  return sessionChecks.get(session.token)!;
+};
+
 // A failed status probe shouldn't block an otherwise-working, already-registered app: fail
 // open (assume no upgrade needed) rather than surfacing this as a login-blocking error.
 const isUpgradeNeeded = async (webId: string, token: string): Promise<boolean> => {
@@ -68,6 +86,11 @@ const authProvider = ({
   appStatusCheckInterval = 120_000
 }: AuthProviderConfig): AuthProvider => {
   const getRedirectUri = () => redirectUri || `${window.location.origin}/login`;
+  const getExpiredSessionUri = () => {
+    const url = new URL(getRedirectUri(), window.location.origin);
+    url.searchParams.set('expired', '1');
+    return url.pathname + url.search;
+  };
 
   const startLogin = async ({ issuer, redirect = '/', isSignup = false }: LoginParams) => {
     if (!issuer) {
@@ -127,7 +150,17 @@ const authProvider = ({
 
     check: async () => {
       const session = readSession();
-      if (session) return { authenticated: true };
+      if (session) {
+        try {
+          await checkSession(session);
+        } catch (error: any) {
+          // If the Pod provider is unreachable, let the app report it
+          if (!isInvalidTokenError(error)) return { authenticated: true };
+          await dropSession();
+          return { authenticated: false, redirectTo: getExpiredSessionUri(), error };
+        }
+        return { authenticated: true };
+      }
       return {
         authenticated: allowAnonymous,
         redirectTo: allowAnonymous ? undefined : '/login'
@@ -136,7 +169,8 @@ const authProvider = ({
 
     onError: async error => {
       if (error?.status === 401) {
-        return { logout: true, redirectTo: '/login', error };
+        await dropSession();
+        return { logout: true, redirectTo: isInvalidTokenError(error) ? getExpiredSessionUri() : '/login', error };
       }
       return { error };
     },
@@ -180,7 +214,11 @@ const authProvider = ({
           webIdData,
           profileData
         };
-      } catch {
+      } catch (error) {
+        if (isInvalidTokenError(error)) {
+          await dropSession();
+          return null;
+        }
         return { id: session.webId, name: session.webId };
       }
     },

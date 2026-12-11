@@ -21,6 +21,7 @@ const frenchMessages: typeof englishMessages = {
       choosePodProvider: "Choisissez l'hébergeur de votre porte-données",
       podProvidersNotLoaded: 'Impossible de charger la liste des hébergeurs',
       backToLogin: 'Retour à la connexion',
+      sessionExpired: "Votre session n'est plus valide. Reconnectez-vous.",
       logIn: 'Se connecter'
     },
     configure: {

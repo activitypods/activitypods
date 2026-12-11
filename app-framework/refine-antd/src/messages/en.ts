@@ -20,6 +20,7 @@ const englishMessages = {
       choosePodProvider: 'Choose the Pod provider that hosts your ActivityPods account',
       podProvidersNotLoaded: 'Unable to load the list of Pod providers',
       backToLogin: 'Back to login',
+      sessionExpired: 'Your session is no longer valid. Please log in again.',
       logIn: 'Log in'
     },
     configure: {

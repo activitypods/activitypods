@@ -55,6 +55,7 @@ type SearchParams = {
   iss?: string;
   logout?: string;
   redirect?: string;
+  expired?: string;
 };
 
 /**
@@ -82,7 +83,9 @@ const useLoginFlow = ({
   const initialPodProviders =
     customPodProviders || (defaultPodProvider ? [{ 'apods:baseUrl': defaultPodProvider }] : []);
   const [podProviders, setPodProviders] = useState<PodProvider[]>(initialPodProviders);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<string | undefined>(() =>
+    'expired' in params ? translate('apods.login.sessionExpired') : undefined
+  );
   const [isRegistered, setIsRegistered] = useState(false);
 
   const locale = i18nProvider?.getLocale()?.split(/[-_]/)[0];

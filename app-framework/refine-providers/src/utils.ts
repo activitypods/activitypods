@@ -93,6 +93,9 @@ const sendRequest = async (url: string, options: RequestInit): Promise<FetchJson
   return { status: response.status, headers: response.headers, json };
 };
 
+/** The user's Pod refused the token (e.g. its keys changed since the login): the session is dead */
+export const isInvalidTokenError = (error: any) => error?.status === 401 && error?.body?.type === 'INVALID_TOKEN';
+
 const proxyUrls = new Map<string, Promise<string | undefined>>();
 
 const getProxyUrl = (session: AuthSession) => {

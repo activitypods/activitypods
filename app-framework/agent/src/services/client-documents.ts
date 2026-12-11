@@ -1,6 +1,6 @@
 import { CLIENT_DOCUMENT, generateDocuments, readManifest } from '@activitypods/app-manifest';
 import type { ServiceSchema } from 'moleculer';
-import type { AppInfo } from './app-storage.ts';
+import type { AppSettings } from './app-settings.ts';
 
 const SECURITY_CONTEXT = {
   sec: 'https://w3id.org/security#',
@@ -32,13 +32,14 @@ const ClientDocumentsService: ServiceSchema = {
 
       // Read on every call, so that changes to the manifest are taken into account without restarting
       const manifest = await readManifest(manifestPath);
-      // Without the app-storage service, the name, description and icon are those of the manifest
-      const hasAppStorage = !!this.broker.getLocalService('app-storage');
-      const { name, description, thumbnail }: AppInfo = hasAppStorage ? await ctx.call('app-storage.getAppInfo') : {};
+      // Without the app-settings service, the name, description and icon are those of the manifest
+      const { name, description, thumbnail }: AppSettings = this.broker.getLocalService('app-settings')
+        ? await ctx.call('app-settings.get')
+        : {};
       const documents: Record<string, any> = generateDocuments(
         { ...manifest, ...(name && { name }), ...(description && { description }), ...(thumbnail && { thumbnail }) },
         publicUrl,
-        { storages: hasAppStorage ? await ctx.call('app-storage.getStorages') : {} }
+        { storages: this.broker.getLocalService('app-storage') ? await ctx.call('app-storage.getStorages') : {} }
       );
       const document = documents[path];
       if (!document || path !== CLIENT_DOCUMENT) return document ?? null;

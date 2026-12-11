@@ -3,15 +3,9 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Errors, type ServiceSchema } from 'moleculer';
 import PodFetcherMixin, { arrayOf } from '../mixins/pod-fetcher.ts';
+import { cleanText, type AppSettings } from './app-settings.ts';
 
-// Name, description and icon of the app, which override those of the manifest
-export interface AppInfo {
-  name?: string;
-  description?: string;
-  thumbnail?: string;
-}
-
-export interface AppConfig extends AppInfo {
+export interface AppStorageConfig {
   podProviderUrl: string;
   storageWebId: string;
   storageUri?: string;
@@ -19,7 +13,7 @@ export interface AppConfig extends AppInfo {
 }
 
 // The data space chosen during the configuration, before the app is registered on it
-interface PendingStorage extends AppInfo {
+interface PendingStorage {
   storageWebId: string;
   storageUri: string;
 }
@@ -32,8 +26,6 @@ const getIcon = (actor: any): string | undefined =>
     .flat()
     .map(image => (typeof image === 'string' ? image : (image?.url ?? image?.['as:url'])))
     .find(url => typeof url === 'string' && URL.canParse(url));
-
-const cleanText = (value: unknown) => (typeof value === 'string' && value.trim()) || undefined;
 
 const PROFILE_SHAPE_TREE = 'https://shapes.activitypods.org/shapetrees/as/Profile';
 const ADMIN_RIGHTS = ['interop:ManageRoles', 'http://www.w3.org/ns/solid/interop#ManageRoles'];
@@ -49,7 +41,7 @@ const AppStorageService: ServiceSchema = {
     // Key of the access needs of the storage, in the manifest
     storageKey: null
   },
-  dependencies: ['api'],
+  dependencies: ['api', 'app-settings'],
   async started() {
     const dataDir = this.settings.dataDir ?? this.broker.metadata.dataDir;
     if (!this.settings.storageKey) throw new Error('The storageKey setting of the app-storage service is required');
@@ -68,14 +60,13 @@ const AppStorageService: ServiceSchema = {
     await this.broker.call('api.addRoute', {
       route: {
         name: 'app-storage',
-        path: '/api',
+        path: '/api/app-storage',
         mappingPolicy: 'restrict',
         bodyParsers: { json: true },
         aliases: {
           'GET /status': 'app-storage.status',
           'POST /configure': 'app-storage.configure',
-          'POST /configure/storage': 'app-storage.prepare',
-          'PUT /settings': 'app-storage.updateSettings'
+          'POST /configure/storage': 'app-storage.prepare'
         },
         // Forwarded to the Pod provider to check the rights of the user
         onBeforeCall(ctx: any, _route: any, req: any) {
@@ -99,7 +90,7 @@ const AppStorageService: ServiceSchema = {
       }
     },
     async load() {
-      this.config = (await this.readJson(this.configPath)) as AppConfig | null;
+      this.config = (await this.readJson(this.configPath)) as AppStorageConfig | null;
       this.pending = (await this.readJson(this.pendingPath)) as PendingStorage | null;
       this.publicAccess = undefined;
       this.containerUris = new Map<string, string>();
@@ -146,9 +137,13 @@ const AppStorageService: ServiceSchema = {
       };
       if (containerUris === this.containerUris) this.publicAccess = { value, checkedAt: Date.now() };
       return value;
-    },
+    }
+  },
+  actions: {
     // The token of the user is only sent to the Pod provider of the group, which checks it
-    async checkAdmin(authorization?: string) {
+    async checkAdmin(ctx) {
+      const { authorization } = ctx.params;
+      if (!this.config) throw new Errors.MoleculerClientError('The application is not configured', 403, 'FORBIDDEN');
       if (!authorization?.startsWith('Bearer '))
         throw new Errors.MoleculerClientError('Authentication required', 401, 'UNAUTHORIZED');
 
@@ -165,41 +160,16 @@ const AppStorageService: ServiceSchema = {
       const { specialRights } = await res.json();
       if (!arrayOf(specialRights).some((right: string) => ADMIN_RIGHTS.includes(right)))
         throw new Errors.MoleculerClientError('Only the admins of the group can change the settings', 403, 'FORBIDDEN');
-    }
-  },
-  actions: {
+    },
     async status(ctx) {
       const publicAccess = await this.getPublicAccess(ctx, ctx.params?.refresh !== undefined);
       return {
         configured: !!this.config,
         storageWebId: this.config?.storageWebId,
-        name: this.config?.name,
-        description: this.config?.description,
-        thumbnail: this.config?.thumbnail,
         // Without public data, only the members see the app, the others are asked to log in or join the group
         requireLogin: !publicAccess.data,
         publicProfiles: publicAccess.profiles
       };
-    },
-    // Only the admins of the group can change the settings
-    async updateSettings(ctx) {
-      const { name, description } = ctx.params;
-      if (!this.config) throw new Errors.MoleculerClientError('The application is not configured', 403, 'FORBIDDEN');
-      if (name !== undefined && !cleanText(name))
-        throw new Errors.MoleculerClientError('The name cannot be empty', 400, 'BAD_REQUEST');
-      if (description !== undefined && description !== null && typeof description !== 'string')
-        throw new Errors.MoleculerClientError('description must be a string or null', 400, 'BAD_REQUEST');
-      await this.checkAdmin(ctx.meta.authorization);
-
-      if (name !== undefined) this.config.name = cleanText(name);
-      // A null description restores the one of the manifest
-      if (description !== undefined) this.config.description = cleanText(description);
-      await writeFile(this.configPath, JSON.stringify(this.config, null, 2));
-      return this.actions.status();
-    },
-    getAppInfo(): AppInfo {
-      const { name, description, thumbnail } = this.config ?? this.pending ?? {};
-      return { name, description, thumbnail };
     },
     // The storages targeted by the access needs of the manifest, by key
     async getStorages() {
@@ -212,8 +182,9 @@ const AppStorageService: ServiceSchema = {
       const storageUri = this.config ? this.config.storageUri : this.pending?.storageUri;
       return storageUri ? { [this.settings.storageKey]: storageUri } : {};
     },
-    // The name defaults to the one of the group
-    async prepare(ctx): Promise<AppInfo> {
+    // The name and icon of the app default to those of the group. They are served in the client ID document
+    // during the authorization, so they are kept as soon as they are chosen.
+    async prepare(ctx): Promise<AppSettings> {
       const { storageWebId } = ctx.params;
       if (this.config) throw new Errors.MoleculerClientError('The application is already configured', 403, 'FORBIDDEN');
 
@@ -221,17 +192,16 @@ const AppStorageService: ServiceSchema = {
       if (!storage['pim:storage'])
         throw new Errors.MoleculerClientError('The group has no storage', 400, 'BAD_REQUEST');
 
-      const previous: Partial<PendingStorage> = this.pending?.storageWebId === storageWebId ? this.pending : {};
-      this.pending = {
-        storageWebId,
-        storageUri: storage['pim:storage'],
+      const previous: AppSettings =
+        this.pending?.storageWebId === storageWebId ? await ctx.call('app-settings.get') : {};
+      this.pending = { storageWebId, storageUri: storage['pim:storage'] };
+      await writeFile(this.pendingPath, JSON.stringify(this.pending, null, 2));
+      return ctx.call('app-settings.set', {
         name: cleanText(ctx.params.name) ?? previous.name ?? getName(storage),
         // A null description restores the one of the manifest
-        description: 'description' in ctx.params ? cleanText(ctx.params.description) : previous.description,
+        description: 'description' in ctx.params ? ctx.params.description : previous.description,
         thumbnail: getIcon(storage)
-      };
-      await writeFile(this.pendingPath, JSON.stringify(this.pending, null, 2));
-      return this.actions.getAppInfo();
+      });
     },
     async configure(ctx) {
       const { storageWebId } = ctx.params;
@@ -248,11 +218,6 @@ const AppStorageService: ServiceSchema = {
         podProviderUrl: new URL(storageWebId).origin,
         storageWebId,
         storageUri: storage['pim:storage'],
-        ...(this.pending?.storageWebId === storageWebId && {
-          name: this.pending.name,
-          description: this.pending.description,
-          thumbnail: this.pending.thumbnail
-        }),
         configuredAt: new Date().toISOString()
       };
       await writeFile(this.configPath, JSON.stringify(this.config, null, 2));

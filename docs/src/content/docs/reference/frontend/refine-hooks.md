@@ -187,13 +187,161 @@ The hook finds the Refine resource matching the `type` param, then redirects:
 | `?type=<type>`                     | The list page of the resource |
 | Unknown or missing type            | The homepage                  |
 
+## `useAccessNeed`
+
+The access need declared by the app for a resource in the Pod of the logged-in user, and whether the user granted it. Use it to offer an optional access need.
+
+```tsx
+const { accessNeed, isGranted, requestAccess } = useAccessNeed('profiles');
+
+if (accessNeed && !isGranted) return <Button onClick={requestAccess}>Share my profile</Button>;
+```
+
+### Parameters
+
+| Parameter  | Type     | Description                   |
+| ---------- | -------- | ----------------------------- |
+| `resource` | `String` | Resource of the data provider |
+
+### Return value
+
+| Property        | Type       | Description                                                                                                                                              |
+| --------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accessNeed`    | `Object`   | The access need, as read in the client ID document. Undefined if the app has declared none for this resource                                             |
+| `isGranted`     | `Boolean`  | `true` if the user granted it                                                                                                                            |
+| `selectedId`    | `String`   | With `singleInstance`, the resource chosen by the user                                                                                                   |
+| `isLoading`     | `Boolean`  | `true` during the first fetch                                                                                                                            |
+| `requestAccess` | `Function` | Send the user to their authorization agent to grant the access need. With `singleInstance`, they choose the resource. They come back to the current page |
+
+The value is fetched again when the access grants of the app change.
+
+## `useAccessControlRefresh`
+
+Check the rights of the [`accessControlProvider`](/reference/frontend/refine-providers/#accesscontrolprovider) again when the access grants of the app change, for example after the user granted an access need or joined a group. Call it once, in the layout of the app.
+
+```ts
+useAccessControlRefresh();
+```
+
+It invalidates the React Query queries whose key starts with `access`, such as those of `useCan`.
+
+## Collective storage of the app
+
+These hooks work with the [`AppStorageService`](/reference/backend/agent/#appstorageservice) and the [`AppSettingsService`](/reference/backend/agent/#appsettingsservice) of `@activitypods/agent`, for apps dedicated to the storage of a group.
+
+Except `useAppStorageAccess`, they don't need Refine, and can be imported from `@activitypods/refine-hooks/app-storage` to be used outside of it, for example to load the status before the providers are created.
+
+### `useAppStorageStatus`
+
+Load the [status](/reference/backend/agent/#status) of the app from the backend, to be given to `AppStorageStatusContext`. Use `useAppStorageStatusContext` to read it in the components.
+
+```tsx
+const { status, setStatus, error } = useAppStorageStatus();
+
+return (
+  <AppStorageStatusContext.Provider value={{ status, setStatus }}>
+    {status ? <App status={status} /> : <Spin />}
+  </AppStorageStatusContext.Provider>
+);
+```
+
+| Property    | Type       | Description                                                                           |
+| ----------- | ---------- | ------------------------------------------------------------------------------------- |
+| `status`    | `Object`   | `{ configured, storageWebId, requireLogin, publicProfiles }`. Undefined while loading |
+| `setStatus` | `Function` | Replace the status                                                                    |
+| `error`     | `Error`    | The error of the request                                                              |
+
+### `useRefreshAppStorageStatus`
+
+Return a function to load the status again. With `true`, the backend checks the rights on the storage again, for example when the user comes back from the Pod provider where they may have changed them. It must be used inside `AppStorageStatusContext`.
+
+```ts
+const refreshStatus = useRefreshAppStorageStatus();
+await refreshStatus(true);
+```
+
+### `useAppStorageAccess`
+
+Whether the logged-in user can use the app. If its data is not public (`requireLogin`), only the members of the group can.
+
+```ts
+const access = useAppStorageAccess(status);
+```
+
+| Value        | Description                                                 |
+| ------------ | ----------------------------------------------------------- |
+| `loading`    | The identity or the membership of the user is being fetched |
+| `granted`    | The data is public, or the user is a member of the group    |
+| `login`      | The user must log in                                        |
+| `membership` | The user is logged in, but is not a member of the group     |
+
+Display [`AppStorageAccessScreen`](/reference/frontend/refine-antd/#appstorageaccessscreen) if it is not `granted`.
+
+### `useAppSettings`
+
+Load the name, description and icon chosen by the admins, to be given to `AppSettingsContext`. Use `useAppSettingsContext` to read them in the components.
+
+```ts
+const { settings, setSettings, error } = useAppSettings();
+const appName = settings?.name ?? manifest.name;
+```
+
+| Property      | Type       | Description                                                                                       |
+| ------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| `settings`    | `Object`   | `{ name, description, thumbnail }`. Each property is undefined if the one of the manifest applies |
+| `setSettings` | `Function` | Replace the settings, for example once they have been saved                                       |
+| `error`       | `Error`    | The error of the request                                                                          |
+
+### `useAppStorageConfiguration`
+
+The logic of the configuration page, to build it with another UI library. See [`AppStorageConfigurePage`](/reference/frontend/refine-antd/#appstorageconfigurepage) for the steps.
+
+```ts
+const { step, login, chooseStorage, finish } = useAppStorageConfiguration({ authProvider });
+```
+
+#### Options
+
+| Property       | Type     | Default             | Description                                                    |
+| -------------- | -------- | ------------------- | -------------------------------------------------------------- |
+| `authProvider` | `Object` | **required**        | The auth provider of `@activitypods/refine-providers`          |
+| `groupType`    | `String` | `foaf:Organization` | Type of the group, if the user creates one on the Pod provider |
+| `path`         | `String` | `/configure`        | Path of the configuration page                                 |
+
+#### Return value
+
+| Property        | Type       | Description                                                                                                                                                    |
+| --------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `step`          | `String`   | `podProvider`, `storage` or `settings`                                                                                                                         |
+| `session`       | `Object`   | The session of the logged-in user                                                                                                                              |
+| `settings`      | `Object`   | At the `settings` step, the name, description and icon proposed for the app                                                                                    |
+| `isProcessing`  | `Boolean`  | `true` while a request is pending or the user is being redirected                                                                                              |
+| `error`         | `String`   | The error to display                                                                                                                                           |
+| `rejected`      | `Boolean`  | `true` if the user refused to register the app on the storage                                                                                                  |
+| `login`         | `Function` | Log in on the given Pod provider                                                                                                                               |
+| `signup`        | `Function` | Create an account on the given Pod provider                                                                                                                    |
+| `chooseStorage` | `Function` | Go to the Pod provider to choose a group, or to create one. The app is then registered on it                                                                   |
+| `switchAccount` | `Function` | Log out, to log in with another account                                                                                                                        |
+| `finish`        | `Function` | Save the `name` and `description`, finish the configuration and register the app on the Pod of the user. A `null` description restores the one of the manifest |
+| `startOver`     | `Function` | Forget the chosen storage and go back to the first step                                                                                                        |
+
+#### Search params
+
+| Param          | Description                                                     |
+| -------------- | --------------------------------------------------------------- |
+| `?group=<uri>` | The group chosen on the Pod provider. Added by the Pod provider |
+| `?registered`  | The app has been registered on the group                        |
+| `?rejected`    | The user refused to register the app                            |
+
+The last two are added by [`AppStorageLoginCallbackPage`](/reference/frontend/refine-antd/#appstoragelogincallbackpage). The chosen group is kept in the local storage until the end of the configuration.
+
 ## Translations
 
-The hooks translate their texts with the `i18nProvider` given to Refine, using these keys and default texts:
+The hooks translate their errors with the `i18nProvider` given to Refine. They give no default text: merge the messages of [`@activitypods/refine-antd`](/reference/frontend/refine-antd/#translations) with those of your app, or provide these keys yourself:
 
-| Key                                  | Default text                             |
+| Key                                  | English text                             |
 | ------------------------------------ | ---------------------------------------- |
-| `pages.login.podProvidersNotLoaded`  | Unable to load the list of Pod providers |
+| `apods.login.podProvidersNotLoaded`  | Unable to load the list of Pod providers |
 | `apods.error.app_offline`            | The app backend is offline               |
 | `apods.error.app_not_listening`      | The app is not listening to `{{uri}}`    |
 | `apods.error.app_status_unavailable` | Unable to check app status               |

@@ -127,6 +127,15 @@ The records of `getList` have the URI of their storage in `_storage`. A storage 
 
 It also has a `getConfig` method, which returns the options given to the data provider. In a component, use [`useDataProviderConfig`](/reference/frontend/refine-hooks/#usedataproviderconfig).
 
+Two other methods handle the optional access needs of the app, in the Pod of the logged-in user:
+
+| Method                    | Description                                                                                                                                               |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getAccessNeed(resource)` | The access need declared by the app for the resource, read from its client ID document, or `undefined`                                                    |
+| `requestAccess(resource)` | Send the user to their authorization agent to grant this access need. With `singleInstance`, they choose the resource. They come back to the current page |
+
+In a component, use [`useAccessNeed`](/reference/frontend/refine-hooks/#useaccessneed), which also tells whether the access need has been granted.
+
 The `custom` method is not implemented. To call other endpoints, use [`fetchWithSession`](#fetchwithsession).
 
 ## `liveProvider`

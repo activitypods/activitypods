@@ -19,6 +19,10 @@ But you can easily extend the backend to handle side effects or "business logic"
 
 We use [SemApps](https://semapps.org), which itself rely on the [Moleculer](https://moleculer.services) micro-services framework.
 
+## Apps which store no data
+
+If your app only reads and writes the data of its users, it doesn't need SemApps. The [`@activitypods/agent`](/reference/backend/agent/) package provides a lightweight backend which acts on the Pods with its own key and serves the frontend. It can also dedicate the app to the storage of a group.
+
 ## Developing with other languages
 
 Since we are using documented standards and protocols, you can use any language you want to create your backend. In that case, you should have a look at the [key concepts](/key-concepts/) and [architecture](/architecture/application-interoperability/) pages to know about these standards. But if you want to quickly try ActivityPods, we would recommend to test our built-in components.

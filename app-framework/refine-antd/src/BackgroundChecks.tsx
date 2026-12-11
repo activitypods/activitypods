@@ -30,10 +30,10 @@ const BackgroundChecks = ({ children, ...options }: BackgroundChecksProps) => {
           <Typography.Paragraph style={{ color: token.colorWhite, marginTop: 8 }}>{error}</Typography.Paragraph>
           <Space>
             <Button danger type="primary" onClick={retry}>
-              {translate('buttons.refresh', 'Refresh')}
+              {translate('buttons.refresh')}
             </Button>
             <Button danger type="primary" onClick={() => logout()}>
-              {translate('buttons.logout', 'Logout')}
+              {translate('buttons.logout')}
             </Button>
           </Space>
         </div>

@@ -1,7 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslate } from '@refinedev/core';
 import { useGroupMembership } from '@activitypods/refine-hooks';
-import { App, Button, Grid, Input, Modal, Popconfirm, notification as staticNotification, type ButtonProps } from 'antd';
+import {
+  App,
+  Button,
+  Grid,
+  Input,
+  Modal,
+  Popconfirm,
+  notification as staticNotification,
+  type ButtonProps
+} from 'antd';
 import { ClockCircleOutlined, MailOutlined, UsergroupAddOutlined } from '@ant-design/icons';
 
 export type JoinGroupButtonProps = Omit<ButtonProps, 'onClick' | 'icon' | 'loading'> & {
@@ -26,7 +35,7 @@ const JoinGroupButton = ({ groupWebId, ...props }: JoinGroupButtonProps) => {
 
   useEffect(() => {
     if (!joined) return;
-    notification.success({ message: translate('groups.joined', 'You are now a member of the group'), placement: 'bottom' });
+    notification.success({ message: translate('apods.groups.joined'), placement: 'bottom' });
     acknowledgeJoined();
   }, [joined, acknowledgeJoined, notification, translate]);
 
@@ -38,22 +47,20 @@ const JoinGroupButton = ({ groupWebId, ...props }: JoinGroupButtonProps) => {
 
   switch (status) {
     case 'can-join':
-      return button(<UsergroupAddOutlined />, translate('groups.join', 'Join'), () => join());
+      return button(<UsergroupAddOutlined />, translate('apods.groups.join'), () => join());
 
     case 'invited':
-      return button(<MailOutlined />, translate('groups.acceptInvitation', 'Accept the invitation'), () => join());
+      return button(<MailOutlined />, translate('apods.groups.acceptInvitation'), () => join());
 
     case 'can-request':
       return (
         <>
-          {button(<UsergroupAddOutlined />, translate('groups.requestToJoin', 'Request to join'), () =>
-            setModalOpen(true)
-          )}
+          {button(<UsergroupAddOutlined />, translate('apods.groups.requestToJoin'), () => setModalOpen(true))}
           <Modal
             open={modalOpen}
-            title={translate('groups.requestToJoin', 'Request to join')}
-            okText={translate('groups.sendRequest', 'Send the request')}
-            cancelText={translate('buttons.cancel', 'Cancel')}
+            title={translate('apods.groups.requestToJoin')}
+            okText={translate('apods.groups.sendRequest')}
+            cancelText={translate('buttons.cancel')}
             onCancel={() => setModalOpen(false)}
             onOk={async () => {
               setModalOpen(false);
@@ -65,7 +72,7 @@ const JoinGroupButton = ({ groupWebId, ...props }: JoinGroupButtonProps) => {
               rows={4}
               value={message}
               onChange={e => setMessage(e.target.value)}
-              placeholder={translate('groups.requestMessage', 'A message for the admins (optional)')}
+              placeholder={translate('apods.groups.requestMessage')}
             />
           </Modal>
         </>
@@ -74,12 +81,12 @@ const JoinGroupButton = ({ groupWebId, ...props }: JoinGroupButtonProps) => {
     case 'requested':
       return (
         <Popconfirm
-          title={translate('groups.cancelRequest', 'Cancel your request to join?')}
-          okText={translate('groups.cancelRequestOk', 'Cancel the request')}
-          cancelText={translate('groups.keepRequest', 'Keep it')}
+          title={translate('apods.groups.cancelRequest')}
+          okText={translate('apods.groups.cancelRequestOk')}
+          cancelText={translate('apods.groups.keepRequest')}
           onConfirm={() => cancelRequest()}
         >
-          {button(<ClockCircleOutlined />, translate('groups.requestSent', 'Request sent'))}
+          {button(<ClockCircleOutlined />, translate('apods.groups.requestSent'))}
         </Popconfirm>
       );
 

@@ -17,12 +17,25 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./app-storage": {
+      "types": "./dist/app-storage/index.d.ts",
+      "default": "./dist/app-storage/index.js"
     }
   },
   "targets": {
     "index": {
       "source": "src/index.ts",
       "distDir": "dist",
+      "context": "browser",
+      "outputFormat": "esmodule",
+      "isLibrary": true,
+      "includeNodeModules": false,
+      "sourceMap": true
+    },
+    "app-storage": {
+      "source": "src/app-storage/index.ts",
+      "distDir": "dist/app-storage",
       "context": "browser",
       "outputFormat": "esmodule",
       "isLibrary": true,

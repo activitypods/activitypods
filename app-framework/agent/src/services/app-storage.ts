@@ -45,14 +45,14 @@ const AppStorageService: ServiceSchema = {
   async started() {
     const dataDir = this.settings.dataDir ?? this.broker.metadata.dataDir;
     if (!this.settings.storageKey) throw new Error('The storageKey setting of the app-storage service is required');
-    this.configPath = path.join(dataDir, 'config.json');
+    this.configPath = path.join(dataDir, 'app-storage.json');
     this.pendingPath = path.join(dataDir, 'pending-storage.json');
     await this.load();
 
     // Files edited or deleted by hand are taken into account without restarting
     let timeout: NodeJS.Timeout;
     this.watcher = watch(dataDir, (_event: string, filename: string | null) => {
-      if (filename !== 'config.json' && filename !== 'pending-storage.json') return;
+      if (filename !== 'app-storage.json' && filename !== 'pending-storage.json') return;
       clearTimeout(timeout);
       timeout = setTimeout(() => this.load().then(() => this.logger.info(`${filename} reloaded`)), 100);
     });

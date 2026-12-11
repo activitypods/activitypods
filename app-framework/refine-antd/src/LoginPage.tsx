@@ -21,7 +21,7 @@ const LoginPage = ({ text, ...options }: LoginPageProps) => {
         {error ? (
           <Space direction="vertical" align="center">
             <Typography.Text type="danger">{error}</Typography.Text>
-            <Button onClick={backToLogin}>{translate('pages.login.backToLogin', 'Back to login')}</Button>
+            <Button onClick={backToLogin}>{translate('apods.login.backToLogin')}</Button>
           </Space>
         ) : (
           <Spin size="large" />
@@ -43,9 +43,7 @@ const LoginPage = ({ text, ...options }: LoginPageProps) => {
           type={error ? 'danger' : 'secondary'}
           style={{ textAlign: 'center', padding: '4px 24px 8px', marginBottom: 0, fontSize: token.fontSizeSM }}
         >
-          {error ||
-            text ||
-            translate('pages.login.choosePodProvider', 'Choose the Pod provider that hosts your ActivityPods account')}
+          {error || text || translate('apods.login.choosePodProvider')}
         </Typography.Paragraph>
         <div style={{ margin: 16 }}>
           {podProviders.map(podProvider => (

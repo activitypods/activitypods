@@ -519,7 +519,8 @@ export default {
       create: 'Créer',
       create_and_continue: 'Créer et continuer',
       created: 'Porte-données collectif créé',
-      create_error: 'Impossible de créer le porte-données collectif : %{error}'
+      create_error: 'Impossible de créer le porte-données collectif : %{error}',
+      invalid_image: "Ce fichier n'est pas une image dans un format reconnu (PNG, JPEG, WebP, GIF...)"
     },
     placeholder: {
       user_id: '@utilisateur@serveur.com',

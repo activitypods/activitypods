@@ -42,7 +42,7 @@ const useBackgroundChecks = ({ listeningTo = [], checkInterval = 120000 }: Backg
       let appStatus = await authProvider.getAppStatus();
 
       if (!appStatus.onlineBackend) {
-        setError(translate('apods.error.app_offline', 'The app backend is offline'));
+        setError(translate('apods.error.app_offline'));
         return;
       }
 
@@ -64,9 +64,7 @@ const useBackgroundChecks = ({ listeningTo = [], checkInterval = 120000 }: Backg
       }
 
       if (missingListener) {
-        setError(
-          translate('apods.error.app_not_listening', { uri: missingListener }, 'The app is not listening to {{uri}}')
-        );
+        setError(translate('apods.error.app_not_listening', { uri: missingListener }));
         return;
       }
 
@@ -74,7 +72,7 @@ const useBackgroundChecks = ({ listeningTo = [], checkInterval = 120000 }: Backg
       setIsChecked(true);
     } catch (e) {
       console.error(e);
-      setError(translate('apods.error.app_status_unavailable', 'Unable to check app status'));
+      setError(translate('apods.error.app_status_unavailable'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authProvider, translate, listeningToKey]);

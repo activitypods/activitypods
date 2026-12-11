@@ -61,7 +61,7 @@ const ShareButton = ({ clientId, resource, recordItemId, children, ...props }: S
 
   return (
     <Button icon={<ShareAltOutlined />} loading={loading} onClick={share} {...props}>
-      {children ?? translate('buttons.share', 'Share')}
+      {children ?? translate('apods.share.button')}
     </Button>
   );
 };

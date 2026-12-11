@@ -116,8 +116,7 @@ const useLoginFlow = ({
         );
       })
       .catch(() => {
-        if (!cancelled)
-          setError(translate('pages.login.podProvidersNotLoaded', 'Unable to load the list of Pod providers'));
+        if (!cancelled) setError(translate('apods.login.podProvidersNotLoaded'));
       });
     return () => {
       cancelled = true;

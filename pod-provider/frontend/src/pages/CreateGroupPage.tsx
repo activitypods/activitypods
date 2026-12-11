@@ -59,6 +59,8 @@ const CreateGroupPage = () => {
   );
   const [file, setFile] = useState<File>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Kept if a later step fails, so that submitting again doesn't try to create the same group
+  const [createdGroup, setCreatedGroup] = useState<{ id: string; webId: string }>();
   const fileInput = useRef<HTMLInputElement>(null);
 
   const id = idEdit ?? slugify(name);
@@ -70,24 +72,28 @@ const CreateGroupPage = () => {
     try {
       // TODO Find the group create endpoint by fetching the /.well-known/solid endpoint of the Pod provider
 
-      // Create the group with the id and type
-      const createGroupResponse = await dataProvider.fetch(urlJoin(podProviderUrl, '.account/groups'), {
-        method: 'POST',
-        body: JSON.stringify({ id, type }),
-        headers: new Headers({ 'Content-Type': 'application/json' })
-      });
-
-      const groupWebId = createGroupResponse.headers.get('Location')!;
-
-      // Claim the group with the user webId
-      await dataProvider.fetch(
-        urlJoin(podProviderUrl, '.account', identity!.webIdData.preferredUsername, 'claimGroup'),
-        {
+      let groupWebId = createdGroup?.id === id ? createdGroup.webId : undefined;
+      if (!groupWebId) {
+        // Create the group with the id and type
+        const createGroupResponse = await dataProvider.fetch(urlJoin(podProviderUrl, '.account/groups'), {
           method: 'POST',
-          body: JSON.stringify({ groupWebId }),
+          body: JSON.stringify({ id, type }),
           headers: new Headers({ 'Content-Type': 'application/json' })
-        }
-      );
+        });
+
+        groupWebId = createGroupResponse.headers.get('Location')!;
+
+        // Claim the group with the user webId
+        await dataProvider.fetch(
+          urlJoin(podProviderUrl, '.account', identity!.webIdData.preferredUsername, 'claimGroup'),
+          {
+            method: 'POST',
+            body: JSON.stringify({ groupWebId }),
+            headers: new Headers({ 'Content-Type': 'application/json' })
+          }
+        );
+        setCreatedGroup({ id, webId: groupWebId });
+      }
 
       if (file) {
         // Upload the logo on the group's storage, as in the public profile page
@@ -347,7 +353,13 @@ const CreateGroupPage = () => {
                 hidden
                 onChange={e => {
                   const picked = e.target.files?.[0];
-                  if (picked) setFile(picked);
+                  e.target.value = '';
+                  // The Pod provider only accepts files with an image type, unknown to the browser for some formats
+                  if (picked && !picked.type.startsWith('image/')) {
+                    notify('app.group_setup.invalid_image', { type: 'error' });
+                  } else if (picked) {
+                    setFile(picked);
+                  }
                 }}
               />
             </Box>

@@ -506,7 +506,8 @@ export default {
       create: 'Create',
       create_and_continue: 'Create and continue',
       created: 'Group storage created',
-      create_error: 'Could not create the group storage: %{error}'
+      create_error: 'Could not create the group storage: %{error}',
+      invalid_image: 'This file is not an image in a supported format (PNG, JPEG, WebP, GIF...)'
     },
     placeholder: {
       user_id: '@user@server.com',

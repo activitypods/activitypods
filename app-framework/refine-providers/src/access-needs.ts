@@ -86,6 +86,27 @@ export const getGrantsForNeed = async (need: AccessNeed, session: AuthSession) =
  * Send the user to their authorization agent, to grant an optional group of access needs.
  * The app is reloaded once they come back.
  */
+// The pages of the Pod provider are next to its authorization endpoint
+const getAuthAgentPage = async (path: string, session: AuthSession) => {
+  const { authAgent } = await resolveAuthAgent(session.webId, session.token);
+  return new URL(path, authAgent['interop:hasAuthorizationRedirectEndpoint']);
+};
+
+/**
+ * Send the user to the join screen of their authorization agent, where they choose the profile shared with the group.
+ * They come back through the authorization endpoint, which gives the app access to the data of the group.
+ */
+export const redirectToJoinScreen = async (clientId: string, groupWebId: string, session: AuthSession) => {
+  const url = await getAuthAgentPage('join', session);
+  url.searchParams.set('group', groupWebId);
+  url.searchParams.set('client_id', clientId);
+  window.location.href = url.toString();
+};
+
+/** The page of a group on the Pod provider of the user, e.g. to leave it */
+export const getGroupPageUrl = async (groupWebId: string, session: AuthSession) =>
+  (await getAuthAgentPage(`network/${encodeURIComponent(groupWebId)}`, session)).toString();
+
 export const redirectToAccessRequest = async (clientId: string, accessNeedGroup: string, session: AuthSession) => {
   const { authAgent } = await resolveAuthAgent(session.webId, session.token);
   const url = new URL(authAgent['interop:hasAuthorizationRedirectEndpoint']);

@@ -2,27 +2,16 @@ import React, { useEffect, useState } from 'react';
 import urlJoin from 'url-join';
 import { useTranslate, useNotify, useDataProvider, useGetIdentity, Confirm } from 'react-admin';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  Box,
-  Card,
-  Typography,
-  Avatar,
-  Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  useMediaQuery
-} from '@mui/material';
+import { Box, Card, Typography, Avatar, Button, useMediaQuery } from '@mui/material';
 import GroupIcon from '@mui/icons-material/PeopleAlt';
-import { useOutbox, useCollection, ACTIVITY_TYPES } from '@semapps/activitypub-components';
+import { useOutbox, ACTIVITY_TYPES } from '@semapps/activitypub-components';
 import { getGroupEndpoint } from '../../hooks/useGroupRights';
 import ActionsBlock from '../../common/blocks/ActionsBlock';
-import AnswerGroupInvitationButton from '../../common/buttons/AnswerGroupInvitationButton';
 import { Group } from '../../hooks/useGroups';
 
-const GroupCard = ({ group, refetch }: { group: Group; refetch: () => void }) => {
+export const joinPath = (groupUri: string) => `/join?group=${encodeURIComponent(groupUri)}`;
+
+const GroupCard = ({ group }: { group: Group }) => {
   const translate = useTranslate();
   const xs = useMediaQuery((theme: any) => theme.breakpoints.down('sm'), { noSsr: true });
   const notify = useNotify();
@@ -32,10 +21,6 @@ const GroupCard = ({ group, refetch }: { group: Group; refetch: () => void }) =>
   const { data: identity } = useGetIdentity();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isLastOwner, setIsLastOwner] = useState(false);
-  const [joinDialogOpen, setJoinDialogOpen] = useState(false);
-  const [joinMessage, setJoinMessage] = useState('');
-  const { items: invitations, refetch: refetchInvitations } = useCollection('interop:groupInvitations');
-  const invitation = invitations?.find((activity: any) => activity.actor === group.id);
 
   const isOwner = group.rights.roles.some(role => role.id === 'owner');
   const canManage = group.rights.specialRights.length > 0;
@@ -65,51 +50,6 @@ const GroupCard = ({ group, refetch }: { group: Group; refetch: () => void }) =>
       notify(e.message, { type: 'error' });
     }
   };
-
-  const post = async (activity: object, notification: string) => {
-    try {
-      await outbox.post({ actor: identity?.id, to: group.id, ...activity });
-      notify(notification, { type: 'success', messageArgs: { name: group.name } });
-      setTimeout(refetch, 3000);
-    } catch (e: any) {
-      notify(e.message, { type: 'error' });
-    }
-  };
-
-  const join = async () => {
-    setJoinDialogOpen(false);
-    await post(
-      { type: ACTIVITY_TYPES.JOIN, object: group.id, content: joinMessage.trim() || undefined },
-      group.joinPolicy === 'interop:OpenJoin' ? 'app.notification.group_joined' : 'app.notification.join_request_sent'
-    );
-  };
-
-  const onAnswered = () => {
-    refetchInvitations();
-    refetch();
-  };
-
-  const invitationActions = invitation && (
-    <>
-      <AnswerGroupInvitationButton
-        activity={invitation}
-        accept
-        refetch={onAnswered}
-        variant="contained"
-        color="secondary"
-        fullWidth
-        sx={{ mb: 1 }}
-      />
-      <AnswerGroupInvitationButton
-        activity={invitation}
-        accept={false}
-        refetch={onAnswered}
-        variant="contained"
-        color="secondary"
-        fullWidth
-      />
-    </>
-  );
 
   const memberActions = group.isMember && (
     <>
@@ -149,65 +89,23 @@ const GroupCard = ({ group, refetch }: { group: Group; refetch: () => void }) =>
     </>
   );
 
-  let joinActions;
-  if (group.rights.joinRequest) {
-    joinActions = (
-      <>
-        <Button variant="contained" fullWidth disabled sx={{ mb: 1 }}>
-          {translate('app.action.join_request_sent')}
-        </Button>
-        <Button
-          variant="contained"
-          color="secondary"
-          fullWidth
-          onClick={() =>
-            post(
-              { type: ACTIVITY_TYPES.UNDO, object: group.rights.joinRequest },
-              'app.notification.join_request_cancelled'
-            )
-          }
-        >
-          {translate('app.action.cancel_join_request')}
-        </Button>
-      </>
-    );
-  } else if (group.joinPolicy === 'interop:OpenJoin') {
-    joinActions = (
-      <Button variant="contained" color="secondary" fullWidth onClick={join}>
-        {translate('app.action.join_group')}
-      </Button>
-    );
-  } else if (group.joinPolicy === 'interop:ModeratedJoin') {
-    joinActions = (
-      <>
-        <Button variant="contained" color="secondary" fullWidth onClick={() => setJoinDialogOpen(true)}>
-          {translate('app.action.request_to_join')}
-        </Button>
-        <Dialog open={joinDialogOpen} onClose={() => setJoinDialogOpen(false)} fullWidth maxWidth="sm">
-          <DialogTitle>{translate('app.action.request_to_join')}</DialogTitle>
-          <DialogContent>
-            <TextField
-              label={translate('app.input.join_message')}
-              value={joinMessage}
-              onChange={e => setJoinMessage(e.target.value)}
-              multiline
-              minRows={3}
-              fullWidth
-              margin="dense"
-            />
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setJoinDialogOpen(false)}>{translate('ra.action.cancel')}</Button>
-            <Button variant="contained" color="secondary" onClick={join}>
-              {translate('app.action.send')}
-            </Button>
-          </DialogActions>
-        </Dialog>
-      </>
-    );
-  }
+  // Joining is done on the join screen, which also asks for the profile to share with the group
+  const joinLabel = group.rights.joinRequest
+    ? 'app.action.join_request_sent'
+    : group.rights.invitation
+      ? 'app.action.accept_group_invitation'
+      : group.joinPolicy === 'interop:OpenJoin'
+        ? 'app.action.join_group'
+        : group.joinPolicy === 'interop:ModeratedJoin'
+          ? 'app.action.request_to_join'
+          : undefined;
+  const joinActions = joinLabel && (
+    <Button component={Link} to={joinPath(group.id)} variant="contained" color="secondary" fullWidth>
+      {translate(joinLabel)}
+    </Button>
+  );
 
-  const actions = memberActions || invitationActions || joinActions;
+  const actions = memberActions || joinActions;
 
   if (xs) return actions ? <ActionsBlock>{actions}</ActionsBlock> : null;
 

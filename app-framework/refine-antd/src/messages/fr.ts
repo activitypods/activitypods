@@ -9,12 +9,7 @@ const frenchMessages: typeof englishMessages = {
       join: 'Rejoindre',
       acceptInvitation: "Accepter l'invitation",
       requestToJoin: 'Demander à rejoindre',
-      sendRequest: 'Envoyer la demande',
-      requestMessage: 'Un message pour les administrateurs (facultatif)',
       requestSent: 'Demande envoyée',
-      cancelRequest: "Annuler votre demande d'adhésion ?",
-      cancelRequestOk: 'Annuler la demande',
-      keepRequest: 'La garder',
       joined: 'Vous êtes maintenant membre du groupe'
     },
     login: {

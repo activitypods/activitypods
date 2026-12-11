@@ -69,8 +69,9 @@ const AccessAuthorizationsSchema = {
 
     addForSingleResource: {
       // Add an authorization for a single resource
+      // With exclusive, the other resources of the same data registration are not shared anymore with the grantee
       async handler(ctx) {
-        const { resourceUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit } =
+        const { resourceUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit, exclusive } =
           ctx.params;
         const webId = ctx.params.webId || ctx.meta.webId;
 
@@ -109,6 +110,21 @@ const AccessAuthorizationsSchema = {
           { parentCtx: ctx }
         );
         const authorizations = arrayOf(filteredContainer['ldp:contains']);
+
+        if (exclusive) {
+          // Added first, so that the grantee never has none of them (e.g. a group caching the resource)
+          const authorizationUri = await this.actions.addForSingleResource(
+            { ...ctx.params, webId, exclusive: false },
+            { parentCtx: ctx }
+          );
+          const otherUris = authorizations
+            .flatMap(auth => arrayOf(auth['interop:hasDataInstance']))
+            .filter(uri => uri !== resourceUri);
+          for (const otherUri of new Set(otherUris)) {
+            await this.actions.removeForSingleResource({ resourceUri: otherUri, grantee, webId }, { parentCtx: ctx });
+          }
+          return authorizationUri;
+        }
 
         // Check if a authorization was already created for this resource
         const authorizationForResource = authorizations.find(auth =>

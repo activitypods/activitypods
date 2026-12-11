@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useGetIdentity } from '@refinedev/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   forgetGroupMembership,
   getAppGrants,
   getGroupMembership,
+  getGroupPageUrl,
   onAppGrantsChange,
+  redirectToJoinScreen,
+  STORAGE_KEY_REDIRECT,
   type GroupMembership,
   type Identity
 } from '@activitypods/refine-providers';
 import useAuthProvider from './useAuthProvider';
-import useOutbox from './useOutbox';
 
 export type GroupMembershipStatus =
   | 'member'
@@ -50,20 +52,17 @@ const setSessionItem = (key: string, value?: string) => {
   }
 };
 
-const POLL_INTERVAL = 1500;
-const POLL_DURATION = 15000;
-
 /**
- * The membership of the logged-in user in a group, and the actions to join it, cancel a request or leave it.
+ * The membership of the logged-in user in a group, and the actions to join or leave it.
+ * They are done on the Pod provider of the user, which also asks for the profile to share with the group.
  * Once the user is a member, the app is sent to the authorization agent if it has no access yet to the data of the group.
  */
 const useGroupMembership = (groupWebId?: string) => {
   const authProvider = useAuthProvider();
   const { data: identity } = useGetIdentity<Identity>();
   const queryClient = useQueryClient();
-  const outbox = useOutbox();
   const session = identity?.id ? authProvider.getSession() : undefined;
-  const [waitingSince, setWaitingSince] = useState<number>();
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   const queryKey = ['group-membership', session?.webId, groupWebId];
   const { data: membership, isLoading } = useQuery({
@@ -73,8 +72,7 @@ const useGroupMembership = (groupWebId?: string) => {
       return getGroupMembership(groupWebId!, session!);
     },
     enabled: !!session && !!groupWebId,
-    staleTime: 60000,
-    refetchInterval: waitingSince ? POLL_INTERVAL : false
+    staleTime: 60000
   });
   const status = membership && getStatus(membership);
 
@@ -86,23 +84,17 @@ const useGroupMembership = (groupWebId?: string) => {
     [queryClient, session?.webId]
   );
 
-  // Stop polling once the group answered, or after a while (e.g. the admins must accept the request)
-  const [statusBefore, setStatusBefore] = useState<GroupMembershipStatus>();
-  useEffect(() => {
-    if (!waitingSince) return;
-    if (status !== statusBefore || Date.now() - waitingSince > POLL_DURATION) setWaitingSince(undefined);
-  }, [status, statusBefore, waitingSince, membership]);
-
-  // Kept in the session storage, as the app may first be sent to the authorization agent
+  // Kept in the session storage, as the user joins on the Pod provider
   const joinedKey = `activitypods.joined|${groupWebId}`;
-  const previousStatus = useRef<GroupMembershipStatus | undefined>(undefined);
   const [joined, setJoined] = useState(false);
 
   useEffect(() => {
-    const previous = previousStatus.current;
-    previousStatus.current = status;
-    if (status !== 'member' || !session || !groupWebId) return;
-    if (previous && previous !== 'member') setSessionItem(joinedKey, '1');
+    if (!status || !session || !groupWebId) return;
+    if (status !== 'member') {
+      // The request may still be accepted during this session
+      if (status !== 'requested') setSessionItem(joinedKey, undefined);
+      return;
+    }
     (async () => {
       const grants = await getAppGrants(session);
       if (!grants.some(grant => grant['interop:dataOwner'] === groupWebId)) {
@@ -120,36 +112,36 @@ const useGroupMembership = (groupWebId?: string) => {
     setJoined(false);
   }, [joinedKey]);
 
-  const post = useCallback(
-    async (activity: Record<string, any>) => {
-      await outbox.post({ actor: session?.webId, to: groupWebId, ...activity });
-      setStatusBefore(status);
-      setWaitingSince(Date.now());
-    },
-    [outbox, session?.webId, groupWebId, status]
-  );
+  const goToJoinScreen = useCallback(async () => {
+    if (!session || !groupWebId) return;
+    setIsRedirecting(true);
+    setSessionItem(joinedKey, '1');
+    // Back on the current page after the authorization agent
+    localStorage.setItem(STORAGE_KEY_REDIRECT, window.location.pathname + window.location.search);
+    try {
+      await redirectToJoinScreen(authProvider.clientId, groupWebId, session);
+    } catch (e) {
+      setIsRedirecting(false);
+      throw e;
+    }
+  }, [authProvider, session, groupWebId, joinedKey]);
 
-  /** Join the group, accept the invitation, or ask to join, depending on the join policy */
-  const join = useCallback((content?: string) => post({ type: 'Join', object: groupWebId, content }), [post, groupWebId]);
-
-  const cancelRequest = useCallback(
-    () => post({ type: 'Undo', object: membership?.joinRequest }),
-    [post, membership?.joinRequest]
-  );
-
-  /** The group refuses if the user is its only owner */
-  const leave = useCallback(() => post({ type: 'Leave', object: groupWebId }), [post, groupWebId]);
+  /** Leaving is done on the page of the group, which tells if the user is its only owner */
+  const leave = useCallback(async () => {
+    if (!session || !groupWebId) return;
+    window.location.href = await getGroupPageUrl(groupWebId, session);
+  }, [session, groupWebId]);
 
   return {
     membership,
     status,
     isLoading,
-    isWaiting: !!waitingSince,
+    isWaiting: isRedirecting,
     /** The user just became a member, and the app has access to the data of the group */
     joined,
     acknowledgeJoined,
-    join,
-    cancelRequest,
+    /** Join the group, accept the invitation, ask to join or cancel the request, depending on the status */
+    join: goToJoinScreen,
     leave
   };
 };

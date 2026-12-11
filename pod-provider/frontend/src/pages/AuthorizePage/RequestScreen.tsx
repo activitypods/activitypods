@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import urlJoin from 'url-join';
-import { fetchUtils, useDataProvider, useGetIdentity, useNotify, useTranslate } from 'react-admin';
+import { fetchUtils, useDataProvider, useNotify, useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useContainers } from '@semapps/semantic-data-provider';
@@ -15,12 +15,10 @@ import ConsentLayout, {
 import ProgressMessage from '../../common/ProgressMessage';
 import AccessNeedsList from '../../common/list/AccessNeedsList';
 import useGroups from '../../hooks/useGroups';
-import ResourceCard, { ResourceChoice } from './ResourceCard';
+import ResourceCard from './ResourceCard';
 import CreateProfileScreen from './CreateProfileScreen';
+import useResourceChoices, { PUBLIC_AGENTS, isProfileContainer } from './useResourceChoices';
 import { arrayOf } from '../../utils';
-
-const PUBLIC_AGENTS = ['foaf:Agent', 'http://xmlns.com/foaf/0.1/Agent'];
-const PROFILE_TYPE = 'https://www.w3.org/ns/activitystreams#Profile';
 
 const isTrue = (value: any) => `${value}` === 'true';
 
@@ -32,12 +30,10 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
   const translate = useTranslate();
   const notify = useNotify();
   const dataProvider = useDataProvider();
-  const { data: identity } = useGetIdentity();
   const { groups } = useGroups();
   const containers = useContainers(undefined, '@default');
   const [accessNeedGroup, setAccessNeedGroup] = useState<any>();
   const [accessNeeds, setAccessNeeds] = useState<any[]>();
-  const [resources, setResources] = useState<ResourceChoice[]>();
   const [selected, setSelected] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
   const [editing, setEditing] = useState<string>();
@@ -73,7 +69,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
   const [groupIsPublic, setGroupIsPublic] = useState(false);
   const isPublic = groupIsPublic || shareWith.some(target => PUBLIC_AGENTS.includes(target));
   const container = containers.find(c => c.shapeTreeUri === singleNeed?.['interop:registeredShapeTree']);
-  const isProfile = arrayOf(container?.types).includes(PROFILE_TYPE);
+  const isProfile = isProfileContainer(container);
 
   // The resource is also made public if the group makes this type of data public
   const shapeTreeUri = singleNeed?.['interop:registeredShapeTree'];
@@ -92,47 +88,17 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
     });
   }, [targetGroupUri, shapeTreeUri, dataProvider]);
 
-  // The resources of the user matching the shape tree, with whom they are already shared
+  const resources = useResourceChoices({
+    container: singleNeed ? container : undefined,
+    target: targetGroup && { id: targetGroup.id, name: targetGroup.name },
+    version
+  });
   useEffect(() => {
-    if (!singleNeed || !container?.uri || !identity?.id) return;
-    (async () => {
-      const { json } = await dataProvider.fetch(container.uri);
-      // The container also holds the cached resources of contacts
-      const own = arrayOf(json['ldp:contains']).filter((r: any) => r.id.startsWith(`${identity.id}/`));
-      const choices = await Promise.all(
-        own.map(async (resource: any) => {
-          const { json: access } = await dataProvider.fetch(
-            urlJoin(CONFIG.BACKEND_URL, `.auth-agent/authorizations?resource=${encodeURIComponent(resource.id)}`)
-          );
-          const grantees = arrayOf(access.authorizations).map((a: any) => a.grantee);
-          const resourceIsPublic = grantees.some(grantee => PUBLIC_AGENTS.includes(grantee));
-          const audience = resourceIsPublic
-            ? translate('app.consent.audience_public')
-            : targetGroup && grantees.includes(targetGroup.id)
-              ? translate('app.consent.audience_target', { name: targetGroup.name })
-              : grantees.length > 0
-                ? translate('app.consent.audience_shared', { smart_count: grantees.length })
-                : translate('app.consent.audience_private');
-          return {
-            id: resource.id,
-            title:
-              resource['skos:prefLabel'] ||
-              (container.labelPredicate && resource[container.labelPredicate]) ||
-              resource['vcard:fn'] ||
-              resource.id,
-            audience,
-            isPublic: resourceIsPublic,
-            sharedWithTarget: !!targetGroup && grantees.includes(targetGroup.id),
-            fields: isProfile ? profileFields(resource, translate) : []
-          };
-        })
-      );
-      setResources(choices);
-      setSelected(
-        current => current || (choices.find(c => (isPublic ? c.isPublic : c.sharedWithTarget)) || choices[0])?.id
-      );
-    })().catch(e => notify(e.message, { type: 'error' }));
-  }, [singleNeed, container, identity?.id, isProfile, isPublic, targetGroup, dataProvider, translate, notify, version]);
+    if (!resources) return;
+    setSelected(
+      current => current || (resources.find(c => (isPublic ? c.isPublic : c.sharedWithTarget)) || resources[0])?.id
+    );
+  }, [resources, isPublic]);
 
   const grant = async (resourceUri?: string) => {
     setIsSubmitting(true);
@@ -307,29 +273,6 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
       </Box>
     </ConsentLayout>
   );
-};
-
-const profileFields = (profile: any, translate: (key: string) => string) => {
-  const name =
-    profile['vcard:fn'] || [profile['vcard:given-name'], profile['vcard:family-name']].filter(Boolean).join(' ');
-  const photo = profile['vcard:photo'];
-  return [
-    { label: translate('app.consent.name'), value: name || '—' },
-    { label: translate('app.consent.note'), value: profile['vcard:note'] || '—' },
-    {
-      label: translate('app.consent.photo'),
-      value: photo ? (
-        <Box
-          component="img"
-          src={photo}
-          alt=""
-          sx={{ width: 24, height: 24, borderRadius: '50%', verticalAlign: 'middle' }}
-        />
-      ) : (
-        '—'
-      )
-    }
-  ];
 };
 
 export default RequestScreen;

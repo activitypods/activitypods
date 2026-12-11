@@ -575,29 +575,20 @@ const RegistrationEndpointSchema = {
         });
       }
       for (const groupWebId of groupWebIds) {
-        // Like any personal data shared with a group, the members may read it but not share it further
+        // Like any personal data shared with a group, the members may read it but not share it further.
+        // It replaces the resource of this type shared before with the group, which removes it from its cache.
+        // The previous one stays public, as it may have been public before.
         await ctx.call('access-authorizations.addForSingleResource', {
           resourceUri,
           grantee: groupWebId,
           accessModes: ['acl:Read'],
           delegationAllowed: true,
           delegationLimit: 1,
+          exclusive: true,
           webId
         });
       }
 
-      // The resource chosen before is not shared with the groups anymore, which removes it from their cache.
-      // It stays public, as it may have been public before.
-      const previousUris: string[] = arrayOf(existing?.['interop:hasDataInstance']).filter(uri => uri !== resourceUri);
-      for (const previousUri of previousUris) {
-        for (const groupWebId of groupWebIds) {
-          await ctx.call('access-authorizations.removeForSingleResource', {
-            resourceUri: previousUri,
-            grantee: groupWebId,
-            webId
-          });
-        }
-      }
     },
 
     async isPublicInGroup(ctx, groupWebId: string, shapeTreeUri: string) {

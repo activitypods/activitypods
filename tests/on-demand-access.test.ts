@@ -247,6 +247,41 @@ describe('Optional access needs granted on demand', () => {
     });
   });
 
+  test('A single profile is shared with the group, whether on the join screen or by the app', async () => {
+    const joinProfileUri = await call(bob, 'ldp.container.post', {
+      containerUri: urlJoin(bob.id, 'data/vcard/individual'),
+      resource: {
+        '@context': 'https://www.w3.org/ns/activitystreams',
+        type: ['vcard:Individual', 'Profile'],
+        'vcard:given-name': 'Bob',
+        describes: bob.id
+      },
+      contentType: MIME_TYPES.JSON,
+      webId: bob.id
+    });
+    const isSharedWithGroup = async (resourceUri: string) => {
+      const { authorizations } = await call(bob, 'authorization-endpoint.getAuthorizations', { resource: resourceUri });
+      return authorizations.some((authorization: any) => authorization.grantee === groupWebId);
+    };
+    await expect(isSharedWithGroup(bob.url)).resolves.toBe(true);
+
+    // As the join screen of the authorization agent does
+    await call(bob, 'authorization-endpoint.updateAuthorizations', {
+      resourceUri: joinProfileUri,
+      authorizations: [{ grantee: groupWebId, accessModes: ['acl:Read'] }]
+    });
+    await expect(isSharedWithGroup(joinProfileUri)).resolves.toBe(true);
+    await expect(isSharedWithGroup(bob.url)).resolves.toBe(false);
+
+    await call(bob, 'registration-endpoint.grant', {
+      appUri: APP_URI,
+      accessNeedGroup: getOptionalGroup().id,
+      selectedResources: { [getProfileNeedUri()]: bob.url }
+    });
+    await expect(isSharedWithGroup(bob.url)).resolves.toBe(true);
+    await expect(isSharedWithGroup(joinProfileUri)).resolves.toBe(false);
+  });
+
   test('The profile is as public as the profiles of the group', async () => {
     await call(alice, 'authorization-endpoint.updateAuthorizations', {
       shapeTreeUri: PROFILE_SHAPE_TREE,

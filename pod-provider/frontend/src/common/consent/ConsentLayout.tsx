@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGetIdentity } from 'react-admin';
+import { useGetIdentity, useTranslate } from 'react-admin';
 import { Box, Button, ButtonProps, GlobalStyles } from '@mui/material';
 import '@fontsource/inter/400.css';
 import '@fontsource/inter/500.css';
@@ -93,6 +93,7 @@ export const Title = ({ children }: { children: React.ReactNode }) => (
  * Layout of the screens of the authorization agent: a single column, with the actions at the bottom
  */
 const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => {
+  const translate = useTranslate();
   const { data: identity } = useGetIdentity();
   const name = identity?.fullName || identity?.webIdData?.name;
   const avatar = identity?.profileData?.['vcard:photo'] || identity?.webIdData?.icon?.url;
@@ -143,7 +144,7 @@ const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actio
             {initials(CONFIG.INSTANCE_NAME).slice(0, 1)}
           </Box>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15 }}>
-            {CONFIG.INSTANCE_NAME}
+            {translate('app.page.my_pod')}
           </Box>
           <Box component="span" sx={{ fontSize: 14, color: colors.muted, display: { xs: 'none', sm: 'inline' } }}>
             {new URL(CONFIG.BACKEND_URL).host}

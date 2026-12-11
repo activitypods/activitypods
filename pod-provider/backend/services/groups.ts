@@ -555,11 +555,17 @@ const GroupsService = {
       async onReceive(this: any, ctx: any, activity: any, recipientUri: any) {
         const join = activity.object;
         if (join.actor !== recipientUri || getUri(join.object) !== activity.actor) return;
+        await this.unshareWithGroup(ctx, recipientUri, activity.actor);
         await ctx.call('mail-notifications.notify', { template: JOIN_REJECTED_MAPPING, recipientUri, activity });
       }
     },
     joinCancelled: {
       match: UNDO_JOIN_GROUP,
+      async onEmit(this: any, ctx: any, activity: any, emitterUri: any) {
+        const join = activity.object;
+        if (join.actor !== emitterUri) return;
+        await this.unshareWithGroup(ctx, emitterUri, getUri(join.object));
+      },
       async onReceive(this: any, ctx: any, activity: any, recipientUri: any) {
         const join = activity.object;
         if (join.actor !== activity.actor || getUri(join.object) !== recipientUri) return;
@@ -631,6 +637,26 @@ const GroupsService = {
         { collectionUri, item: groupWebId },
         { meta }
       );
+    },
+    // The resources shared with a group by someone who asked to join it, as the admins could see them with the request
+    async unshareWithGroup(ctx, webId, groupWebId) {
+      const account = await ctx.call('auth.account.findByWebId', { webId });
+      const meta = { dataset: account.username, webId };
+      const authorizations = await ctx.call(
+        'access-authorizations.listByGrantee',
+        { grantee: groupWebId, webId },
+        { meta }
+      );
+      for (const authorization of authorizations) {
+        if (!String(authorization['interop:scopeOfAuthorization']).endsWith('SelectedFromRegistry')) continue;
+        for (const resourceUri of arrayOf(authorization['interop:hasDataInstance'])) {
+          await ctx.call(
+            'access-authorizations.removeForSingleResource',
+            { resourceUri, grantee: groupWebId, webId },
+            { meta }
+          );
+        }
+      }
     },
     async getGroupWebId(ctx, username) {
       const account = await ctx.call('auth.account.findByUsername', { username });

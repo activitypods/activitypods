@@ -8,12 +8,7 @@ const englishMessages = {
       join: 'Join',
       acceptInvitation: 'Accept the invitation',
       requestToJoin: 'Request to join',
-      sendRequest: 'Send the request',
-      requestMessage: 'A message for the admins (optional)',
       requestSent: 'Request sent',
-      cancelRequest: 'Cancel your request to join?',
-      cancelRequestOk: 'Cancel the request',
-      keepRequest: 'Keep it',
       joined: 'You are now a member of the group'
     },
     login: {

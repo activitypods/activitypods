@@ -61,6 +61,18 @@ describe('Test joining groups', () => {
       );
     });
 
+  // As the join screen of the authorization agent does
+  const shareProfile = (actor: any) =>
+    call(actor, 'authorization-endpoint.updateAuthorizations', {
+      resourceUri: actor.url,
+      authorizations: [{ grantee: groupWebId, accessModes: ['acl:Read'] }]
+    });
+
+  const isProfileShared = async (actor: any) => {
+    const { authorizations } = await call(actor, 'authorization-endpoint.getAuthorizations', { resource: actor.url });
+    return authorizations.some((authorization: any) => authorization.grantee === groupWebId);
+  };
+
   const setJoinPolicy = (actor: any, joinPolicy: string) => fetchAs(actor, 'join-policy', 'PUT', { joinPolicy });
 
   beforeAll(async () => {
@@ -115,6 +127,8 @@ describe('Test joining groups', () => {
   });
 
   test('Bob asks to join, the admins are notified, and Alice rejects the request', async () => {
+    await shareProfile(bob);
+    await expect(isProfileShared(bob)).resolves.toBe(true);
     const joinActivity = await join(bob, 'I would like to join');
 
     await waitForExpect(async () => {
@@ -145,9 +159,15 @@ describe('Test joining groups', () => {
     expect((await fetchAs(alice, 'members', 'DELETE', { memberUri: bob.id })).status).toBe(200);
     await waitForAnswer(bob, 'Reject', joinActivity);
     await expect(getMembers()).resolves.not.toContain(bob.id);
+
+    // The profile shared with the request is not shared anymore
+    await waitForExpect(async () => {
+      await expect(isProfileShared(bob)).resolves.toBe(false);
+    });
   });
 
   test('Bob asks again, then cancels his request', async () => {
+    await shareProfile(bob);
     const joinActivity = await join(bob);
     await waitForExpect(async () => {
       await expect((await fetchAs(bob, 'me')).json()).resolves.toMatchObject({ joinRequest: joinActivity.id });
@@ -163,6 +183,9 @@ describe('Test joining groups', () => {
 
     await waitForExpect(async () => {
       await expect((await fetchAs(bob, 'me')).json()).resolves.toEqual({ roles: [], specialRights: [] });
+    });
+    await waitForExpect(async () => {
+      await expect(isProfileShared(bob)).resolves.toBe(false);
     });
   });
 

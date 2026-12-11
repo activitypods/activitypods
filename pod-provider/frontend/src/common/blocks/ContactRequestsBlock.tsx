@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { useCreatePath, useTranslate, Link, useRefresh, useGetOne } from 'react-admin';
-import { Card, Avatar, Grid, Typography, Box, useMediaQuery } from '@mui/material';
+import { Card, Avatar, Grid, Typography, Box, Button, useMediaQuery } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { useCollection } from '@semapps/activitypub-components';
 import { formatUsername } from '../../utils';
@@ -9,6 +9,7 @@ import IgnoreContactRequestButton from '../buttons/IgnoreContactRequestButton';
 import RejectContactRequestButton from '../buttons/RejectContactRequestButton';
 import AnswerGroupInvitationButton from '../buttons/AnswerGroupInvitationButton';
 import useActor from '../../hooks/useActor';
+import { joinPath } from '../../pages/GroupsPage/GroupCard';
 
 const useStyles = makeStyles()(theme => ({
   root: {
@@ -150,16 +151,15 @@ const GroupInvitation = ({ activity, refetch }: any) => {
         </Grid>
         <Grid size={{ xs: 12, sm: 4 }}>
           <Box display="flex" alignItems="middle" justifyContent={xs ? 'flex-start' : 'flex-end'}>
-            <AnswerGroupInvitationButton
-              activity={activity}
-              accept
-              refetch={refetch}
+            <Button
+              component={Link}
+              to={joinPath(activity.actor)}
               variant="contained"
               color="primary"
               className={classes.button}
             >
               {translate('app.action.accept')}
-            </AnswerGroupInvitationButton>
+            </Button>
             <AnswerGroupInvitationButton
               activity={activity}
               accept={false}

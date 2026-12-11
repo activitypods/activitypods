@@ -1,12 +1,14 @@
 import path from 'path';
 import { arrayOf, getId, getDatasetFromUri, getSlugFromUri } from '@semapps/ldp';
 import { throw400, throw403 } from '@semapps/middlewares';
+import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
 import { expandPublicGrantee, getPublicAgentClass, isModeGranted } from '../../../utils.ts';
 
 // May be returned as a string by the triplestore
 const isTrue = (value: any) => `${value}` === 'true';
 
+const PROFILE_TYPES = ['as:Profile', 'Profile', 'https://www.w3.org/ns/activitystreams#Profile'];
 const GROUP_TYPES = ['foaf:Group', 'foaf:Organization', 'as:Group', 'as:Organization', 'Group', 'Organization'];
 
 const AuthorizationEndpointSchema = {
@@ -119,6 +121,8 @@ const AuthorizationEndpointSchema = {
             if (!isGroup && !getPublicAgentClass(grantee) && (await this.isGroup(ctx, grantee))) {
               params.delegationAllowed = true;
               params.delegationLimit = 1;
+              // A person appears in a group with a single profile
+              if (resourceUri && (await this.isProfile(ctx, resourceUri, podWebId))) params.exclusive = true;
             }
             await ctx.call(
               resourceUri ? 'access-authorizations.addForSingleResource' : 'access-authorizations.addForShapeTree',
@@ -216,6 +220,10 @@ const AuthorizationEndpointSchema = {
               (resourceUri && arrayOf(grant['interop:hasDataInstance']).includes(resourceUri)))
         )
         .sort((a: any, b: any) => arrayOf(b['interop:accessMode']).length - arrayOf(a['interop:accessMode']).length)[0];
+    },
+    async isProfile(ctx, resourceUri, webId) {
+      const resource = await ctx.call('ldp.resource.get', { resourceUri, accept: MIME_TYPES.JSON, webId });
+      return arrayOf(resource.type || resource['@type']).some(type => PROFILE_TYPES.includes(type));
     },
     async isGroup(ctx, agentUri) {
       if (await ctx.call('ldp.remote.isRemote', { resourceUri: agentUri })) {

@@ -10,6 +10,7 @@ yarn-error.log
 /app-framework/refine-antd/dist
 /app-framework/app/dist
 /app-framework/app-manifest/dist
+/app-framework/agent/dist
 
 .parcel-cache
 

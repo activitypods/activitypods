@@ -1,0 +1,50 @@
+{
+  "name": "@activitypods/agent",
+  "version": "2.3.2",
+  "private": false,
+  "type": "module",
+  "description": "Backend of an ActivityPods app which stores no data: it acts on the Pods with its own key, published in its client ID document",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/assemblee-virtuelle/activitypods.git",
+    "directory": "app-framework/agent"
+  },
+  "homepage": "https://activitypods.org",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && yalc publish --push --changed --no-scripts",
+    "prepublishOnly": "yarn build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@activitypods/app-manifest": "2.3.2",
+    "express": "^5.1.0",
+    "http-proxy-middleware": "^3.0.5",
+    "moleculer": "^0.14.35",
+    "moleculer-web": "^0.10.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.6.2",
+    "typescript": "^5.8.3",
+    "yalc": "^1.0.0-pre.53"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "author": "Virtual Assembly"
+}

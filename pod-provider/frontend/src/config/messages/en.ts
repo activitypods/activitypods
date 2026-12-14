@@ -168,7 +168,18 @@ export default {
       delete_items: 'Delete items',
       create_info: 'Also allows to edit and delete the items one created',
       share: 'Share',
-      edit: 'Edit the rights'
+      edit: 'Edit the rights',
+      title: 'Share data',
+      text: 'Choose who can access this resource and what each one can do with it.',
+      text_type: 'Choose who can access all resources of type "%{typeName}" and what each one can do with them.',
+      text_group: 'Choose the rights of the roles and members on this resource.',
+      text_type_group: 'Choose the rights of the roles and members on all resources of type "%{typeName}".',
+      text_named: 'Choose who can access "%{resourceName}" and what each one can do with it.',
+      text_named_group: 'Choose the rights of the roles and members on "%{resourceName}".',
+      add_contact: 'Add a contact',
+      add_member_or_role: 'Add a member or a role',
+      search_placeholder: 'Name or handle',
+      authenticated_hint: 'Anyone with an account'
     },
     authorization: {
       read_inbox_group: 'Read the inbox',
@@ -207,6 +218,7 @@ export default {
       actions: 'Actions'
     },
     input: {
+      no_results: 'No results',
       share_search: 'Add a contact',
       share_search_group: 'Add a member or a role',
       about_you: 'A few words about you',
@@ -235,15 +247,11 @@ export default {
         'Sending a message to %{username} will give him/her the right to see your profile, in order to be able to respond.',
       profile_visibility: 'Your profile is visible only by users you have accepted in your network',
       share_contact: 'To connect with someone you know, send them the link below.',
-      share: 'Select the contacts with whom you want to share the resource %{resourceName}',
-      share_group: 'Choose the rights of the roles and members of the group on the resource %{resourceName}',
       type_access: 'Access to these data',
       resource_access: 'Access to this data',
       via_type: 'via "%{typeName}"',
       no_access: 'Nobody has access yet',
       share_with_group_members: 'The members of the group will be able to read it',
-      share_type: 'Select the contacts with whom you want to share all data of type "%{typeName}"',
-      share_type_group: 'Choose the rights of the roles and members of the group on all data of type "%{typeName}"',
       add_member: 'Choose one of your contacts, or enter the ID of a user (format: @bob@server.com).',
       remove_member: 'Do you really want to remove %{name} from the group?',
       no_special_rights: 'No special rights',

@@ -133,24 +133,6 @@ const ScreenLayout = ({
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0 }}>
-          <Box
-            sx={{
-              width: 28,
-              height: 28,
-              borderRadius: '8px',
-              bgcolor: colors.text,
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontFamily: headingFont,
-              fontWeight: 600,
-              fontSize: 14,
-              flexShrink: 0
-            }}
-          >
-            {initials(CONFIG.INSTANCE_NAME).slice(0, 1)}
-          </Box>
           <Box component="span" sx={{ fontWeight: 600, fontSize: 15 }}>
             {translate('app.page.my_pod')}
           </Box>

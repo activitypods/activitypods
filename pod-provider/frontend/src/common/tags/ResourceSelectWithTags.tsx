@@ -230,6 +230,7 @@ const ResourceSelectWithTags = (props: any) => {
       // @ts-expect-error TS(2538): Type 'unknown' cannot be used as an index type.
       getOptionLabel={id => resourceData[id]?.[labelResourcePredicate] || tagData[id]?.[labelTagPredicate] || ''}
       onChange={handleChange}
+      noOptionsText={translate('app.input.no_results')}
       renderInput={params => (
         <TextField {...params} variant="outlined" label={translate('auth.input.agent_select')} fullWidth />
       )}

@@ -167,7 +167,20 @@ export default {
       delete_items: 'Supprimer des éléments',
       create_info: "Permet aussi de modifier et supprimer les éléments qu'on a créés",
       share: 'Partager',
-      edit: 'Modifier les droits'
+      edit: 'Modifier les droits',
+      title: 'Partager une donnée',
+      text: 'Choisissez qui peut accéder à cette ressource et ce que chacun peut en faire.',
+      text_type:
+        'Choisissez qui peut accéder à toutes les ressources de type « %{typeName} » et ce que chacun peut en faire.',
+      text_group: 'Choisissez les droits des rôles et des membres sur cette ressource.',
+      text_type_group:
+        'Choisissez les droits des rôles et des membres sur toutes les ressources de type « %{typeName} ».',
+      text_named: 'Choisissez qui peut accéder à « %{resourceName} » et ce que chacun peut en faire.',
+      text_named_group: 'Choisissez les droits des rôles et des membres sur « %{resourceName} ».',
+      add_contact: 'Ajouter un contact',
+      add_member_or_role: 'Ajouter un membre ou un rôle',
+      search_placeholder: 'Nom ou identifiant',
+      authenticated_hint: 'Toute personne ayant un compte'
     },
     authorization: {
       read_inbox_group: 'Lire la boîte de réception',
@@ -206,6 +219,7 @@ export default {
       actions: 'Actions'
     },
     input: {
+      no_results: 'Aucun résultat',
       share_search: 'Ajouter un contact',
       share_search_group: 'Ajouter un membre ou un rôle',
       about_you: 'Quelques mots sur vous',
@@ -256,17 +270,11 @@ export default {
         'Maintenant que votre compte est créé, veuillez créer votre profil. Celui-ci ne sera visible par défaut que des personnes que vous acceptez dans votre réseau.',
       authorize_upgrade:
         "L'application a été mise à jour et requiert maintenant les nouvelles autorisations ci-dessous",
-      share: 'Sélectionner les contacts avec lesquels vous souhaitez partager la resource %{resourceName}',
-      share_group: 'Choisissez les droits des rôles et des membres du groupe sur la ressource %{resourceName}',
       type_access: 'Accès à ces données',
       resource_access: 'Accès à cette donnée',
       via_type: 'via « %{typeName} »',
       no_access: "Personne n'y a accès pour l'instant",
       share_with_group_members: 'Les membres du groupe y auront accès en lecture',
-      share_type:
-        'Sélectionner les contacts avec lesquels vous souhaitez partager toutes les données de type « %{typeName} »',
-      share_type_group:
-        'Choisissez les droits des rôles et des membres du groupe sur toutes les données de type « %{typeName} »',
       invite_text_logged_out:
         "Un espace personnel est l'endroit où vous stockez vos données. Tout comme les comptes email, il est décentralisé, ce qui vous permet de choisir un fournisseur de confiance. Au lieu de créer un nouveau compte pour chaque nouvelle application, vous pourrez utiliser le même compte. Les applications compatibles stockeront les données dans votre espace.",
       invite_text_logged_in:

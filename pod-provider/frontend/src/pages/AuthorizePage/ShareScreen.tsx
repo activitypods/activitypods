@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import urlJoin from 'url-join';
 import LinkHeader from 'http-link-header';
 import {
@@ -31,16 +31,29 @@ import {
   Tooltip,
   Typography
 } from '@mui/material';
-import { useContainerByUri, useCompactPredicate } from '@semapps/semantic-data-provider';
-import ShareIcon from '@mui/icons-material/Share';
+import { useCompactPredicate } from '@semapps/semantic-data-provider';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PublicIcon from '@mui/icons-material/Public';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import SimpleBox from '../../layout/SimpleBox';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
+import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
+import HowToRegOutlinedIcon from '@mui/icons-material/HowToRegOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
+import SearchIcon from '@mui/icons-material/Search';
 import Header from '../../common/Header';
+import ProgressMessage from '../../common/ProgressMessage';
+import ScreenLayout, {
+  colors,
+  initials,
+  PrimaryButton,
+  SecondaryButton,
+  Title
+} from '../../common/screen/ScreenLayout';
+import { Field, joinedInputSx } from '../../common/screen/fields';
 import useResource from '../../hooks/useResource';
 import useRoleLabel from '../../hooks/useRoleLabel';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
@@ -112,6 +125,7 @@ type Grantee = {
   isRole?: boolean;
   isAdmin?: boolean;
   isGroup?: boolean;
+  role?: any;
 };
 
 const GranteeAvatar = ({ grantee }: { grantee: Grantee }) => (
@@ -159,7 +173,8 @@ const useGrantees = (authorizations: any): Grantee[] => {
         label: roleLabel(role),
         secondary: translate('app.group.role'),
         isRole: true,
-        isAdmin: role.isAdmin
+        isAdmin: role.isAdmin,
+        role
       })),
       ...agentsUris.map(uri => {
         const actor = actors?.find((a: any) => a.id === uri);
@@ -184,22 +199,25 @@ type ShareFormProps = {
   shapeTreeUri?: string | null;
   podWebId?: string | null;
   onDone: () => void;
+  onError?: () => void;
 };
 
-const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone }: ShareFormProps) => {
-  const translate = useTranslate();
+const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone, onError }: ShareFormProps) => {
   const dataProvider = useDataProvider();
   const notify = useNotify();
   const [locale] = useLocaleState();
   const fetchShapeTree = useFetchShapeTree();
   const [shapeTree, setShapeTree] = useState<any>();
   const [dataRegistrationUri, setDataRegistrationUri] = useState<string>();
+  const [fullLabelPredicate, setFullLabelPredicate] = useState<string>();
   const [authorizations, setAuthorizations] = useState<any>();
   const [initialAccess, setInitialAccess] = useState<Record<string, Access>>({});
   const [access, setAccess] = useState<Record<string, Access>>({});
   const { data: resource, headers } = useResource(resourceUri) as any;
   const grantees = useGrantees(authorizations);
   const isGroup = !!authorizations?.roles;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
     if (shapeTreeUri) fetchShapeTree(shapeTreeUri).then(setShapeTree);
@@ -214,8 +232,24 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone }: ShareForm
     }
   }, [headers, setDataRegistrationUri]);
 
-  const container = useContainerByUri(dataRegistrationUri!);
-  const labelPredicate = useCompactPredicate(container?.labelPredicate!, resource?.['@context']);
+  // The containers of a group storage are not in the user's data servers, so the shape tree is read from the data registration
+  useEffect(() => {
+    if (!dataRegistrationUri) return;
+    dataProvider
+      .fetch(dataRegistrationUri, {
+        headers: new Headers({
+          Accept: 'application/ld+json',
+          Prefer: 'return=representation; include="http://www.w3.org/ns/ldp#PreferMinimalContainer"'
+        })
+      })
+      .then(({ json }: any) => fetchShapeTree(json['interop:registeredShapeTree']))
+      .then((registeredShapeTree: any) => setFullLabelPredicate(registeredShapeTree?.describesInstance))
+      .catch(() => {
+        // Without the label predicate, the resource name is used
+      });
+  }, [dataRegistrationUri, dataProvider, fetchShapeTree]);
+
+  const labelPredicate = useCompactPredicate(fullLabelPredicate!, resource?.['@context']);
 
   useEffect(() => {
     const authorizationsUrl = new URL(getAuthorizationsEndpoint(resourceUri || podWebId));
@@ -244,7 +278,10 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone }: ShareForm
         setAccess(currentAccess);
       })
       // For example, a member of a group without the right to manage its access
-      .catch((e: any) => notify(e.body?.message || e.message, { type: 'error' }));
+      .catch((e: any) => {
+        notify(e.body?.message || e.message, { type: 'error' });
+        onErrorRef.current?.();
+      });
   }, [resourceUri, shapeTreeUri, podWebId, dataProvider, notify]);
 
   const onShare = useCallback(async () => {
@@ -266,16 +303,31 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone }: ShareForm
     onDone();
   }, [resourceUri, shapeTreeUri, podWebId, access, initialAccess, dataProvider, onDone]);
 
-  const text = shapeTreeUri
-    ? translate(isGroup ? 'app.helper.share_type_group' : 'app.helper.share_type', {
-        typeName: shapeTree?.label?.[locale] || shapeTree?.types?.join(', ') || ''
-      })
-    : translate(isGroup ? 'app.helper.share_group' : 'app.helper.share', {
-        // The containers of a group are not in the user's data servers
-        resourceName: (labelPredicate && resource?.[labelPredicate]) || resource?.name || ''
-      });
+  const typeName: string = shapeTree?.label?.[locale] || shapeTree?.types?.join(', ') || '';
+  const resourceName: string = (labelPredicate && resource?.[labelPredicate]) || resource?.name || '';
 
-  return { authorizations, grantees, access, setAccess, onShare, text, isGroup, onContainer: !resourceUri };
+  return {
+    authorizations,
+    grantees,
+    access,
+    setAccess,
+    onShare,
+    typeName,
+    resourceName,
+    isGroup,
+    onContainer: !resourceUri
+  };
+};
+
+// A member allowed to share the data cannot give more than their own rights, nor make it public
+const getAvailableRights = (authorizations: any, onContainer: boolean) => {
+  const delegateModes: string[] | undefined = authorizations.delegateModes;
+  const delegateRights = delegateModes && getRights(delegateModes, onContainer);
+  return RIGHTS.filter(
+    right =>
+      (right !== 'create' || onContainer) &&
+      (!delegateRights || right === 'read' || right === 'share' || delegateRights[right])
+  );
 };
 
 // The rights of a grantee, changed through a menu
@@ -340,14 +392,8 @@ const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) =
 
   if (!authorizations) return null;
 
-  // A member allowed to share the data cannot give more than their own rights, nor make it public
   const delegateModes: string[] | undefined = authorizations.delegateModes;
-  const delegateRights = delegateModes && getRights(delegateModes, onContainer);
-  const rights = RIGHTS.filter(
-    right =>
-      (right !== 'create' || onContainer) &&
-      (!delegateRights || right === 'read' || right === 'share' || delegateRights[right])
-  );
+  const rights = getAvailableRights(authorizations, onContainer);
   const summary = (granteeAccess?: Access) =>
     granteeAccess?.read
       ? RIGHTS.filter(right => granteeAccess[right])
@@ -366,6 +412,7 @@ const ShareFormContent = ({ form }: { form: ReturnType<typeof useShareForm> }) =
       <Autocomplete
         options={options}
         value={null}
+        noOptionsText={translate('app.input.no_results')}
         blurOnSelect
         getOptionLabel={(option: Grantee) => option.label}
         filterOptions={(opts, { inputValue }) =>
@@ -463,17 +510,378 @@ const ShareButtons = ({ onShare, onCancel }: { onShare: () => void; onCancel: ()
   );
 };
 
+const avatarSx = {
+  width: 36,
+  height: 36,
+  borderRadius: '50%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  fontWeight: 600,
+  fontSize: 13
+};
+
+const RowAvatar = ({ grantee, icon }: { grantee?: Grantee; icon?: React.ReactNode }) => {
+  if (grantee?.image)
+    return <Box component="img" src={grantee.image} alt="" sx={{ ...avatarSx, objectFit: 'cover' }} />;
+  if (icon) return <Box sx={{ ...avatarSx, bgcolor: colors.background, color: '#374151' }}>{icon}</Box>;
+  return <Box sx={{ ...avatarSx, bgcolor: colors.accentSoft, color: colors.accent }}>{initials(grantee?.label)}</Box>;
+};
+
+const GranteeRow = ({
+  avatar,
+  label,
+  hint,
+  summary,
+  highlighted,
+  action
+}: {
+  avatar: React.ReactNode;
+  label: string;
+  hint?: string;
+  summary: string;
+  highlighted: boolean;
+  action: React.ReactNode;
+}) => (
+  <Box
+    component="section"
+    aria-label={label}
+    sx={{
+      display: 'flex',
+      alignItems: 'center',
+      gap: 1.5,
+      pl: 2,
+      pr: 1,
+      py: 1.25,
+      minHeight: 68,
+      boxSizing: 'border-box'
+    }}
+  >
+    {avatar}
+    <Box
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        display: 'flex',
+        flexDirection: { xs: 'column', sm: 'row' },
+        alignItems: { sm: 'center' },
+        gap: { xs: 0.25, sm: 1.5 }
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.25 }}>
+        <Box component="span" sx={{ fontWeight: 600, fontSize: 15, overflowWrap: 'anywhere' }}>
+          {label}
+        </Box>
+        {hint && (
+          <Box component="span" sx={{ fontSize: 13, color: colors.muted, overflowWrap: 'anywhere' }}>
+            {hint}
+          </Box>
+        )}
+      </Box>
+      <Box
+        component="span"
+        sx={{
+          fontSize: 14,
+          textAlign: { sm: 'right' },
+          color: highlighted ? colors.accentDark : colors.muted,
+          fontWeight: highlighted ? 600 : 400
+        }}
+      >
+        {summary}
+      </Box>
+    </Box>
+    {action}
+  </Box>
+);
+
 // Share screen opened by an application
 const ShareScreen = ({ resourceUri, shapeTreeUri, podWebId, accessApp }: any) => {
   const translate = useTranslate();
-  const form = useShareForm({ resourceUri, shapeTreeUri, podWebId, onDone: accessApp });
+  const notify = useNotify();
+  const roleLabel = useRoleLabel();
+  const [isSaving, setIsSaving] = useState(false);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; uri: string }>();
+  const form = useShareForm({ resourceUri, shapeTreeUri, podWebId, onDone: accessApp, onError: accessApp });
+  const { authorizations, grantees, access, setAccess, typeName, resourceName, isGroup, onContainer } = form;
+
+  if (!authorizations) return <ProgressMessage message="ra.page.loading" />;
+
+  const rights = getAvailableRights(authorizations, onContainer);
+  const roles = grantees.filter(grantee => grantee.isRole);
+  const membersRole = roles.find(grantee => grantee.role?.isDefaultRole);
+  const adminRoles = roles.filter(grantee => grantee.isAdmin);
+  const otherRoles = roles.filter(grantee => !grantee.isAdmin && !grantee.role?.isDefaultRole);
+  // Besides the members, only the roles with an access are listed, the others are added through the search
+  const listedRoles = otherRoles.filter(grantee => access[grantee.uri]?.read);
+  const people = grantees.filter(grantee => !grantee.isRole && access[grantee.uri]?.read);
+  const options = grantees.filter(
+    grantee => (!grantee.isRole || otherRoles.includes(grantee)) && !access[grantee.uri]?.read
+  );
+  const publicGrantees = authorizations.delegateModes ? [] : PUBLIC_GRANTEES;
+
+  const rightsOf = (uri: string) => (getPublicGrantee(uri) ? rights.filter(right => right !== 'share') : rights);
+  // The roles holders are members, so they get at least what the members get
+  const isInherited = (uri: string, right: Right) =>
+    !!membersRole &&
+    otherRoles.some(role => role.uri === uri) &&
+    !access[uri]?.[right] &&
+    !!access[membersRole.uri]?.[right];
+  const effectiveRights = (uri: string) =>
+    rightsOf(uri).filter(right => access[uri]?.[right] || isInherited(uri, right));
+  const listRights = (list: Right[]) => list.map(right => translate(`app.share.${right}`)).join(', ');
+
+  const summarize = (uri: string): [string, boolean] => {
+    const effective = effectiveRights(uri);
+    if (effective.length === 0) return [translate('app.authorization.none'), false];
+    if (!membersRole || !otherRoles.some(role => role.uri === uri)) return [listRights(effective), true];
+    const extra = effective.filter(right => !access[membersRole.uri]?.[right]);
+    return extra.length > 0 ? [`+ ${listRights(extra)}`, true] : [translate('app.grant.like_members'), false];
+  };
+
+  const roleName = (grantee: Grantee) =>
+    ['admin', 'member'].includes(grantee.role.id) &&
+    roleLabel(grantee.role) === translate(`app.role.${grantee.role.id}`)
+      ? translate(`app.grant.${grantee.role.id}s`)
+      : grantee.label;
+  const peopleCount = (grantee: Grantee) =>
+    translate('app.grant.people', { smart_count: grantee.role.membersCount || 0 });
+
+  const editButton = (uri: string, label: string) => (
+    <IconButton
+      aria-label={`${translate('app.share.edit')} : ${label}`}
+      aria-haspopup="menu"
+      onClick={e => setMenu({ anchor: e.currentTarget, uri })}
+      sx={{ width: 44, height: 44, color: '#374151' }}
+    >
+      <EditOutlinedIcon sx={{ fontSize: 18 }} />
+    </IconButton>
+  );
+
+  const save = async () => {
+    setIsSaving(true);
+    try {
+      await form.onShare();
+    } catch (e: any) {
+      setIsSaving(false);
+      notify(e.body?.message || e.message, { type: 'error' });
+    }
+  };
+
+  const text = shapeTreeUri
+    ? translate(isGroup ? 'app.share.text_type_group' : 'app.share.text_type', { typeName })
+    : resourceName
+      ? translate(isGroup ? 'app.share.text_named_group' : 'app.share.text_named', { resourceName })
+      : translate(isGroup ? 'app.share.text_group' : 'app.share.text');
 
   return (
-    <SimpleBox title={translate('app.page.share')} icon={<ShareIcon />} text={form.text} maxWidth={650}>
+    <ScreenLayout
+      actions={
+        <>
+          <SecondaryButton onClick={accessApp} disabled={isSaving}>
+            {translate('ra.action.cancel')}
+          </SecondaryButton>
+          <PrimaryButton onClick={save} disabled={isSaving}>
+            {translate('app.action.share')}
+          </PrimaryButton>
+        </>
+      }
+    >
       <Header title="app.titles.share" />
-      <ShareFormContent form={form} />
-      <ShareButtons onShare={form.onShare} onCancel={accessApp} />
-    </SimpleBox>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Title>{translate('app.share.title')}</Title>
+        <Box component="p" sx={{ m: 0, fontSize: 15, lineHeight: 1.5, color: colors.muted }}>
+          {text}
+        </Box>
+      </Box>
+
+      {options.length > 0 && (
+        <Field
+          label={translate(isGroup ? 'app.share.add_member_or_role' : 'app.share.add_contact')}
+          htmlFor="share-search"
+        >
+          <Autocomplete
+            id="share-search"
+            noOptionsText={translate('app.input.no_results')}
+            options={options}
+            value={null}
+            blurOnSelect
+            getOptionLabel={(option: Grantee) => option.label}
+            filterOptions={(opts, { inputValue }) =>
+              opts.filter(o => `${o.label} ${o.secondary || ''}`.toLowerCase().includes(inputValue.toLowerCase()))
+            }
+            onChange={(e, grantee: Grantee | null) => {
+              if (grantee) setAccess(cur => ({ ...cur, [grantee.uri]: { read: true } }));
+            }}
+            renderOption={(props, option) => (
+              <Box
+                component="li"
+                {...props}
+                key={option.uri}
+                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, minHeight: 56 }}
+              >
+                <RowAvatar
+                  grantee={option}
+                  icon={option.isGroup || option.isRole ? <GroupsOutlinedIcon fontSize="small" /> : undefined}
+                />
+                <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <Box component="span" sx={{ fontSize: 15, fontWeight: 500 }}>
+                    {option.isRole ? roleName(option) : option.label}
+                  </Box>
+                  <Box component="span" sx={{ fontSize: 13, color: colors.muted }}>
+                    {option.isRole ? peopleCount(option) : option.secondary}
+                  </Box>
+                </Box>
+              </Box>
+            )}
+            renderInput={params => (
+              <Box ref={params.InputProps.ref} sx={{ ...joinedInputSx, pl: 1.5, color: colors.muted }}>
+                <SearchIcon fontSize="small" />
+                <input {...params.inputProps} placeholder={translate('app.share.search_placeholder')} />
+              </Box>
+            )}
+          />
+        </Field>
+      )}
+
+      <Box
+        sx={{
+          bgcolor: colors.surface,
+          border: `1px solid ${colors.border}`,
+          borderRadius: '12px',
+          overflow: 'hidden',
+          '& > section + section': { borderTop: `1px solid ${colors.border}` }
+        }}
+      >
+        {adminRoles.map(grantee => (
+          <GranteeRow
+            key={grantee.uri}
+            avatar={<RowAvatar icon={<GroupsOutlinedIcon fontSize="small" />} />}
+            label={roleName(grantee)}
+            hint={peopleCount(grantee)}
+            summary={translate('app.grant.full')}
+            highlighted
+            action={
+              <Box sx={{ width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <LockOutlinedIcon
+                  aria-label={translate('app.grant.locked')}
+                  role="img"
+                  sx={{ fontSize: 18, color: '#6B7280' }}
+                />
+              </Box>
+            }
+          />
+        ))}
+        {[...(membersRole ? [membersRole] : []), ...listedRoles].map(grantee => {
+          const [summary, highlighted] = summarize(grantee.uri);
+          return (
+            <GranteeRow
+              key={grantee.uri}
+              avatar={<RowAvatar icon={<GroupsOutlinedIcon fontSize="small" />} />}
+              label={roleName(grantee)}
+              hint={peopleCount(grantee)}
+              summary={summary}
+              highlighted={highlighted}
+              action={editButton(grantee.uri, roleName(grantee))}
+            />
+          );
+        })}
+        {people.map(grantee => {
+          const [summary, highlighted] = summarize(grantee.uri);
+          return (
+            <GranteeRow
+              key={grantee.uri}
+              avatar={
+                <RowAvatar
+                  grantee={grantee}
+                  icon={grantee.isGroup ? <GroupsOutlinedIcon fontSize="small" /> : undefined}
+                />
+              }
+              label={grantee.label}
+              hint={grantee.secondary}
+              summary={summary}
+              highlighted={highlighted}
+              action={editButton(grantee.uri, grantee.label)}
+            />
+          );
+        })}
+        {publicGrantees.map(({ uri, key }) => {
+          const [summary, highlighted] = summarize(uri);
+          const label = translate(`app.share.${key}`);
+          return (
+            <GranteeRow
+              key={uri}
+              avatar={
+                <RowAvatar
+                  icon={
+                    key === 'everyone' ? (
+                      <PublicOutlinedIcon fontSize="small" />
+                    ) : (
+                      <HowToRegOutlinedIcon fontSize="small" />
+                    )
+                  }
+                />
+              }
+              label={label}
+              hint={translate(key === 'everyone' ? 'app.grant.everyone_hint' : 'app.share.authenticated_hint')}
+              summary={summary}
+              highlighted={highlighted}
+              action={editButton(uri, label)}
+            />
+          );
+        })}
+      </Box>
+
+      <Menu
+        anchorEl={menu?.anchor}
+        open={!!menu}
+        onClose={() => setMenu(undefined)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        {menu &&
+          rightsOf(menu.uri).map(right => {
+            const inherited = isInherited(menu.uri, right);
+            const checked = inherited || !!access[menu.uri]?.[right];
+            return (
+              <MenuItem
+                key={right}
+                role="menuitemcheckbox"
+                aria-checked={checked}
+                disabled={inherited}
+                onClick={() => {
+                  setAccess(cur => ({ ...cur, [menu.uri]: toggleRight(cur[menu.uri], right) }));
+                  // Unchecking "read" removes the grantee from the list
+                  if (
+                    right === 'read' &&
+                    checked &&
+                    [...listedRoles, ...people].some(grantee => grantee.uri === menu.uri)
+                  )
+                    setMenu(undefined);
+                }}
+                sx={{ minHeight: 44 }}
+              >
+                <ListItemIcon>{checked && <CheckIcon fontSize="small" sx={{ color: colors.accent }} />}</ListItemIcon>
+                {translate(
+                  onContainer && right !== 'read' && right !== 'share'
+                    ? `app.share.${right}_items`
+                    : `app.share.${right}`
+                )}
+                {/* Touch screens cannot show the tooltip */}
+                {right === 'create' && (
+                  <Tooltip title={translate('app.share.create_info')}>
+                    <InfoOutlinedIcon
+                      fontSize="small"
+                      color="action"
+                      sx={{ ml: 1, '@media (hover: none)': { display: 'none' } }}
+                    />
+                  </Tooltip>
+                )}
+              </MenuItem>
+            );
+          })}
+      </Menu>
+    </ScreenLayout>
   );
 };
 

@@ -48,13 +48,14 @@ await startAgent({
 
 ### Routes
 
-| Route                                  | Description                                                                                        |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `GET /app.json`, `GET /access-needs/*` | The [client ID document](#client-documents) and the access needs, served with CORS headers         |
-| `POST /inbox`                          | Activities about the registrations of the app, sent by the Pod providers. The signature is checked |
-| `POST /.webhooks/:id`                  | Notifications of the [watched](/reference/agent/pod-watcher-service/) inboxes and outboxes         |
-| `/api/*`                               | The routes added by the services with [`api.addRoute`](#api)                                       |
-| Any other route                        | The frontend: the files of `frontendDir` with `index.html` as fallback, or the Vite dev server     |
+| Route                                  | Description                                                                                                    |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /app.json`, `GET /access-needs/*` | The [client ID document](#client-documents) and the access needs, served with CORS headers                     |
+| `GET /.well-known/nodeinfo`            | [NodeInfo](https://nodeinfo.diaspora.software) of the app, with the number of registrations as number of users |
+| `POST /inbox`                          | Activities about the registrations of the app, sent by the Pod providers. The signature is checked             |
+| `POST /.webhooks/:id`                  | Notifications of the [watched](/reference/agent/pod-watcher-service/) inboxes and outboxes                     |
+| `/api/*`                               | The routes added by the services with [`api.addRoute`](#api)                                                   |
+| Any other route                        | The frontend: the files of `frontendDir` with `index.html` as fallback, or the Vite dev server                 |
 
 Errors are returned as `{ message, type }`, with the code of the Moleculer error. Unexpected errors are logged and returned as a 500 `Internal error`.
 
@@ -94,6 +95,7 @@ These services are always created by `startAgent`. Besides those described below
 | [`registrations`](/reference/agent/registrations-service/)         | The users and groups who registered the app                     |
 | [`pod-watcher`](/reference/agent/pod-watcher-service/)             | Watch the inboxes and outboxes, and pass activities to handlers |
 | [`timer`](/reference/agent/timer-service/)                         | Call actions at a given time                                    |
+| `nodeinfo`                                                         | The NodeInfo document of the app                                |
 
 ### `agent`
 

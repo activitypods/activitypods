@@ -15,6 +15,7 @@ export { createStore, type Store } from './store.ts';
 export { createQueue, UnrecoverableError, type JobQueue } from './jobs.ts';
 export { default as PodWatcherService, type Listener, type Box } from './services/pod-watcher.ts';
 export { default as TimerService } from './services/timer.ts';
+export { default as NodeinfoService } from './services/nodeinfo.ts';
 export { default as PodActivitiesHandlerMixin } from './mixins/pod-activities-handler.ts';
 export { default as PodResourcesHandlerMixin } from './mixins/pod-resources-handler.ts';
 export { default as PodCollectionsHandlerMixin } from './mixins/pod-collections-handler.ts';

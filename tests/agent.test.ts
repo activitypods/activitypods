@@ -182,6 +182,16 @@ describe('Agent', () => {
     }, 30000);
   });
 
+  test('The nodeinfo gives the number of registrations', async () => {
+    const { links } = await (await fetch(urlJoin(AGENT_URL, '.well-known/nodeinfo'))).json();
+    const nodeinfo = await (await fetch(links[0].href)).json();
+    expect(nodeinfo).toMatchObject({
+      version: '2.1',
+      usage: { users: { total: 1 } },
+      metadata: { frontend_url: AGENT_URL }
+    });
+  });
+
   test('The inbox and the outbox are watched with a single channel each', async () => {
     const inboxListener: any = await waitForListener('inbox');
     const outboxListener: any = await waitForListener('outbox');

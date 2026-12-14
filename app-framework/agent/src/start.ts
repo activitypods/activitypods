@@ -14,6 +14,7 @@ import PodNotificationsService from './services/pod-notifications.ts';
 import RegistrationsService from './services/registrations.ts';
 import PodWatcherService from './services/pod-watcher.ts';
 import TimerService from './services/timer.ts';
+import NodeinfoService from './services/nodeinfo.ts';
 import { verifySignature } from './signature.ts';
 
 export interface AgentOptions {
@@ -67,6 +68,7 @@ export const startAgent = async ({
   broker.createService(RegistrationsService);
   broker.createService(PodWatcherService);
   broker.createService(TimerService);
+  broker.createService(NodeinfoService);
   if (servicesDir) broker.loadServices(servicesDir, '*.service.{ts,js}');
 
   await broker.start();
@@ -80,6 +82,16 @@ export const startAgent = async ({
       // The Pod provider's frontend fetches these documents from another origin
       res.set('Access-Control-Allow-Origin', '*');
       res.json(document);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  app.get(['/.well-known/nodeinfo', '/nodeinfo/2.1'], async (req, res, next) => {
+    try {
+      const action = req.path === '/nodeinfo/2.1' ? 'nodeinfo.get' : 'nodeinfo.getLinks';
+      res.set('Access-Control-Allow-Origin', '*');
+      res.json(await broker.call(action));
     } catch (e) {
       next(e);
     }

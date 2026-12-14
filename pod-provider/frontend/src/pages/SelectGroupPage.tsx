@@ -6,14 +6,14 @@ import { Box, ButtonBase, CircularProgress } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import Header from '../common/Header';
-import ConsentLayout, {
+import ScreenLayout, {
   colors,
   headingFont,
   initials,
   PrimaryButton,
   SecondaryButton,
   Title
-} from '../common/consent/ConsentLayout';
+} from '../common/screen/ScreenLayout';
 import useGroups, { Group } from '../hooks/useGroups';
 import { isURL } from '../utils';
 
@@ -94,7 +94,7 @@ const SelectGroupPage = () => {
   return (
     <>
       <Header title="app.titles.select_group" />
-      <ConsentLayout
+      <ScreenLayout
         actions={
           <>
             <SecondaryButton onClick={cancel}>{translate('ra.action.cancel')}</SecondaryButton>
@@ -222,7 +222,7 @@ const SelectGroupPage = () => {
             </ButtonBase>
           </>
         )}
-      </ConsentLayout>
+      </ScreenLayout>
     </>
   );
 };

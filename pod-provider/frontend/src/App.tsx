@@ -29,7 +29,7 @@ import UserPage from './pages/UserPage';
 import RedirectPage from './pages/RedirectPage';
 import InvitePage from './pages/InvitePage/InvitePage';
 import ApplicationsPage from './pages/ApplicationsPage/ApplicationsPage';
-import LoginPage from './pages/LoginPage';
+import LoginPage from './pages/LoginPage/LoginPage';
 import NetworkPage from './pages/NetworkPage/NetworkPage';
 import NetworkActorPage from './pages/NetworkPage/NetworkActorPage';
 import NetworkRequestPage from './pages/NetworkPage/NetworkRequestPage';

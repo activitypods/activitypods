@@ -6,7 +6,7 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import MoveToInboxOutlinedIcon from '@mui/icons-material/MoveToInboxOutlined';
 import OutboxOutlinedIcon from '@mui/icons-material/OutboxOutlined';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
-import { colors } from '../../common/consent/ConsentLayout';
+import { colors } from '../../common/screen/ScreenLayout';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
 import { arrayOf } from '../../utils';
 

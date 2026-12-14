@@ -7,22 +7,14 @@ import { useCheckAuthenticated } from '@semapps/auth-provider';
 import { Box, ButtonBase } from '@mui/material';
 import ChoosePodProviderPage from './ChoosePodProviderPage/ChoosePodProviderPage';
 import Header from '../common/Header';
-import ConsentLayout, { colors, PrimaryButton, SecondaryButton, Title } from '../common/consent/ConsentLayout';
-import { compressImage, isURL } from '../utils';
+import ScreenLayout, { colors, PrimaryButton, SecondaryButton, Title } from '../common/screen/ScreenLayout';
+import { compressImage, isURL, slugify } from '../utils';
 
 const GROUP_TYPES = [
   { id: 'foaf:Group', key: 'group' },
   { id: 'foaf:Organization', key: 'organization' },
   { id: 'as:Application', key: 'application' }
 ];
-
-const slugify = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 
 const labelSx = { fontSize: 14, fontWeight: 500 };
 const helperSx = { fontSize: 13, color: colors.muted };
@@ -162,7 +154,7 @@ const CreateGroupPage = () => {
   return (
     <>
       <Header title="app.titles.create_group" />
-      <ConsentLayout
+      <ScreenLayout
         actions={
           <>
             <SecondaryButton onClick={() => navigate(-1)} disabled={isSubmitting}>
@@ -387,7 +379,7 @@ const CreateGroupPage = () => {
             )}
           </Box>
         </Box>
-      </ConsentLayout>
+      </ScreenLayout>
     </>
   );
 };

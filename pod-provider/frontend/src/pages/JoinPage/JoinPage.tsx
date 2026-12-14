@@ -10,14 +10,14 @@ import ScheduleIcon from '@mui/icons-material/Schedule';
 import { useCheckAuthenticated } from '@semapps/auth-provider';
 import { useOutbox, ACTIVITY_TYPES } from '@semapps/activitypub-components';
 import { useContainers } from '@semapps/semantic-data-provider';
-import ConsentLayout, {
+import ScreenLayout, {
   colors,
   headingFont,
   initials,
   PrimaryButton,
   SecondaryButton,
   Title
-} from '../../common/consent/ConsentLayout';
+} from '../../common/screen/ScreenLayout';
 import ProgressMessage from '../../common/ProgressMessage';
 import { useGroup, Group } from '../../hooks/useGroups';
 import { getGroupEndpoint } from '../../hooks/useGroupRights';
@@ -174,9 +174,9 @@ const JoinPage = () => {
 
   if (!group) {
     return (
-      <ConsentLayout actions={<PrimaryButton onClick={leave}>{translate('app.join.back')}</PrimaryButton>}>
+      <ScreenLayout actions={<PrimaryButton onClick={leave}>{translate('app.join.back')}</PrimaryButton>}>
         <Title>{translate('app.helper.group_not_found')}</Title>
-      </ConsentLayout>
+      </ScreenLayout>
     );
   }
 
@@ -209,7 +209,7 @@ const JoinPage = () => {
 
   if (status === 'requested') {
     return (
-      <ConsentLayout
+      <ScreenLayout
         actions={
           <>
             <SecondaryButton onClick={cancelRequest} sx={{ color: '#B42318' }}>
@@ -259,7 +259,7 @@ const JoinPage = () => {
           </Box>
         )}
         <Box sx={{ fontSize: 13, color: colors.muted }}>{translate('app.join.requested_note')}</Box>
-      </ConsentLayout>
+      </ScreenLayout>
     );
   }
 
@@ -333,11 +333,11 @@ const JoinPage = () => {
 
   if (status === 'closed') {
     return (
-      <ConsentLayout actions={<PrimaryButton onClick={leave}>{backLabel}</PrimaryButton>}>
+      <ScreenLayout actions={<PrimaryButton onClick={leave}>{backLabel}</PrimaryButton>}>
         <Title>{translate('app.join.closed_title', { name: group.name })}</Title>
         {groupCard}
         <Box sx={{ fontSize: 15, color: '#374151' }}>{translate('app.join.closed_text')}</Box>
-      </ConsentLayout>
+      </ScreenLayout>
     );
   }
 
@@ -359,7 +359,7 @@ const JoinPage = () => {
   );
 
   return (
-    <ConsentLayout actions={actions}>
+    <ScreenLayout actions={actions}>
       <Title>
         {translate(status === 'moderated' ? 'app.join.request_title' : 'app.join.title', { name: group.name })}
       </Title>
@@ -460,7 +460,7 @@ const JoinPage = () => {
           />
         </Box>
       )}
-    </ConsentLayout>
+    </ScreenLayout>
   );
 };
 

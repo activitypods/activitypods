@@ -6,7 +6,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
-import ConsentLayout, { colors, PrimaryButton, SecondaryButton, Title } from '../../common/consent/ConsentLayout';
+import ScreenLayout, { colors, PrimaryButton, SecondaryButton, Title } from '../../common/screen/ScreenLayout';
 import ProgressMessage from '../../common/ProgressMessage';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
 import useRoleLabel from '../../hooks/useRoleLabel';
@@ -249,7 +249,7 @@ const GrantAccessScreen = ({
       : { fontSize: 14, textAlign: 'right', color: colors.muted };
 
   return (
-    <ConsentLayout
+    <ScreenLayout
       actions={
         <>
           <SecondaryButton onClick={onDone} disabled={isSaving}>
@@ -448,7 +448,7 @@ const GrantAccessScreen = ({
             );
           })}
       </Menu>
-    </ConsentLayout>
+    </ScreenLayout>
   );
 };
 

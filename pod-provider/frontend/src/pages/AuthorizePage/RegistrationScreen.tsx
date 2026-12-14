@@ -4,14 +4,14 @@ import { useNavigate } from 'react-router-dom';
 import { Box } from '@mui/material';
 import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import { SemanticDataProvider } from '@semapps/semantic-data-provider';
-import ConsentLayout, {
+import ScreenLayout, {
   colors,
   headingFont,
   initials,
   PrimaryButton,
   SecondaryButton,
   Title
-} from '../../common/consent/ConsentLayout';
+} from '../../common/screen/ScreenLayout';
 import useAccessNeeds from '../../hooks/useAccessNeeds';
 import ProgressMessage from '../../common/ProgressMessage';
 import useRegisterApp from '../../hooks/useRegisterApp';
@@ -145,7 +145,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
   const appName = application['interop:applicationName'];
 
   return (
-    <ConsentLayout
+    <ScreenLayout
       actions={
         <>
           <SecondaryButton onClick={onReject}>{translate('app.action.reject')}</SecondaryButton>
@@ -214,7 +214,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
       </Box>
 
       <RequiredAccessCard accessNeeds={requiredAccessNeeds} counts={counts} isGroup={!!podWebId} />
-    </ConsentLayout>
+    </ScreenLayout>
   );
 };
 

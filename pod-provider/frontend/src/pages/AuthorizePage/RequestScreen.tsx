@@ -4,14 +4,14 @@ import { fetchUtils, useDataProvider, useNotify, useTranslate } from 'react-admi
 import { Box, ButtonBase } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useContainers } from '@semapps/semantic-data-provider';
-import ConsentLayout, {
+import ScreenLayout, {
   colors,
   headingFont,
   initials,
   PrimaryButton,
   SecondaryButton,
   Title
-} from '../../common/consent/ConsentLayout';
+} from '../../common/screen/ScreenLayout';
 import ProgressMessage from '../../common/ProgressMessage';
 import AccessNeedsList from '../../common/list/AccessNeedsList';
 import useGroups from '../../hooks/useGroups';
@@ -209,7 +209,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
 
   if (!singleNeed) {
     return (
-      <ConsentLayout actions={actions}>
+      <ScreenLayout actions={actions}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
           {appLine}
           <Title>{translate('app.consent.title_generic', { app: appName })}</Title>
@@ -217,12 +217,12 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
         <Box sx={{ bgcolor: colors.surface, borderRadius: '12px', border: `1px solid ${colors.border}` }}>
           <AccessNeedsList required accessNeeds={listedNeeds} />
         </Box>
-      </ConsentLayout>
+      </ScreenLayout>
     );
   }
 
   return (
-    <ConsentLayout actions={actions}>
+    <ScreenLayout actions={actions}>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
         {appLine}
         <Title>
@@ -271,7 +271,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
           </ButtonBase>
         )}
       </Box>
-    </ConsentLayout>
+    </ScreenLayout>
   );
 };
 

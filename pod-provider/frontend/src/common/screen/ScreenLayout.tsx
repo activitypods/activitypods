@@ -90,9 +90,17 @@ export const Title = ({ children }: { children: React.ReactNode }) => (
 );
 
 /**
- * Layout of the screens of the authorization agent: a single column, with the actions at the bottom
+ * Layout of the screens of the Pod provider: a single column, with optional actions at the bottom
  */
-const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => {
+const ScreenLayout = ({
+  children,
+  actions,
+  width = 600
+}: {
+  children: React.ReactNode;
+  actions?: React.ReactNode;
+  width?: number;
+}) => {
   const translate = useTranslate();
   const { data: identity } = useGetIdentity();
   const name = identity?.fullName || identity?.webIdData?.name;
@@ -185,7 +193,7 @@ const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actio
         sx={{
           flex: 1,
           width: '100%',
-          maxWidth: 600,
+          maxWidth: width,
           mx: 'auto',
           px: { xs: 2.5, sm: 3 },
           pt: { xs: 3, sm: 5 },
@@ -206,7 +214,7 @@ const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actio
         >
           <Box
             sx={{
-              maxWidth: 600,
+              maxWidth: width,
               mx: 'auto',
               px: { xs: 2.5, sm: 3 },
               py: 2,
@@ -225,4 +233,4 @@ const ConsentLayout = ({ children, actions }: { children: React.ReactNode; actio
   );
 };
 
-export default ConsentLayout;
+export default ScreenLayout;

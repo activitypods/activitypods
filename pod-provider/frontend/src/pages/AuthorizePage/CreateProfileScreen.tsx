@@ -2,13 +2,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useDataProvider, useGetIdentity, useGetOne, useNotify, useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import ConsentLayout, {
+import ScreenLayout, {
   colors,
   initials,
   PrimaryButton,
   SecondaryButton,
   Title
-} from '../../common/consent/ConsentLayout';
+} from '../../common/screen/ScreenLayout';
 import { compressImage } from '../../utils';
 
 type Source = 'empty' | 'public' | 'private';
@@ -107,7 +107,7 @@ const CreateProfileScreen = ({
   };
 
   return (
-    <ConsentLayout
+    <ScreenLayout
       actions={
         <>
           <SecondaryButton onClick={onCancel} disabled={isSubmitting}>
@@ -322,7 +322,7 @@ const CreateProfileScreen = ({
           {translate('app.consent.profile_name_helper')}
         </Box>
       </Box>
-    </ConsentLayout>
+    </ScreenLayout>
   );
 };
 

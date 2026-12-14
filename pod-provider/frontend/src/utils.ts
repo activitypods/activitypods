@@ -508,6 +508,14 @@ export const isURL = (value: any) => typeof value === 'string' && value.startsWi
 // Check the value is a string starting with / and without any white space
 export const isPath = (value: any) => typeof value === 'string' && value.startsWith('/') && !/\s/g.test(value);
 
+export const slugify = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
 const canvasToBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
   new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, quality));
 

@@ -3,7 +3,7 @@ import { useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { colors } from '../../common/consent/ConsentLayout';
+import { colors } from '../../common/screen/ScreenLayout';
 
 export type ResourceChoice = {
   id: string;

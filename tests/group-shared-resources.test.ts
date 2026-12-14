@@ -32,6 +32,15 @@ describe('Test resources shared with a group cached in its storage', () => {
     return arrayOf(container['ldp:contains']).map((r: any) => r.id || r['@id'] || r);
   };
 
+  // Whatever the rights, as a resource which cannot be read is skipped from the container
+  const isInGroupStorage = (resourceUri: string) =>
+    podProvider.call('triplestore.query', {
+      query: `ASK { <${groupProfilesUri}> <http://www.w3.org/ns/ldp#contains> <${resourceUri}> }`,
+      accept: MIME_TYPES.JSON,
+      webId: 'system',
+      dataset: 'acme'
+    });
+
   const getCached = (resourceUri: string) =>
     podProvider.call(
       'ldp.remote.get',
@@ -153,6 +162,7 @@ describe('Test resources shared with a group cached in its storage', () => {
       const profiles = await getGroupProfiles();
       expect(profiles).toContain(bob.url);
       expect(profiles).not.toContain(otherProfileUri);
+      await expect(isInGroupStorage(otherProfileUri)).resolves.toBe(false);
     });
 
     await expect(getCached(otherProfileUri)).rejects.toThrow();

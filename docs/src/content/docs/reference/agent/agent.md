@@ -6,7 +6,7 @@ sidebar:
 
 The backend of ActivityPods apps. The app has no Pod: the agent acts on the Pods of its users with a key published in its client ID document. It also serves the frontend, so that both share the same origin. See the [introduction](/app-framework/agent/introduction/) for an overview.
 
-It requires Node.js 22 or later and a [Redis](https://redis.io) server, and uses the [Moleculer](https://moleculer.services) framework.
+It requires Node.js 22 or later, and uses the [Moleculer](https://moleculer.services) framework. It has no other dependency: its data is kept in JSON files.
 
 ## `startAgent`
 
@@ -20,8 +20,7 @@ await startAgent({
   dataDir: path.resolve('data'),
   manifestPath: path.resolve('frontend/app-manifest.json'),
   frontendDir: path.resolve('frontend/dist'),
-  servicesDir: path.resolve('backend/services'),
-  redisUrl: process.env.REDIS_URL
+  servicesDir: path.resolve('backend/services')
 });
 ```
 
@@ -37,7 +36,6 @@ await startAgent({
 | `port`          | `Number`  | `PORT` or `4000`                        | Port of the Express server                                                                                |
 | `viteUrl`       | `String`  | `http://127.0.0.1:<VITE_PORT or 5173>`  | Vite dev server, reached through the backend in development                                               |
 | `production`    | `Boolean` | `NODE_ENV === 'production'`             | In production, the files of `frontendDir` are served. Otherwise, the requests are proxied to Vite         |
-| `redisUrl`      | `String`  | `REDIS_URL` (**required**)              | Redis server, which keeps the [registrations](#redis), the webhooks and the job queues                    |
 | `brokerOptions` | `Object`  |                                         | [Options](https://moleculer.services/docs/0.14/configuration.html#Broker-options) of the Moleculer broker |
 
 ### Return value
@@ -62,26 +60,25 @@ Errors are returned as `{ message, type }`, with the code of the Moleculer error
 
 ### Data files
 
-| File                   | Written by                                  | Description                                            |
-| ---------------------- | ------------------------------------------- | ------------------------------------------------------ |
-| `agent-key.pem`        | [`agent`](#agent)                           | Private key of the agent, generated on the first start |
-| `settings.json`        | [`AppSettingsService`](#appsettingsservice) | Name and description chosen by the admins              |
-| `app-storage.json`     | [`AppStorageService`](#appstorageservice)   | The collective storage of the app, once configured     |
-| `pending-storage.json` | [`AppStorageService`](#appstorageservice)   | The storage chosen during the configuration            |
+| File                   | Written by                                                                                                                                                             | Description                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `agent-key.pem`        | [`agent`](#agent)                                                                                                                                                      | Private key of the agent, generated on the first start                   |
+| `settings.json`        | [`AppSettingsService`](#appsettingsservice)                                                                                                                            | Name and description chosen by the admins                                |
+| `app-storage.json`     | [`AppStorageService`](#appstorageservice)                                                                                                                              | The collective storage of the app, once configured                       |
+| `pending-storage.json` | [`AppStorageService`](#appstorageservice)                                                                                                                              | The storage chosen during the configuration                              |
+| `registrations.json`   | [`registrations`](/reference/agent/registrations-service/)                                                                                                             | The users and groups who registered the app                              |
+| `timers.json`          | [`timer`](/reference/agent/timer-service/)                                                                                                                             | The pending timers                                                       |
+| `jobs.json`            | [`pod-watcher`](/reference/agent/pod-watcher-service/), [`pod-notifications`](/reference/agent/pod-notifications-service/), [`timer`](/reference/agent/timer-service/) | The jobs which failed and wait to be tried again. Empty most of the time |
+
+The watched boxes are kept in memory: on start, the agent asks the Pod providers for their webhook channels again.
 
 :::caution
-Back up the `dataDir`. Without `app-storage.json`, the app must be configured again.
+Back up the `dataDir`. Without `app-storage.json`, the app must be configured again. Without `registrations.json`, the agent doesn't know which users registered the app until they change its rights: only the collective storage of an [`AppStorageService`](#appstorageservice) is found again on start.
 :::
 
-The JSON files can be edited by hand: they are reloaded without restarting. Deleting `app-storage.json` brings the app back to its configuration page.
+`settings.json` and `app-storage.json` can be edited by hand: they are reloaded without restarting. Deleting `app-storage.json` brings the app back to its configuration page. The other files must only be edited while the agent is stopped.
 
-### Redis
-
-Redis keeps the [registrations](/reference/agent/registrations-service/), the [watched boxes](/reference/agent/pod-watcher-service/) and the job queues (activities, notifications and [timers](/reference/agent/timer-service/)). The keys start with `agent-` followed by a hash of the client ID, so several apps can share a Redis server.
-
-:::caution
-Use a persistent Redis server (`--appendonly yes`). If the registrations are lost, they are found again on the Pods only for the collective storage of an [`AppStorageService`](#appstorageservice).
-:::
+A single instance of the agent may use a `dataDir`.
 
 ## Base services
 

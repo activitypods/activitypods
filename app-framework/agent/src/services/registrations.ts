@@ -1,7 +1,7 @@
 import { Errors, type ServiceSchema } from 'moleculer';
 import PodFetcherMixin from '../mixins/pod-fetcher.ts';
 import { arrayOf, compact, getId } from '../jsonld.ts';
-import { createStore } from '../redis.ts';
+import { createStore } from '../store.ts';
 
 export interface Registration {
   // The user or group who registered the app
@@ -27,7 +27,7 @@ const RegistrationsService: ServiceSchema = {
     this.store = createStore<Registration>('registrations', this.broker.metadata);
   },
   async stopped() {
-    await this.store?.close();
+    await this.store?.flush();
   },
   methods: {
     async fetchRegistration(ctx, registrationUri: string) {

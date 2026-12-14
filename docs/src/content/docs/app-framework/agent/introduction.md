@@ -8,7 +8,7 @@ Many apps only need a [frontend](/app-framework/frontend/introduction/). A backe
 
 The [`@activitypods/agent`](/reference/agent/agent/) package provides this backend. It stores no data of its own: it acts on the Pods of its users with a key published in the client ID document of the app. It also serves the frontend, so that both share the same origin.
 
-It requires Node.js 22 or later and a [Redis](https://redis.io) server, and uses the [Moleculer](https://moleculer.services) framework.
+It requires Node.js 22 or later, and uses the [Moleculer](https://moleculer.services) framework. It has no other dependency: its data is kept in JSON files.
 
 ```bash
 yarn add @activitypods/agent
@@ -23,8 +23,7 @@ await startAgent({
   dataDir: path.resolve('data'),
   manifestPath: path.resolve('frontend/app-manifest.json'),
   frontendDir: path.resolve('frontend/dist'),
-  servicesDir: path.resolve('backend/services'),
-  redisUrl: process.env.REDIS_URL
+  servicesDir: path.resolve('backend/services')
 });
 ```
 
@@ -60,7 +59,7 @@ Two parameters are used by the services of the agent:
 
 ## Registrations
 
-The Pod provider notifies the agent, in its inbox, when a user registers the app, changes the rights or removes it. The [`registrations`](/reference/agent/registrations-service/) service keeps the list of these users in Redis, and emits the `app.registered`, `app.upgraded` and `app.unregistered` events.
+The Pod provider notifies the agent, in its inbox, when a user registers the app, changes the rights or removes it. The [`registrations`](/reference/agent/registrations-service/) service keeps the list of these users in `registrations.json`, and emits the `app.registered`, `app.upgraded` and `app.unregistered` events.
 
 ## Developing with other languages
 

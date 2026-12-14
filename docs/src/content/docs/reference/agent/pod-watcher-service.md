@@ -4,15 +4,17 @@ title: pod-watcher
 
 Watch the inboxes and outboxes of the users who gave the `apods:ReadInbox` or `apods:ReadOutbox` special rights, and pass their new activities to the handlers. Created by [`startAgent`](/reference/agent/agent/). See [this page](/app-framework/agent/listening-to-inbox-and-outbox/) for usage examples.
 
-A [Solid Notifications](/architecture/live-update/#solid-notifications) webhook channel is created, in the name of the agent, when a user registers the app or gives these rights. It is deleted when the rights are removed. The channels are checked when the agent starts and every hour: lost channels, for example deleted by the Pod provider after an error of the webhook, are created again.
+A [Solid Notifications](/architecture/live-update/#solid-notifications) webhook channel is created, in the name of the agent, when a user registers the app or gives these rights. It is deleted when the rights are removed.
 
-The activities received by the webhooks are fetched and matched in a queue, then each matching handler is called in its own job, tried again up to 5 times.
+The listeners are kept in memory. The URL of each webhook is computed from the WebID, the box and the key of the agent, so it doesn't change on restart. On start, and once a day, the agent asks the Pod providers for the channels again: they return the existing ones, or create them again if they were lost, for example while the agent was stopped. At most 5 channels are checked at the same time.
+
+The activities received by the webhooks are fetched and matched, then each matching handler is called. If it fails, it is kept in `jobs.json` and tried again up to 5 times.
 
 ## Settings
 
-| Setting         | Type     | Default   | Description                    |
-| --------------- | -------- | --------- | ------------------------------ |
-| `checkInterval` | `Number` | `3600000` | Interval between checks, in ms |
+| Setting         | Type     | Default    | Description                    |
+| --------------- | -------- | ---------- | ------------------------------ |
+| `checkInterval` | `Number` | `86400000` | Interval between checks, in ms |
 
 ## Actions
 

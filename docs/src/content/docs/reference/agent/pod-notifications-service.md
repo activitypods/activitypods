@@ -14,7 +14,7 @@ Send notifications to the users, who receive them by email. Created by [`startAg
 
 ### `send`
 
-Add a notification to the queue. It is sent in the background, and tried again during about a day if the Pod provider can't be reached.
+Send a notification in the background. If the Pod provider can't be reached, it is kept in `jobs.json` and tried again during about a day, also after a restart.
 
 | Parameter      | Type     | Description                                                                                                |
 | -------------- | -------- | ---------------------------------------------------------------------------------------------------------- |

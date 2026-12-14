@@ -39,7 +39,7 @@ export default {
 
 `webId` is the owner of the inbox or outbox. The parts of the activity used by the `match` pattern are dereferenced on behalf of this user: in the example above, `activity.object` is the whole event. The pattern works as the [ActivitiesHandlerMixin](https://semapps.org/docs/middleware/activitypub/activities-handler) of SemApps. It can also be a function `(activity, fetcher) => ({ match, dereferencedActivity })`.
 
-The activities are processed in a queue. If a handler throws an error, it is called again later, up to 5 times. It may thus be called twice for the same activity.
+If a handler throws an error, it is called again later, up to 5 times, also after a restart of the agent. It may thus be called twice for the same activity.
 
 ## Watching without the mixin
 

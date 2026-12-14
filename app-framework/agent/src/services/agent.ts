@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { createPublicKey, generateKeyPairSync } from 'node:crypto';
+import { createHmac, createPublicKey, generateKeyPairSync } from 'node:crypto';
 import path from 'node:path';
 import type { ServiceSchema } from 'moleculer';
 import { signedFetch, type SignedFetchOptions } from '../signature.ts';
@@ -63,6 +63,10 @@ const AgentService: ServiceSchema = {
     },
     getPublicKey() {
       return this.publicKey;
+    },
+    // A value which cannot be guessed without the key of the agent, for example for the URLs of the webhooks
+    hmac(ctx) {
+      return createHmac('sha256', this.privateKey).update(ctx.params.value).digest('base64url');
     },
     getActor(ctx) {
       return this.readActor(ctx.params.webId);

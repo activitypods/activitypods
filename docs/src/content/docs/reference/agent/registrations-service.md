@@ -2,7 +2,7 @@
 title: registrations
 ---
 
-The users and groups who registered the app, kept in Redis. Created by [`startAgent`](/reference/agent/agent/).
+The users and groups who registered the app, kept in `registrations.json`. Created by [`startAgent`](/reference/agent/agent/).
 
 The Pod providers send `Create`, `Update` and `Delete` activities about the `interop:ApplicationRegistration` to the inbox of the agent, which is declared in the client ID document. The signature of the activities is checked, and the registration is fetched from the Pod to know its special rights.
 

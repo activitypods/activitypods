@@ -1,88 +1,101 @@
-import { createHash } from 'node:crypto';
 import type { ServiceSchema } from 'moleculer';
-import { createQueue } from '../redis.ts';
+import { createStore } from '../store.ts';
+import { createQueue } from '../jobs.ts';
 
-interface Timeout {
+interface Timer {
+  key: string;
   actionName: string;
   params?: Record<string, any>;
   time: string;
+  repeat?: number;
 }
 
-// Bull does not accept every character in job ids
-const getJobId = (key: string | string[]) =>
-  createHash('sha256')
-    .update(Array.isArray(key) ? key.join('|') : key)
-    .digest('hex');
+// Longer delays overflow setTimeout
+const MAX_DELAY = 2 ** 31 - 1;
 
-// Calls an action at a given time, or every given milliseconds from that time
+const serializeKey = (key: string | string[]) => (Array.isArray(key) ? key.join('|') : key);
+
+// Calls an action at a given time, or every given milliseconds from that time. The timers are kept in timers.json.
 const TimerService: ServiceSchema = {
   name: 'timer',
   dependencies: ['agent'],
   started() {
-    this.queue = createQueue<Timeout>(
+    this.store = createStore<Timer>('timers', this.broker.metadata);
+    this.timeouts = new Map<string, NodeJS.Timeout>();
+    this.queue = createQueue<{ actionName: string; params?: Record<string, any> }>(
       'timeouts',
-      this.broker.metadata,
-      job => this.broker.call(job.data.actionName, job.data.params),
-      {
-        logger: this.logger,
-        defaultJobOptions: {
-          // Tried again after 3 minutes and until about 12 hours later
-          attempts: 8,
-          backoff: { type: 'exponential', delay: 180_000 },
-          // Otherwise a timer with the same key could not be set again
-          removeOnFail: true
-        }
-      }
+      ({ actionName, params }) => this.broker.call(actionName, params),
+      // Tried again after 3 minutes and until about 12 hours later
+      { dataDir: this.broker.metadata.dataDir, logger: this.logger, attempts: 8, backoff: 180_000 }
     );
   },
   async stopped() {
+    this.listening = false;
+    for (const timeout of this.timeouts.values()) clearTimeout(timeout);
     await this.queue?.close();
+    await this.store?.flush();
   },
   events: {
-    'agent.listening'() {
-      this.queue.run();
+    // The timers missed while the agent was stopped are run right away
+    async 'agent.listening'() {
+      this.listening = true;
+      await this.queue.run();
+      for (const timer of await this.store.list()) this.schedule(timer);
+    }
+  },
+  methods: {
+    schedule(timer: Timer) {
+      if (!this.listening) return;
+      const delay = new Date(timer.time).getTime() - Date.now();
+      this.timeouts.set(
+        timer.key,
+        delay > MAX_DELAY
+          ? setTimeout(() => this.schedule(timer), MAX_DELAY)
+          : setTimeout(() => this.fire(timer), Math.max(0, delay))
+      );
+    },
+    async fire(timer: Timer) {
+      this.timeouts.delete(timer.key);
+      this.queue.add({ actionName: timer.actionName, params: timer.params });
+      if (timer.repeat) {
+        // The occurrences missed while the agent was stopped are skipped
+        const time = new Date(timer.time).getTime();
+        const next = time + timer.repeat * Math.max(1, Math.ceil((Date.now() - time) / timer.repeat));
+        const nextTimer = { ...timer, time: new Date(next).toISOString() };
+        await this.store.set(timer.key, nextTimer);
+        this.schedule(nextTimer);
+      } else {
+        await this.store.delete(timer.key);
+      }
+    },
+    async remove(key: string) {
+      clearTimeout(this.timeouts.get(key));
+      this.timeouts.delete(key);
+      await this.store.delete(key);
     }
   },
   actions: {
     async get(ctx) {
-      const id = getJobId(ctx.params.key);
-      const scheduler = await this.queue.queue.getJobScheduler(id);
-      if (scheduler) return scheduler.template?.data ?? false;
-      const job = await this.queue.queue.getJob(id);
-      return (await job?.isDelayed()) ? job.data : false;
+      const timer: Timer | undefined = await this.store.get(serializeKey(ctx.params.key));
+      if (!timer) return false;
+      const { actionName, params, time } = timer;
+      return { actionName, params, time };
     },
     async set(ctx) {
-      const { key, time, actionName, params, repeat } = ctx.params;
-      await this.actions.delete({ key }, { parentCtx: ctx });
+      const { time, actionName, params, repeat } = ctx.params;
+      const key = serializeKey(ctx.params.key);
+      await this.remove(key);
 
-      const timestamp = new Date(time).getTime();
-      if (Number.isNaN(timestamp)) {
+      if (Number.isNaN(new Date(time).getTime())) {
         this.logger.warn(`Invalid time ${time} for the timer ${key}, ignoring it`);
         return;
       }
-
-      const id = getJobId(key);
-      const data: Timeout = { actionName, params, time };
-      if (repeat) {
-        await this.queue.queue.upsertJobScheduler(
-          id,
-          { every: repeat, startDate: timestamp },
-          { name: 'timeout', data }
-        );
-      } else {
-        await this.queue.add('timeout', data, { jobId: id, delay: Math.max(0, timestamp - Date.now()) });
-      }
+      const timer: Timer = { key, actionName, params, time: new Date(time).toISOString(), repeat };
+      await this.store.set(key, timer);
+      this.schedule(timer);
     },
     async delete(ctx) {
-      const id = getJobId(ctx.params.key);
-      await this.queue.queue.removeJobScheduler(id);
-      const job = await this.queue.queue.getJob(id);
-      try {
-        await job?.remove();
-      } catch (e) {
-        // A running job cannot be removed
-        this.logger.warn(`Could not remove the timer ${ctx.params.key}: ${(e as Error).message}`);
-      }
+      await this.remove(serializeKey(ctx.params.key));
     }
   }
 };

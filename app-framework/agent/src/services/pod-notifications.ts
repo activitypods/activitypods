@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import Handlebars from 'handlebars';
-import { UnrecoverableError } from 'bullmq';
 import type { Context, ServiceSchema } from 'moleculer';
 import { arrayOf } from '../jsonld.ts';
-import { createQueue } from '../redis.ts';
+import { createQueue, UnrecoverableError } from '../jobs.ts';
 
 const NOTIFICATION_CONTEXT = ['https://www.w3.org/ns/activitystreams', { apods: 'http://activitypods.org/ns/core#' }];
 
@@ -28,13 +27,9 @@ const PodNotificationsService: ServiceSchema = {
   started() {
     this.queue = createQueue<Record<string, any>>(
       'notifications',
-      this.broker.metadata,
-      job => this.broker.call('pod-notifications.deliver', job.data),
-      {
-        logger: this.logger,
-        // Tried again during about a day
-        defaultJobOptions: { attempts: 10, backoff: { type: 'exponential', delay: 60_000 } }
-      }
+      params => this.broker.call('pod-notifications.deliver', params),
+      // Tried again during about a day
+      { dataDir: this.broker.metadata.dataDir, logger: this.logger, attempts: 10, backoff: 60_000 }
     );
   },
   async stopped() {
@@ -89,8 +84,8 @@ const PodNotificationsService: ServiceSchema = {
     },
     // Either a template, translated in the language of the recipient, or a title, a content and actions.
     // The notification is sent in the background, and tried again if the Pod provider cannot be reached.
-    async send(ctx) {
-      await this.queue.add('notification', ctx.params);
+    send(ctx) {
+      this.queue.add(ctx.params);
     },
     async deliver(ctx: Context<Record<string, any>>) {
       const { recipientUri, template, activity, context, title, content, actions, ...rest } = ctx.params;

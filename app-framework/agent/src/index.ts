@@ -11,7 +11,8 @@ export { default as PodCollectionsService } from './services/pod-collections.ts'
 export { default as PodOutboxService } from './services/pod-outbox.ts';
 export { default as PodNotificationsService, type NotificationAction } from './services/pod-notifications.ts';
 export { default as RegistrationsService, type Registration } from './services/registrations.ts';
-export { createStore, createQueue, type Store, type JobQueue, type RedisOptions } from './redis.ts';
+export { createStore, type Store } from './store.ts';
+export { createQueue, UnrecoverableError, type JobQueue } from './jobs.ts';
 export { default as PodWatcherService, type Listener, type Box } from './services/pod-watcher.ts';
 export { default as TimerService } from './services/timer.ts';
 export { default as PodActivitiesHandlerMixin } from './mixins/pod-activities-handler.ts';

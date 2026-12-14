@@ -17,7 +17,7 @@ import TimerService from './services/timer.ts';
 import { verifySignature } from './signature.ts';
 
 export interface AgentOptions {
-  // Where the agent key and the configuration are kept
+  // Where the agent key, the configuration, the registrations, the timers and the jobs to retry are kept
   dataDir: string;
   manifestPath: string;
   // Build of the frontend, served in production
@@ -29,8 +29,6 @@ export interface AgentOptions {
   // Vite dev server, reached through the backend in development
   viteUrl?: string;
   production?: boolean;
-  // Keeps the registrations, the watched boxes and the queues. Required.
-  redisUrl?: string;
   brokerOptions?: BrokerOptions;
 }
 
@@ -43,17 +41,15 @@ export const startAgent = async ({
   port = Number(process.env.PORT || 4000),
   viteUrl = `http://127.0.0.1:${process.env.VITE_PORT || 5173}`,
   production = process.env.NODE_ENV === 'production',
-  redisUrl = process.env.REDIS_URL,
   brokerOptions
 }: AgentOptions) => {
-  if (!redisUrl) throw new Error('The agent needs a Redis server: set REDIS_URL (for example redis://localhost:6379)');
   publicUrl = publicUrl.replace(/\/?$/, '/');
   const clientId = new URL(CLIENT_DOCUMENT, publicUrl).href;
 
   const broker = new ServiceBroker({
     logger: { type: 'Console', options: { formatter: 'short' } },
     ...brokerOptions,
-    metadata: { dataDir, publicUrl, clientId, redisUrl, ...brokerOptions?.metadata }
+    metadata: { dataDir, publicUrl, clientId, ...brokerOptions?.metadata }
   });
 
   broker.createService({ name: 'agent', mixins: [AgentService], settings: { dataDir, clientId } });

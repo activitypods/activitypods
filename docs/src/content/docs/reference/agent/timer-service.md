@@ -2,7 +2,7 @@
 title: timer
 ---
 
-Call an action at a given time, or repeatedly. The timers are kept in Redis, so they survive restarts. Created by [`startAgent`](/reference/agent/agent/).
+Call an action at a given time, or repeatedly. The timers are kept in `timers.json`, so they survive restarts. The timers missed while the agent was stopped are run on start. Created by [`startAgent`](/reference/agent/agent/).
 
 ```ts
 await ctx.call('timer.set', {

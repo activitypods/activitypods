@@ -1,6 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { Errors, type Context, type ServiceSchema } from 'moleculer';
-import { createQueue, createStore } from '../redis.ts';
+import { createQueue } from '../jobs.ts';
 import { arrayOf, compact, getId } from '../jsonld.ts';
 import { compareMatchers, matchActivity, type Matcher } from '../match-activity.ts';
 import type { Registration } from './registrations.ts';
@@ -8,17 +7,19 @@ import type { Registration } from './registrations.ts';
 const NOTIFY = 'http://www.w3.org/ns/solid/notifications#';
 const NOTIFY_CONTEXT = { notify: NOTIFY };
 const STORAGE_DESCRIPTION = 'http://www.w3.org/ns/solid/terms#storageDescription';
+// Channels checked at the same time, so as not to overload the Pod providers
+const CONCURRENCY = 5;
 
 // The special right needed to watch each box
 const BOXES = { inbox: 'apods:ReadInbox', outbox: 'apods:ReadOutbox' } as const;
 export type Box = keyof typeof BOXES;
 
 export interface Listener {
-  // Also the last part of the webhook URL
+  // Also the last part of the webhook URL. Computed from the WebID and the box, so it doesn't change on restart
   id: string;
   webId: string;
   box: Box;
-  topic: string;
+  topic?: string;
   channelUri?: string;
 }
 
@@ -52,42 +53,40 @@ const getStorageDescriptionUri = (linkHeader: string | null, topic: string) => {
   return new URL('/.well-known/solid', topic).href;
 };
 
+const forEachLimited = async <T>(items: T[], limit: number, fn: (item: T) => Promise<unknown>) => {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      while (queue.length > 0) await fn(queue.shift()!);
+    })
+  );
+};
+
 // Watches the inboxes and outboxes of the storages which registered the app with the special rights,
-// through Solid webhook channels, and passes their new activities to the handlers
+// through Solid webhook channels, and passes their new activities to the handlers.
+// The listeners are kept in memory: on start, the channels are asked again to the Pod providers, which return
+// the existing ones, or create them again if they were lost while the agent was stopped.
 const PodWatcherService: ServiceSchema = {
   name: 'pod-watcher',
   settings: {
-    // Lost channels (for example deleted by the Pod provider after an error of the webhook) are created again
-    checkInterval: 60 * 60_000
+    checkInterval: 24 * 60 * 60_000
   },
   dependencies: ['agent', 'registrations', 'pod-resources'],
   started() {
     this.handlers = [] as Handler[];
+    this.listeners = new Map<string, Listener>();
     this.locks = new Map<string, Promise<void>>();
-    this.store = createStore<Listener>('listeners', this.broker.metadata);
+    const { dataDir } = this.broker.metadata;
     // The activities are fetched and matched first, then each matching handler is called in its own job
     this.activitiesQueue = createQueue<{ listenerId: string; object: any }>(
       'activities',
-      this.broker.metadata,
-      job => this.dispatch(job.id, job.data.listenerId, job.data.object),
-      {
-        logger: this.logger,
-        defaultJobOptions: { attempts: 5, backoff: { type: 'exponential', delay: 10_000 } }
-      }
+      ({ listenerId, object }) => this.dispatch(listenerId, object),
+      { dataDir, logger: this.logger, attempts: 5, backoff: 10_000 }
     );
     this.handlersQueue = createQueue<HandlerJob>(
       'handlers',
-      this.broker.metadata,
-      ({ data: { actionName, ...params } }) => this.broker.call(actionName, params),
-      {
-        logger: this.logger,
-        defaultJobOptions: {
-          attempts: 5,
-          backoff: { type: 'exponential', delay: 30_000 },
-          // Kept for a while, so that a handler is not called again if the activity is matched again
-          removeOnComplete: { age: 24 * 60 * 60 }
-        }
-      }
+      ({ actionName, ...params }) => this.broker.call(actionName, params),
+      { dataDir, logger: this.logger, attempts: 5, backoff: 30_000 }
     );
   },
   async stopped() {
@@ -95,14 +94,15 @@ const PodWatcherService: ServiceSchema = {
     await Promise.allSettled(this.locks.values());
     await this.activitiesQueue?.close();
     await this.handlersQueue?.close();
-    await this.store?.close();
   },
   events: {
     // The Pod providers check the signature of the agent, so its client ID must be served.
     // All the services are started by then, so the handlers are known.
-    'agent.listening'() {
-      this.activitiesQueue.run();
-      this.handlersQueue.run();
+    async 'agent.listening'() {
+      this.ready = this.loadListeners();
+      await this.ready;
+      await this.activitiesQueue.run();
+      await this.handlersQueue.run();
       this.checkAll();
       this.interval = setInterval(() => this.checkAll(), this.settings.checkInterval);
     },
@@ -113,13 +113,27 @@ const PodWatcherService: ServiceSchema = {
       return this.sync(ctx.params);
     },
     // The Pod provider deletes the channels of the app itself
-    async 'app.unregistered'(ctx: Context<Registration>) {
-      for (const listener of await this.listenersOf(ctx.params.webId)) await this.store.delete(listener.id);
+    'app.unregistered'(ctx: Context<Registration>) {
+      for (const listener of this.listenersOf(ctx.params.webId)) this.listeners.delete(listener.id);
     }
   },
   methods: {
-    async listenersOf(webId: string): Promise<Listener[]> {
-      return (await this.store.list()).filter((listener: Listener) => listener.webId === webId);
+    getListenerId(webId: string, box: Box): Promise<string> {
+      return this.broker.call('agent.hmac', { value: `${box} ${webId}` });
+    },
+    listenersOf(webId: string): Listener[] {
+      return [...this.listeners.values()].filter((listener: Listener) => listener.webId === webId);
+    },
+    // So that the webhooks called before the channels are checked are recognized
+    async loadListeners() {
+      const registrations: Registration[] = await this.broker.call('registrations.list');
+      for (const { webId, specialRights } of registrations) {
+        for (const box of Object.keys(BOXES) as Box[]) {
+          if (!specialRights.includes(BOXES[box])) continue;
+          const id = await this.getListenerId(webId, box);
+          if (!this.listeners.has(id)) this.listeners.set(id, { id, webId, box });
+        }
+      }
     },
     // One synchronization at a time for a storage
     sync(registration: Registration) {
@@ -134,39 +148,26 @@ const PodWatcherService: ServiceSchema = {
       return next;
     },
     async syncListeners({ webId, specialRights }: Registration) {
-      const listeners: Listener[] = await this.listenersOf(webId);
       for (const box of Object.keys(BOXES) as Box[]) {
-        const listener = listeners.find(l => l.box === box);
-        if (!specialRights.includes(BOXES[box])) {
-          if (listener) await this.unsubscribe(listener);
-        } else if (!listener || !(await this.channelExists(listener))) {
-          if (listener) await this.store.delete(listener.id);
+        if (specialRights.includes(BOXES[box])) {
           await this.subscribe(webId, box);
+        } else {
+          const listener = this.listeners.get(await this.getListenerId(webId, box));
+          if (listener) await this.unsubscribe(listener);
         }
       }
     },
     async checkAll() {
       try {
         const registrations: Registration[] = await this.broker.call('registrations.list');
-        await Promise.all(registrations.map(registration => this.sync(registration)));
         const webIds = registrations.map(registration => registration.webId);
-        for (const listener of await this.store.list()) {
-          if (!webIds.includes(listener.webId)) await this.store.delete(listener.id);
+        for (const listener of [...this.listeners.values()]) {
+          if (!webIds.includes(listener.webId)) this.listeners.delete(listener.id);
         }
+        await forEachLimited(registrations, CONCURRENCY, registration => this.sync(registration));
       } catch (e) {
         this.logger.warn(`Could not check the listeners: ${(e as Error).message}`);
       }
-    },
-    async channelExists(listener: Listener) {
-      if (!listener.channelUri) return false;
-      const res: any = await this.broker.call('agent.fetch', {
-        url: listener.channelUri,
-        headers: { Accept: 'application/ld+json' }
-      });
-      if (res.status === 404 || res.status === 410) return false;
-      // Not created again on another error, as it may be temporary
-      if (!res.ok) throw new Error(`Could not check the channel ${listener.channelUri} (${res.status})`);
-      return true;
     },
     async findWebhookSubscription(topic: string): Promise<string> {
       const head = await fetch(topic, { method: 'HEAD' });
@@ -188,14 +189,17 @@ const PodWatcherService: ServiceSchema = {
       }
       throw new Error(`No webhook channel for ${topic}`);
     },
+    // The Pod provider returns the existing channel if there is one
     async subscribe(webId: string, box: Box) {
+      const id = await this.getListenerId(webId, box);
+      // Kept before the channel is created, as the webhook may be called right away
+      const listener: Listener = { ...this.listeners.get(id), id, webId, box };
+      this.listeners.set(id, listener);
+
       const actor: any = await this.broker.call('agent.getActor', { webId });
       if (!actor[box]) throw new Error(`${webId} has no ${box}`);
-      const subscriptionUri = await this.findWebhookSubscription(actor[box]);
-
-      const listener: Listener = { id: randomUUID(), webId, box, topic: actor[box] };
-      // Saved before the channel is created, as the webhook may be called right away
-      await this.store.set(listener.id, listener);
+      listener.topic = actor[box];
+      const subscriptionUri = await this.findWebhookSubscription(listener.topic);
 
       const res: any = await this.broker.call('agent.fetch', {
         url: subscriptionUri,
@@ -205,23 +209,22 @@ const PodWatcherService: ServiceSchema = {
           '@context': NOTIFY_CONTEXT,
           '@type': 'notify:WebhookChannel2023',
           'notify:topic': listener.topic,
-          'notify:sendTo': new URL(`.webhooks/${listener.id}`, this.broker.metadata.publicUrl).href
+          'notify:sendTo': new URL(`.webhooks/${id}`, this.broker.metadata.publicUrl).href
         }
       });
       if (!res.ok || !getId(res.body)) {
-        await this.store.delete(listener.id);
         throw new Error(`Could not create a channel for ${listener.topic} (${res.status})`);
       }
-      await this.store.set(listener.id, { ...listener, channelUri: getId(res.body) });
-      this.logger.info(`Watching the ${box} of ${webId}`);
+      if (listener.channelUri !== getId(res.body)) this.logger.info(`Watching the ${box} of ${webId}`);
+      listener.channelUri = getId(res.body);
     },
     async unsubscribe(listener: Listener) {
       if (listener.channelUri) await this.broker.call('agent.fetch', { url: listener.channelUri, method: 'DELETE' });
-      await this.store.delete(listener.id);
+      this.listeners.delete(listener.id);
       this.logger.info(`Not watching the ${listener.box} of ${listener.webId} anymore`);
     },
-    async dispatch(jobId: string, listenerId: string, object: any) {
-      const listener: Listener | undefined = await this.store.get(listenerId);
+    async dispatch(listenerId: string, object: any) {
+      const listener: Listener | undefined = this.listeners.get(listenerId);
       if (!listener) return;
 
       // Read on behalf of the owner of the box, through their proxy if the activity is on another server
@@ -237,23 +240,22 @@ const PodWatcherService: ServiceSchema = {
       if (!activity)
         throw new Error(`Could not fetch the activity ${object} of the ${listener.box} of ${listener.webId}`);
 
-      for (const [index, handler] of (this.handlers as Handler[]).entries()) {
+      // All handlers are matched before any is called, so that a retry doesn't call a handler twice
+      const jobs: HandlerJob[] = [];
+      for (const handler of this.handlers as Handler[]) {
         if (!handler.boxTypes.includes(listener.box)) continue;
         const { match, dereferencedActivity } = await matchActivity(handler.matcher, activity, fetcher);
         if (match) {
-          await this.handlersQueue.add(
-            handler.key,
-            {
-              actionName: handler.actionName,
-              key: handler.key,
-              boxType: listener.box,
-              dereferencedActivity,
-              webId: listener.webId
-            },
-            { jobId: `${jobId}-${index}` }
-          );
+          jobs.push({
+            actionName: handler.actionName,
+            key: handler.key,
+            boxType: listener.box,
+            dereferencedActivity,
+            webId: listener.webId
+          });
         }
       }
+      for (const job of jobs) this.handlersQueue.add(job);
     }
   },
   actions: {
@@ -265,15 +267,15 @@ const PodWatcherService: ServiceSchema = {
     // Returns false if the webhook is unknown, so that the Pod provider deletes the channel
     async processWebhook(ctx) {
       const { id, notification } = ctx.params;
-      const listener: Listener | undefined = await this.store.get(id);
-      if (!listener) return false;
+      await this.ready;
+      if (!this.listeners.has(id)) return false;
       if (arrayOf(notification?.type ?? notification?.['@type']).includes('Add') && notification.object) {
-        await this.activitiesQueue.add('Add', { listenerId: id, object: notification.object });
+        this.activitiesQueue.add({ listenerId: id, object: notification.object });
       }
       return true;
     },
     listListeners() {
-      return this.store.list();
+      return [...this.listeners.values()];
     },
     // To check right away, for example after a channel was lost
     async check(ctx) {

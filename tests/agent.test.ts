@@ -2,7 +2,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import urlJoin from 'url-join';
-import Redis from 'ioredis';
 import { connectPodProvider, clearAllData } from './initialize.ts';
 import {
   startAgent,
@@ -17,7 +16,6 @@ jest.setTimeout(120000);
 const AGENT_PORT = 3005;
 const AGENT_URL = `http://localhost:${AGENT_PORT}/`;
 const CLIENT_ID = urlJoin(AGENT_URL, 'app.json');
-const AGENT_REDIS_URL = 'redis://localhost:6379/14';
 
 const EVENT_SHAPE_TREE = urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event');
 const ATTENDEES = 'http://activitypods.org/ns/core#attendees';
@@ -70,39 +68,14 @@ describe('Agent', () => {
   const postAsAlice = (activity: any) =>
     call(alice, 'activitypub.outbox.post', { collectionUri: alice.outbox, ...activity });
 
-  beforeAll(async () => {
-    await clearAllData();
-    podProvider = await connectPodProvider();
-
-    const actors = [];
-    for (let i = 1; i <= 2; i++) {
-      const actorData = require(`./data/actor${i}.json`);
-      const { webId } = await podProvider.call('auth.signup', actorData);
-      actors.push(
-        await podProvider.call(
-          'activitypub.actor.awaitCreateComplete',
-          { actorUri: webId },
-          { meta: { dataset: actorData.username } }
-        )
-      );
-    }
-    [alice, bob] = actors;
-
-    const redis = new Redis(AGENT_REDIS_URL);
-    await redis.flushdb();
-    redis.disconnect();
-
-    dataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'agent-'));
-    const manifestPath = path.join(dataDir, 'app-manifest.json');
-    await fs.promises.writeFile(manifestPath, JSON.stringify(manifest));
-
+  // The services of the app are created again on restart
+  const startTestAgent = async () => {
     agent = await startAgent({
       dataDir,
-      manifestPath,
+      manifestPath: path.join(dataDir, 'app-manifest.json'),
       frontendDir: dataDir,
       publicUrl: AGENT_URL,
       port: AGENT_PORT,
-      redisUrl: AGENT_REDIS_URL,
       production: true,
       brokerOptions: { logger: false }
     });
@@ -146,11 +119,39 @@ describe('Agent', () => {
       }
     });
     await agent.broker.waitForServices(['notes', 'reminders', 'events', 'event-updates']);
+  };
+
+  const stopAgent = async () => {
+    await new Promise(resolve => agent.server.close(resolve));
+    await agent.broker.stop();
+  };
+
+  beforeAll(async () => {
+    await clearAllData();
+    podProvider = await connectPodProvider();
+
+    const actors = [];
+    for (let i = 1; i <= 2; i++) {
+      const actorData = require(`./data/actor${i}.json`);
+      const { webId } = await podProvider.call('auth.signup', actorData);
+      actors.push(
+        await podProvider.call(
+          'activitypub.actor.awaitCreateComplete',
+          { actorUri: webId },
+          { meta: { dataset: actorData.username } }
+        )
+      );
+    }
+    [alice, bob] = actors;
+
+    dataDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'agent-'));
+    await fs.promises.writeFile(path.join(dataDir, 'app-manifest.json'), JSON.stringify(manifest));
+
+    await startTestAgent();
   }, 120000);
 
   afterAll(async () => {
-    await new Promise(resolve => agent.server.close(resolve));
-    await agent.broker.stop();
+    await stopAgent();
     await podProvider.stop();
     await fs.promises.rm(dataDir, { recursive: true, force: true });
   });
@@ -219,6 +220,30 @@ describe('Agent', () => {
     await sendNote('Hello again');
     await tryUntilTimeout(() => {
       expect(received).toHaveLength(2);
+    }, 30000);
+  });
+
+  test('After a restart, the same webhooks are used', async () => {
+    const listeners = await agent.broker.call('pod-watcher.listListeners');
+    const registrations = JSON.parse(await fs.promises.readFile(path.join(dataDir, 'registrations.json'), 'utf8'));
+    expect(registrations[alice.id]).toMatchObject({ webId: alice.id });
+
+    await stopAgent();
+    await startTestAgent();
+
+    const inboxListener: any = await waitForListener('inbox');
+    const outboxListener: any = await waitForListener('outbox');
+    expect([inboxListener, outboxListener].map(({ id, channelUri }) => ({ id, channelUri }))).toEqual(
+      ['inbox', 'outbox'].map(box => {
+        const { id, channelUri } = listeners.find((l: any) => l.box === box);
+        return { id, channelUri };
+      })
+    );
+    expect(await getChannels()).toHaveLength(2);
+
+    await sendNote('Hello after restart');
+    await tryUntilTimeout(() => {
+      expect(received).toHaveLength(3);
     }, 30000);
   });
 

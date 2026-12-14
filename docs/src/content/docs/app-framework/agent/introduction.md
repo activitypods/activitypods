@@ -8,10 +8,10 @@ Many apps only need a [frontend](/app-framework/frontend/introduction/). A backe
 
 The [`@activitypods/agent`](/reference/agent/agent/) package provides this backend. It stores no data of its own: it acts on the Pods of its users with a key published in the client ID document of the app. It also serves the frontend, so that both share the same origin.
 
-It requires Node.js 22 or later, and uses the [Moleculer](https://moleculer.services) framework. It has no other dependency: its data is kept in JSON files.
+It requires Node.js 22 or later, and uses the [Moleculer](https://moleculer.services) framework, which the app installs too, as its services are Moleculer services. It has no other dependency: its data is kept in JSON files.
 
 ```bash
-yarn add @activitypods/agent
+yarn add @activitypods/agent moleculer
 ```
 
 ```ts

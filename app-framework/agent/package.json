@@ -38,14 +38,17 @@
     "handlebars": "^4.7.7",
     "http-proxy-middleware": "^3.0.5",
     "jsonld": "^8.0.0",
-    "moleculer": "^0.14.35",
     "moleculer-web": "^0.10.7"
+  },
+  "peerDependencies": {
+    "moleculer": "^0.14.35"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
     "@types/jsonld": "^1.5.14",
     "@types/node": "^24.6.2",
     "@types/rdfjs__data-model": "^2.0.9",
+    "moleculer": "^0.14.35",
     "typescript": "^5.8.3",
     "yalc": "^1.0.0-pre.53"
   },

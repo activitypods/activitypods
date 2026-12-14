@@ -6,7 +6,7 @@ sidebar:
 
 ## Solid-OIDC
 
-Each Pod provider is an OIDC provider, and users log in to applications with their Pod account through [Solid-OIDC](https://solidproject.org/TR/oidc). Applications are identified by their Client ID document (see [Application registration](/app-framework/backend/application-registration/)). This is detailed in [#121](https://github.com/assemblee-virtuelle/activitypods/issues/121).
+Each Pod provider is an OIDC provider, and users log in to applications with their Pod account through [Solid-OIDC](https://solidproject.org/TR/oidc). Applications are identified by their Client ID document (see the [app manifest](/reference/frontend/app-manifest/)). This is detailed in [#121](https://github.com/assemblee-virtuelle/activitypods/issues/121).
 
 We do not support DPoP yet: the access token is passed as a bearer token, so it is not accepted by other Solid servers. To request resources on other servers, the frontend should use the [proxy endpoint](#proxy-endpoint) of the user.
 

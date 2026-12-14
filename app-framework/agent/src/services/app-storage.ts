@@ -1,7 +1,7 @@
 import { watch } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { Errors, type ServiceSchema } from 'moleculer';
+import { Errors, type Context, type ServiceSchema } from 'moleculer';
 import PodFetcherMixin, { arrayOf } from '../mixins/pod-fetcher.ts';
 import { cleanText, type AppSettings } from './app-settings.ts';
 
@@ -41,7 +41,7 @@ const AppStorageService: ServiceSchema = {
     // Key of the access needs of the storage, in the manifest
     storageKey: null
   },
-  dependencies: ['api', 'app-settings'],
+  dependencies: ['api', 'app-settings', 'registrations'],
   async started() {
     const dataDir = this.settings.dataDir ?? this.broker.metadata.dataDir;
     if (!this.settings.storageKey) throw new Error('The storageKey setting of the app-storage service is required');
@@ -77,6 +77,17 @@ const AppStorageService: ServiceSchema = {
   },
   stopped() {
     this.watcher?.close();
+  },
+  events: {
+    // The storage may have registered the app before the agent had an inbox
+    async 'agent.listening'(ctx: Context) {
+      if (!this.config) return;
+      try {
+        await ctx.call('registrations.check', { webId: this.config.storageWebId });
+      } catch (e) {
+        this.logger.warn(`Could not check the registration of ${this.config.storageWebId}`, e);
+      }
+    }
   },
   methods: {
     // Called before the configuration is written: an error cancels it
@@ -224,6 +235,7 @@ const AppStorageService: ServiceSchema = {
       if (this.pending) await rm(this.pendingPath, { force: true });
       this.pending = null;
       this.logger.info(`Application configured with storage ${storageWebId}`);
+      await ctx.call('registrations.check', { webId: storageWebId });
 
       return this.actions.status();
     }

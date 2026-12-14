@@ -6,6 +6,15 @@ import { CLIENT_DOCUMENT } from '@activitypods/app-manifest';
 import AgentService from './services/agent.ts';
 import ClientDocumentsService from './services/client-documents.ts';
 import ApiService from './services/api.ts';
+import PodResourcesService from './services/pod-resources.ts';
+import PodContainersService from './services/pod-containers.ts';
+import PodCollectionsService from './services/pod-collections.ts';
+import PodOutboxService from './services/pod-outbox.ts';
+import PodNotificationsService from './services/pod-notifications.ts';
+import RegistrationsService from './services/registrations.ts';
+import PodWatcherService from './services/pod-watcher.ts';
+import TimerService from './services/timer.ts';
+import { verifySignature } from './signature.ts';
 
 export interface AgentOptions {
   // Where the agent key and the configuration are kept
@@ -20,6 +29,8 @@ export interface AgentOptions {
   // Vite dev server, reached through the backend in development
   viteUrl?: string;
   production?: boolean;
+  // Keeps the registrations, the watched boxes and the queues. Required.
+  redisUrl?: string;
   brokerOptions?: BrokerOptions;
 }
 
@@ -32,20 +43,34 @@ export const startAgent = async ({
   port = Number(process.env.PORT || 4000),
   viteUrl = `http://127.0.0.1:${process.env.VITE_PORT || 5173}`,
   production = process.env.NODE_ENV === 'production',
+  redisUrl = process.env.REDIS_URL,
   brokerOptions
 }: AgentOptions) => {
+  if (!redisUrl) throw new Error('The agent needs a Redis server: set REDIS_URL (for example redis://localhost:6379)');
   publicUrl = publicUrl.replace(/\/?$/, '/');
   const clientId = new URL(CLIENT_DOCUMENT, publicUrl).href;
 
   const broker = new ServiceBroker({
     logger: { type: 'Console', options: { formatter: 'short' } },
     ...brokerOptions,
-    metadata: { dataDir, publicUrl, clientId, ...brokerOptions?.metadata }
+    metadata: { dataDir, publicUrl, clientId, redisUrl, ...brokerOptions?.metadata }
   });
 
   broker.createService({ name: 'agent', mixins: [AgentService], settings: { dataDir, clientId } });
-  broker.createService({ name: 'client-documents', mixins: [ClientDocumentsService], settings: { manifestPath, publicUrl } });
+  broker.createService({
+    name: 'client-documents',
+    mixins: [ClientDocumentsService],
+    settings: { manifestPath, publicUrl }
+  });
   const api = broker.createService(ApiService);
+  broker.createService(PodResourcesService);
+  broker.createService(PodContainersService);
+  broker.createService(PodCollectionsService);
+  broker.createService(PodOutboxService);
+  broker.createService(PodNotificationsService);
+  broker.createService(RegistrationsService);
+  broker.createService(PodWatcherService);
+  broker.createService(TimerService);
   if (servicesDir) broker.loadServices(servicesDir, '*.service.{ts,js}');
 
   await broker.start();
@@ -64,11 +89,47 @@ export const startAgent = async ({
     }
   });
 
+  // Pod providers send the activities about the registrations of the app
+  app.post('/inbox', express.raw({ type: () => true, limit: '1mb' }), async (req, res, next) => {
+    let signer: string;
+    try {
+      signer = await verifySignature({
+        method: req.method,
+        path: req.originalUrl,
+        headers: req.headers,
+        body: Buffer.isBuffer(req.body) ? req.body : undefined
+      });
+    } catch (e) {
+      return res.status(401).json({ message: (e as Error).message });
+    }
+    try {
+      const activity = JSON.parse(req.body.toString());
+      await broker.call('registrations.receive', { activity, signer });
+      res.sendStatus(202);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // Solid notifications of the watched inboxes and outboxes
+  app.post('/.webhooks/:id', express.json({ type: () => true }), async (req, res, next) => {
+    try {
+      const known = await broker.call('pod-watcher.processWebhook', { id: req.params.id, notification: req.body });
+      res.sendStatus(known ? 200 : 404);
+    } catch (e) {
+      next(e);
+    }
+  });
+
   app.use(api.express());
   // moleculer-web rewrites req.url before handing over unmatched requests
   app.use((req, res, next) => (req.originalUrl.startsWith('/api/') ? res.sendStatus(404) : next()));
 
-  const server = app.listen(port, () => broker.logger.info(`Listening on ${publicUrl}`));
+  const server = app.listen(port, () => {
+    broker.logger.info(`Listening on ${publicUrl}`);
+    // The Pod providers can now fetch the client ID to check the signature of the agent
+    broker.broadcastLocal('agent.listening');
+  });
 
   if (production) {
     app.use(express.static(frontendDir, { index: false }));

@@ -9,6 +9,9 @@ const SECURITY_CONTEXT = {
   publicKeyPem: 'sec:publicKeyPem'
 };
 
+// The Pod providers read this key without JSON-LD processing
+const INBOX_CONTEXT = { inbox: { '@id': 'http://www.w3.org/ns/ldp#inbox', '@type': '@id' } };
+
 const ClientDocumentsService: ServiceSchema = {
   name: 'client-documents',
   settings: {
@@ -47,7 +50,8 @@ const ClientDocumentsService: ServiceSchema = {
       const clientId = new URL(CLIENT_DOCUMENT, publicUrl).href;
       return {
         ...document,
-        '@context': [...document['@context'], SECURITY_CONTEXT],
+        '@context': [...document['@context'], SECURITY_CONTEXT, INBOX_CONTEXT],
+        inbox: new URL('inbox', publicUrl).href,
         publicKey: {
           id: `${clientId}#main-key`,
           owner: clientId,

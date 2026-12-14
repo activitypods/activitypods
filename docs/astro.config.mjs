@@ -6,14 +6,22 @@ import mermaid from 'astro-mermaid';
 export default defineConfig({
   site: 'https://docs.activitypods.org',
   redirects: {
-    '/reference/pod-activities-watcher-service': '/reference/backend/pod-activities-watcher-service',
-    '/reference/pod-collections-service': '/reference/backend/pod-collections-service',
-    '/reference/pod-notification-service': '/reference/backend/pod-notification-service',
-    '/reference/pod-outbox-service': '/reference/backend/pod-outbox-service',
-    '/reference/pod-permissions-service': '/reference/backend/pod-permissions-service',
-    '/reference/pod-resources-service': '/reference/backend/pod-resources-service',
-    '/reference/pod-wac-groups-service': '/reference/backend/pod-wac-groups-service'
+    '/app-framework/backend/introduction': '/app-framework/agent/introduction',
+    '/app-framework/backend/application-registration': '/app-framework/agent/introduction',
+    '/app-framework/backend/reading-and-writing-resources': '/app-framework/agent/reading-and-writing-resources',
+    '/app-framework/backend/listening-to-inbox-and-outbox': '/app-framework/agent/listening-to-inbox-and-outbox',
+    '/app-framework/backend/posting-as-the-user': '/app-framework/agent/posting-as-the-user',
+    '/app-framework/backend/handling-collections': '/app-framework/agent/reading-and-writing-resources',
+    '/app-framework/backend/handling-permissions': '/app-framework/agent/introduction',
+    '/app-framework/backend/sending-notifications': '/app-framework/agent/sending-notifications',
+    '/reference/backend/agent': '/reference/agent/agent',
+    '/reference/backend/pod-activities-watcher-service': '/reference/agent/pod-watcher-service',
+    '/reference/backend/pod-collections-service': '/reference/agent/pod-collections-service',
+    '/reference/backend/pod-notification-service': '/reference/agent/pod-notifications-service',
+    '/reference/backend/pod-outbox-service': '/reference/agent/pod-outbox-service',
+    '/reference/backend/pod-resources-service': '/reference/agent/pod-resources-service'
   },
+
   integrations: [
     // Must be before Starlight, otherwise mermaid code blocks are handled by Expressive Code
     mermaid(),
@@ -44,16 +52,16 @@ export default defineConfig({
           label: 'App framework',
           items: [
             {
-              label: 'Backend',
-              autogenerate: { directory: 'app-framework/backend' }
-            },
-            {
               label: 'Frontend',
               autogenerate: { directory: 'app-framework/frontend' }
             },
             {
               label: 'Contacts and sharing',
               link: '/app-framework/contacts-and-sharing/'
+            },
+            {
+              label: 'Agent (backend)',
+              autogenerate: { directory: 'app-framework/agent' }
             }
           ]
         },
@@ -65,12 +73,12 @@ export default defineConfig({
           label: 'Reference',
           items: [
             {
-              label: 'Backend',
-              autogenerate: { directory: 'reference/backend' }
-            },
-            {
               label: 'Frontend',
               autogenerate: { directory: 'reference/frontend' }
+            },
+            {
+              label: 'Agent (backend)',
+              autogenerate: { directory: 'reference/agent' }
             }
           ]
         }

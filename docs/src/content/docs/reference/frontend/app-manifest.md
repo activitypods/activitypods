@@ -8,8 +8,8 @@ Declare an app and its access needs in an `app-manifest.json` file, and generate
 
 It requires Node 20 or later. The Vite plugin requires Vite 5 or later.
 
-:::caution[Apps with a backend]
-The manifest is only for apps without a backend for now. An app with a backend must keep declaring its access needs in its [`AppService`](/app-framework/backend/application-registration/).
+:::note[Apps with a backend]
+The [agent](/reference/agent/agent/) reads the same manifest, and serves the client ID document generated from it.
 :::
 
 ## `app-manifest.json`

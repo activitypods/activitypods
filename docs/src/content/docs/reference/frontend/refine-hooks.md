@@ -227,13 +227,13 @@ It invalidates the React Query queries whose key starts with `access`, such as t
 
 ## Collective storage of the app
 
-These hooks work with the [`AppStorageService`](/reference/backend/agent/#appstorageservice) and the [`AppSettingsService`](/reference/backend/agent/#appsettingsservice) of `@activitypods/agent`, for apps dedicated to the storage of a group.
+These hooks work with the [`AppStorageService`](/reference/agent/agent/#appstorageservice) and the [`AppSettingsService`](/reference/agent/agent/#appsettingsservice) of `@activitypods/agent`, for apps dedicated to the storage of a group.
 
 Except `useAppStorageAccess`, they don't need Refine, and can be imported from `@activitypods/refine-hooks/app-storage` to be used outside of it, for example to load the status before the providers are created.
 
 ### `useAppStorageStatus`
 
-Load the [status](/reference/backend/agent/#status) of the app from the backend, to be given to `AppStorageStatusContext`. Use `useAppStorageStatusContext` to read it in the components.
+Load the [status](/reference/agent/agent/#status) of the app from the backend, to be given to `AppStorageStatusContext`. Use `useAppStorageStatusContext` to read it in the components.
 
 ```tsx
 const { status, setStatus, error } = useAppStorageStatus();

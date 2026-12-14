@@ -45,14 +45,18 @@ export default dataProvider({
 
 Each profile includes a `describes` property with the WebID of the contact. Note that the user's own profile is in the same container.
 
-On the backend, you can get the WebIDs of the contacts with the [`PodCollectionsService`](/reference/backend/pod-collections-service/):
+On the backend, you can get the WebIDs of the contacts with the [`pod-collections`](/reference/agent/pod-collections-service/) service:
 
-```js
-const { body: actor } = await ctx.call('pod-resources.get', { resourceUri: actorUri, actorUri });
+```ts
+const actor = await ctx.call('pod-resources.get', {
+  resourceUri: webId,
+  jsonContext: ['https://www.w3.org/ns/activitystreams', { apods: 'http://activitypods.org/ns/core#' }],
+  webId
+});
 
 const contactsUris = await ctx.call('pod-collections.getItems', {
   collectionUri: actor['apods:contacts'],
-  actorUri
+  webId
 });
 ```
 
@@ -219,12 +223,12 @@ For the data of a group store, the share screen shows the roles and the members 
 
 Since shared resources are stored in the recipients' containers, your application can tell them apart from the user's own resources by looking at the `dc:creator` property.
 
-To react when a resource is shared, for example to notify the recipients, use the [`PodActivitiesHandlerMixin`](/app-framework/backend/listening-to-inbox-and-outbox/#services-dedicated-to-handling-activities). This requires the `apods:ReadOutbox` special right.
+To react when a resource is shared, for example to notify the recipients, use the [`PodActivitiesHandlerMixin`](/app-framework/agent/listening-to-inbox-and-outbox/#handling-activities). This requires the `apods:ReadOutbox` special right.
 
-```js
-const { PodActivitiesHandlerMixin } = require('@activitypods/app');
+```ts
+import { PodActivitiesHandlerMixin } from '@activitypods/agent';
 
-module.exports = {
+export default {
   name: 'invitation',
   mixins: [PodActivitiesHandlerMixin],
   activities: {
@@ -254,7 +258,7 @@ module.exports = {
 };
 ```
 
-The notification is sent to the recipients directly, so that they receive it even if they haven't installed the application yet. See [Sending notifications](/app-framework/backend/sending-notifications/).
+The notification is sent to the recipients directly, so that they receive it even if they haven't installed the application yet. See [Sending notifications](/app-framework/agent/sending-notifications/).
 
 ### Limitations
 

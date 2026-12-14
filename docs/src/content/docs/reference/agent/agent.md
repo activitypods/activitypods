@@ -4,9 +4,9 @@ sidebar:
   order: 0
 ---
 
-A lightweight backend for apps which store no data of their own. Unlike the backend services described in this section, it doesn't use SemApps: the app has no Pod, it acts on the Pods of its users with a key published in its client ID document. It also serves the frontend, so that both share the same origin.
+The backend of ActivityPods apps. The app has no Pod: the agent acts on the Pods of its users with a key published in its client ID document. It also serves the frontend, so that both share the same origin. See the [introduction](/app-framework/agent/introduction/) for an overview.
 
-It requires Node.js 22 or later, and uses the [Moleculer](https://moleculer.services) framework.
+It requires Node.js 22 or later and a [Redis](https://redis.io) server, and uses the [Moleculer](https://moleculer.services) framework.
 
 ## `startAgent`
 
@@ -20,7 +20,8 @@ await startAgent({
   dataDir: path.resolve('data'),
   manifestPath: path.resolve('frontend/app-manifest.json'),
   frontendDir: path.resolve('frontend/dist'),
-  servicesDir: path.resolve('backend/services')
+  servicesDir: path.resolve('backend/services'),
+  redisUrl: process.env.REDIS_URL
 });
 ```
 
@@ -36,6 +37,7 @@ await startAgent({
 | `port`          | `Number`  | `PORT` or `4000`                        | Port of the Express server                                                                                |
 | `viteUrl`       | `String`  | `http://127.0.0.1:<VITE_PORT or 5173>`  | Vite dev server, reached through the backend in development                                               |
 | `production`    | `Boolean` | `NODE_ENV === 'production'`             | In production, the files of `frontendDir` are served. Otherwise, the requests are proxied to Vite         |
+| `redisUrl`      | `String`  | `REDIS_URL` (**required**)              | Redis server, which keeps the [registrations](#redis), the webhooks and the job queues                    |
 | `brokerOptions` | `Object`  |                                         | [Options](https://moleculer.services/docs/0.14/configuration.html#Broker-options) of the Moleculer broker |
 
 ### Return value
@@ -48,11 +50,13 @@ await startAgent({
 
 ### Routes
 
-| Route                                  | Description                                                                                    |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `GET /app.json`, `GET /access-needs/*` | The [client ID document](#client-documents) and the access needs, served with CORS headers     |
-| `/api/*`                               | The routes added by the services with [`api.addRoute`](#api)                                   |
-| Any other route                        | The frontend: the files of `frontendDir` with `index.html` as fallback, or the Vite dev server |
+| Route                                  | Description                                                                                        |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `GET /app.json`, `GET /access-needs/*` | The [client ID document](#client-documents) and the access needs, served with CORS headers         |
+| `POST /inbox`                          | Activities about the registrations of the app, sent by the Pod providers. The signature is checked |
+| `POST /.webhooks/:id`                  | Notifications of the [watched](/reference/agent/pod-watcher-service/) inboxes and outboxes         |
+| `/api/*`                               | The routes added by the services with [`api.addRoute`](#api)                                       |
+| Any other route                        | The frontend: the files of `frontendDir` with `index.html` as fallback, or the Vite dev server     |
 
 Errors are returned as `{ message, type }`, with the code of the Moleculer error. Unexpected errors are logged and returned as a 500 `Internal error`.
 
@@ -71,9 +75,28 @@ Back up the `dataDir`. Without `app-storage.json`, the app must be configured ag
 
 The JSON files can be edited by hand: they are reloaded without restarting. Deleting `app-storage.json` brings the app back to its configuration page.
 
+### Redis
+
+Redis keeps the [registrations](/reference/agent/registrations-service/), the [watched boxes](/reference/agent/pod-watcher-service/) and the job queues (activities, notifications and [timers](/reference/agent/timer-service/)). The keys start with `agent-` followed by a hash of the client ID, so several apps can share a Redis server.
+
+:::caution
+Use a persistent Redis server (`--appendonly yes`). If the registrations are lost, they are found again on the Pods only for the collective storage of an [`AppStorageService`](#appstorageservice).
+:::
+
 ## Base services
 
-These services are always created by `startAgent`.
+These services are always created by `startAgent`. Besides those described below:
+
+| Service                                                            | Description                                                     |
+| ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| [`pod-resources`](/reference/agent/pod-resources-service/)         | Read and write LDP resources                                    |
+| [`pod-containers`](/reference/agent/pod-containers-service/)       | Find the containers of a storage                                |
+| [`pod-collections`](/reference/agent/pod-collections-service/)     | Create and change ActivityStreams collections                   |
+| [`pod-outbox`](/reference/agent/pod-outbox-service/)               | Post activities on behalf of the users                          |
+| [`pod-notifications`](/reference/agent/pod-notifications-service/) | Send notifications to the users                                 |
+| [`registrations`](/reference/agent/registrations-service/)         | The users and groups who registered the app                     |
+| [`pod-watcher`](/reference/agent/pod-watcher-service/)             | Watch the inboxes and outboxes, and pass activities to handlers |
+| [`timer`](/reference/agent/timer-service/)                         | Call actions at a given time                                    |
 
 ### `agent`
 
@@ -83,13 +106,13 @@ Sign the requests of the app with its key, using [HTTP signatures](/architecture
 
 Fetch a URL with the signature of the agent.
 
-| Parameter    | Type               | Description                                                                             |
-| ------------ | ------------------ | --------------------------------------------------------------------------------------- |
-| `url`        | `String`           | URL to fetch                                                                            |
-| `method`     | `String`           | HTTP method. `GET` by default                                                           |
-| `headers`    | `Object`           | Headers of the request                                                                  |
-| `body`       | `String \| Object` | Body of the request. Objects are serialized in JSON                                     |
-| `onBehalfOf` | `String`           | WebID of the user on behalf of whom the app acts. The user must have registered the app |
+| Parameter | Type               | Description                                                                             |
+| --------- | ------------------ | --------------------------------------------------------------------------------------- |
+| `url`     | `String`           | URL to fetch                                                                            |
+| `method`  | `String`           | HTTP method. `GET` by default                                                           |
+| `headers` | `Object`           | Headers of the request                                                                  |
+| `body`    | `String \| Object` | Body of the request. Objects are serialized in JSON                                     |
+| `webId`   | `String`           | WebID of the user on behalf of whom the app acts. The user must have registered the app |
 
 It returns `{ ok, status, headers, body }`. The body is parsed if it is JSON.
 
@@ -97,9 +120,17 @@ It returns `{ ok, status, headers, body }`. The body is parsed if it is JSON.
 const { ok, body } = await ctx.call('agent.fetch', {
   url: resourceUri,
   headers: { Accept: 'application/ld+json' },
-  onBehalfOf: webId
+  webId
 });
 ```
+
+#### `getActor`
+
+Return `{ storageUri, proxyUrl, inbox, outbox, locale }` for a WebID, kept in cache for 10 minutes.
+
+| Parameter | Type     | Description              |
+| --------- | -------- | ------------------------ |
+| `webId`   | `String` | WebID of a user or group |
 
 #### `getClientId`
 
@@ -269,14 +300,15 @@ The public data is checked with anonymous requests on the containers of the stor
 
 ## `PodFetcherMixin`
 
-Methods to read the Pods with the signature of the agent, used by `AppStorageService`.
+Methods to read the Pods with the signature of the agent, used by `AppStorageService`, `pod-containers` and `registrations`.
 
-| Method                                             | Description                                                                                         |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `fetchGroup(storageWebId)`                         | Fetch the WebID of a group. Throw an error if it is not a group                                     |
-| `getJson(ctx, url)`                                | Fetch a JSON-LD resource with the signature of the agent                                            |
-| `findRegistrationUri(ctx, storage)`                | URI of the registration of the app on the storage, given by its authorization agent, or `undefined` |
-| `getContainerUri(ctx, storageWebId, shapeTreeUri)` | URI of the container of this shape tree, given by the access grants of the app                      |
+| Method                                         | Description                                                                                         |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `fetchStorage(webId)`                          | Fetch the WebID of a user or group, without signature                                               |
+| `fetchGroup(groupWebId)`                       | Fetch the WebID of a group. Throw an error if it is not a group                                     |
+| `getJson(ctx, url)`                            | Fetch a JSON-LD resource with the signature of the agent                                            |
+| `findRegistrationUri(ctx, storage)`            | URI of the registration of the app on the storage, given by its authorization agent, or `undefined` |
+| `getContainerUri(ctx, podWebId, shapeTreeUri)` | URI of the container of this shape tree, given by the access grants of the app                      |
 
 The `arrayOf` function is also exported.
 
@@ -291,3 +323,15 @@ const res = await signedFetch(url, { method: 'GET', onBehalfOf: webId }, { keyId
 ```
 
 The `Host`, `Date`, `Digest` (if there is a body) and `On-Behalf-Of` headers are signed. It returns a `Response`.
+
+## `verifySignature`
+
+Check the HTTP signature of a request received by the app, as done for its inbox. It returns the URI of the signer, or throws an error.
+
+```ts
+import { verifySignature } from '@activitypods/agent';
+
+const actorUri = await verifySignature({ method: req.method, path: req.originalUrl, headers: req.headers, body });
+```
+
+The `(request-target)`, `Host`, `Date` and `Digest` (if there is a body) headers must be signed. The date must be within one hour.

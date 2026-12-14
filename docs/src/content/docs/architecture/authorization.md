@@ -12,7 +12,7 @@ The permissions given to applications and to other users through [SAI](/architec
 
 ### WAC groups
 
-Besides the groups created by applications (see [Handling permissions](/app-framework/backend/handling-permissions/)), the Pod provider creates the following groups:
+Besides the groups created by applications, the Pod provider creates the following groups:
 
 | Group                                | Members                                       | Permissions                                      |
 | ------------------------------------ | --------------------------------------------- | ------------------------------------------------ |

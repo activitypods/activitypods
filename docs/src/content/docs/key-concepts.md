@@ -47,9 +47,9 @@ The Pod provider is also the OIDC provider of its users: they log in to applicat
 An application is made of a frontend and, optionally, a backend.
 
 - The **frontend** is where users interact with their data. It talks directly to their Pod, with the access token obtained at login. See the [frontend introduction](/app-framework/frontend/introduction/).
-- The **backend** is an ActivityPub actor of type `Application`, with its own WebID. It is needed to react to activities, to send notifications or to read and write data when the user is not connected. See the [backend introduction](/app-framework/backend/introduction/).
+- The **backend**, called the agent, has no Pod: it acts on the Pods of the users with a key published in the description of the application. It is needed to react to activities, to send notifications or to read and write data when the user is not connected. See the [agent introduction](/app-framework/agent/introduction/).
 
-Every application is described by a public JSON-LD document: its name, its OIDC settings and its access needs. When there is a backend, this document is the backend's actor. Otherwise, it can be a static file served with the frontend.
+Every application is described by a public JSON-LD document, its client ID: its name, its OIDC settings and its access needs. It is generated from the [app manifest](/reference/frontend/app-manifest/), as a static file served with the frontend or by the agent.
 
 Since the data is not stored in the application, users can change applications without losing anything, and several applications can work on the same data.
 
@@ -89,10 +89,9 @@ Special rights are specific to ActivityPods. They allow applications to:
 
 - read and watch the user's inbox and outbox (`apods:ReadInbox`, `apods:ReadOutbox`);
 - post activities in the name of the user (`apods:PostOutbox`);
-- send notifications to the user (`apods:SendNotification`);
 - create WAC groups and collections, or update the user's WebID.
 
-See [Application registration](/app-framework/backend/application-registration/) for the full list.
+See the [agent introduction](/app-framework/agent/introduction/#access-needs) for the rights used by the agent.
 
 ## Activities
 
@@ -100,9 +99,9 @@ Communication between Pods, and between Pods and applications, goes through Acti
 
 With the right permissions, an application backend can:
 
-- [listen to the user's inbox and outbox](/app-framework/backend/listening-to-inbox-and-outbox/) to trigger side effects;
-- [post activities as the user](/app-framework/backend/posting-as-the-user/);
-- [send notifications](/app-framework/backend/sending-notifications/), which are delivered by email.
+- [listen to the user's inbox and outbox](/app-framework/agent/listening-to-inbox-and-outbox/) to trigger side effects;
+- [post activities as the user](/app-framework/agent/posting-as-the-user/);
+- [send notifications](/app-framework/agent/sending-notifications/), which are delivered by email.
 
 ## Contacts
 

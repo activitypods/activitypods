@@ -82,7 +82,7 @@ The other props are passed to the Ant Design `Button`. On small screens, only th
 
 ## Collective storage of the app
 
-These components work with the [`AppStorageService`](/reference/backend/agent/#appstorageservice) and the [`AppSettingsService`](/reference/backend/agent/#appsettingsservice) of `@activitypods/agent`, using the [hooks](/reference/frontend/refine-hooks/#collective-storage-of-the-app) of `@activitypods/refine-hooks`.
+These components work with the [`AppStorageService`](/reference/agent/agent/#appstorageservice) and the [`AppSettingsService`](/reference/agent/agent/#appsettingsservice) of `@activitypods/agent`, using the [hooks](/reference/frontend/refine-hooks/#collective-storage-of-the-app) of `@activitypods/refine-hooks`.
 
 ### `AppStorageConfigurePage`
 

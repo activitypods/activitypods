@@ -32,14 +32,22 @@
   },
   "dependencies": {
     "@activitypods/app-manifest": "2.4.0-next.2",
+    "@rdfjs/data-model": "^2.1.1",
+    "@rdfjs/types": "^2.0.1",
+    "bullmq": "^5.81.0",
     "express": "^5.1.0",
+    "handlebars": "^4.7.7",
     "http-proxy-middleware": "^3.0.5",
+    "ioredis": "^5.11.1",
+    "jsonld": "^8.0.0",
     "moleculer": "^0.14.35",
     "moleculer-web": "^0.10.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",
+    "@types/jsonld": "^1.5.14",
     "@types/node": "^24.6.2",
+    "@types/rdfjs__data-model": "^2.0.9",
     "typescript": "^5.8.3",
     "yalc": "^1.0.0-pre.53"
   },

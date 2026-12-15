@@ -13,8 +13,11 @@ const PodCollectionsService: ServiceSchema = {
   dependencies: ['pod-resources', 'pod-containers'],
   methods: {
     async getAttachedCollection(ctx, resourceUri: string, attachPredicate: string, webId?: string) {
-      const resource = await expandJson(await ctx.call('pod-resources.get', { resourceUri, webId }));
-      return getId(resource?.[attachPredicate]?.[0]) ?? null;
+      return this.getAttachedFromResource(await ctx.call('pod-resources.get', { resourceUri, webId }), attachPredicate);
+    },
+    async getAttachedFromResource(resource: Record<string, any>, attachPredicate: string) {
+      const expanded = await expandJson(resource);
+      return getId(expanded?.[attachPredicate]?.[0]) ?? null;
     }
   },
   actions: {
@@ -29,6 +32,14 @@ const PodCollectionsService: ServiceSchema = {
     async getAttached(ctx) {
       const { resourceUri, attachPredicate, jsonContext = DEFAULT_CONTEXT, webId } = ctx.params;
       return this.getAttachedCollection(ctx, resourceUri, await expandPredicate(attachPredicate, jsonContext), webId);
+    },
+    // Same as getAttached, from a resource already fetched
+    async getAttachedFromResource(ctx) {
+      const { resource, attachPredicate, jsonContext = DEFAULT_CONTEXT } = ctx.params;
+      return this.getAttachedFromResource(
+        resource['@context'] ? resource : { '@context': jsonContext, ...resource },
+        await expandPredicate(attachPredicate, jsonContext)
+      );
     },
     // The collection is created in containerUri or, by default, in the container of collections of the type index
     async createAndAttach(ctx) {

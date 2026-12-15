@@ -71,12 +71,13 @@ const AgentService: ServiceSchema = {
     getActor(ctx) {
       return this.readActor(ctx.params.webId);
     },
-    // With a webId, the request is made on behalf of this user, and the resources out of their storage are fetched through their proxy
+    // With a webId, the request is made on behalf of this user, and the resources out of their storage are fetched through their proxy,
+    // unless proxy is false (ACLs and WAC groups of their Pod provider, for which the rights of the app must be checked)
     async fetch(ctx) {
-      const { url, method = 'GET', headers = {}, body, webId } = ctx.params;
+      const { url, method = 'GET', headers = {}, body, webId, proxy = true } = ctx.params;
       const serializedBody = body && typeof body !== 'string' ? JSON.stringify(body) : body;
 
-      if (webId) {
+      if (webId && proxy) {
         const { storageUri, proxyUrl } = await this.readActor(webId);
         // The proxy refuses the resources under the WebID, as the Pod provider does
         if (!this.isUnder(url, webId) && !(storageUri && this.isUnder(url, storageUri))) {

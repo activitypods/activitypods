@@ -51,6 +51,16 @@ Delete the collection attached to a resource, and detach it.
 
 Return the URI of the collection attached to a resource, or `null`. Same parameters as `deleteAndDetach`.
 
+### `getAttachedFromResource`
+
+Same as `getAttached`, from a resource already fetched.
+
+| Parameter         | Type            | Description                                                  |
+| ----------------- | --------------- | ------------------------------------------------------------ |
+| `resource`        | `Object`        | The resource, in JSON-LD                                     |
+| `attachPredicate` | `String`        | Predicate used to attach the collection                      |
+| `jsonContext`     | `String\|Array` | Context of the resource if it has none, and of the predicate |
+
 ### `getItems`
 
 Return the URIs of the items of a collection.

@@ -92,6 +92,8 @@ These services are always created by `startAgent`. Besides those described below
 | [`pod-collections`](/reference/agent/pod-collections-service/)     | Create and change ActivityStreams collections                   |
 | [`pod-outbox`](/reference/agent/pod-outbox-service/)               | Post activities on behalf of the users                          |
 | [`pod-notifications`](/reference/agent/pod-notifications-service/) | Send notifications to the users                                 |
+| [`pod-permissions`](/reference/agent/pod-permissions-service/)     | Change the WAC permissions of resources                         |
+| [`pod-wac-groups`](/reference/agent/pod-wac-groups-service/)       | Create and change WAC groups                                    |
 | [`registrations`](/reference/agent/registrations-service/)         | The users and groups who registered the app                     |
 | [`pod-watcher`](/reference/agent/pod-watcher-service/)             | Watch the inboxes and outboxes, and pass activities to handlers |
 | [`timer`](/reference/agent/timer-service/)                         | Call actions at a given time                                    |
@@ -105,13 +107,14 @@ Sign the requests of the app with its key, using [HTTP signatures](/architecture
 
 Fetch a URL with the signature of the agent.
 
-| Parameter | Type               | Description                                                                             |
-| --------- | ------------------ | --------------------------------------------------------------------------------------- |
-| `url`     | `String`           | URL to fetch                                                                            |
-| `method`  | `String`           | HTTP method. `GET` by default                                                           |
-| `headers` | `Object`           | Headers of the request                                                                  |
-| `body`    | `String \| Object` | Body of the request. Objects are serialized in JSON                                     |
-| `webId`   | `String`           | WebID of the user on behalf of whom the app acts. The user must have registered the app |
+| Parameter | Type               | Description                                                                                                                                                                                                                                                          |
+| --------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `url`     | `String`           | URL to fetch                                                                                                                                                                                                                                                         |
+| `method`  | `String`           | HTTP method. `GET` by default                                                                                                                                                                                                                                        |
+| `headers` | `Object`           | Headers of the request                                                                                                                                                                                                                                               |
+| `body`    | `String \| Object` | Body of the request. Objects are serialized in JSON                                                                                                                                                                                                                  |
+| `webId`   | `String`           | WebID of the user on behalf of whom the app acts. The user must have registered the app                                                                                                                                                                              |
+| `proxy`   | `Boolean`          | With a `webId`, the resources out of the WebID and the storage of the user are fetched through their proxy. `false` to fetch them directly, for example the ACLs and WAC groups of their Pod provider, on which the rights of the app are checked. `true` by default |
 
 It returns `{ ok, status, headers, body }`. The body is parsed if it is JSON.
 

@@ -12,14 +12,16 @@ export default defineConfig({
     '/app-framework/backend/listening-to-inbox-and-outbox': '/app-framework/agent/listening-to-inbox-and-outbox',
     '/app-framework/backend/posting-as-the-user': '/app-framework/agent/posting-as-the-user',
     '/app-framework/backend/handling-collections': '/app-framework/agent/reading-and-writing-resources',
-    '/app-framework/backend/handling-permissions': '/app-framework/agent/introduction',
+    '/app-framework/backend/handling-permissions': '/reference/agent/pod-permissions-service',
     '/app-framework/backend/sending-notifications': '/app-framework/agent/sending-notifications',
     '/reference/backend/agent': '/reference/agent/agent',
     '/reference/backend/pod-activities-watcher-service': '/reference/agent/pod-watcher-service',
     '/reference/backend/pod-collections-service': '/reference/agent/pod-collections-service',
     '/reference/backend/pod-notification-service': '/reference/agent/pod-notifications-service',
     '/reference/backend/pod-outbox-service': '/reference/agent/pod-outbox-service',
-    '/reference/backend/pod-resources-service': '/reference/agent/pod-resources-service'
+    '/reference/backend/pod-resources-service': '/reference/agent/pod-resources-service',
+    '/reference/backend/pod-permissions-service': '/reference/agent/pod-permissions-service',
+    '/reference/backend/pod-wac-groups-service': '/reference/agent/pod-wac-groups-service'
   },
 
   integrations: [

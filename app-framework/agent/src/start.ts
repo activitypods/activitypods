@@ -11,6 +11,8 @@ import PodContainersService from './services/pod-containers.ts';
 import PodCollectionsService from './services/pod-collections.ts';
 import PodOutboxService from './services/pod-outbox.ts';
 import PodNotificationsService from './services/pod-notifications.ts';
+import PodPermissionsService from './services/pod-permissions.ts';
+import PodWacGroupsService from './services/pod-wac-groups.ts';
 import RegistrationsService from './services/registrations.ts';
 import PodWatcherService from './services/pod-watcher.ts';
 import TimerService from './services/timer.ts';
@@ -65,6 +67,8 @@ export const startAgent = async ({
   broker.createService(PodCollectionsService);
   broker.createService(PodOutboxService);
   broker.createService(PodNotificationsService);
+  broker.createService(PodPermissionsService);
+  broker.createService(PodWacGroupsService);
   broker.createService(RegistrationsService);
   broker.createService(PodWatcherService);
   broker.createService(TimerService);

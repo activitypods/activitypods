@@ -38,20 +38,22 @@ Attach a collection to every resource of a shape tree, when it is created. It in
 
 ### Settings
 
-| Setting             | Type     | Description                                                                                |
-| ------------------- | -------- | ------------------------------------------------------------------------------------------ |
-| `attachPredicate`   | `String` | Predicate used to attach the collection                                                    |
-| `collectionOptions` | `Object` | [Options](/reference/agent/pod-collections-service/#collection-options) of the collections |
+| Setting             | Type      | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attachPredicate`   | `String`  | Predicate used to attach the collection                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `collectionOptions` | `Object`  | [Options](/reference/agent/pod-collections-service/#collection-options) of the collections                                                                                                                                                                                                                                                                                                                                                                 |
+| `createWacGroup`    | `Boolean` | Keep a [WAC group](/reference/agent/pod-wac-groups-service/) with the items of each collection, to give them rights with [`pod-permissions`](/reference/agent/pod-permissions-service/). The group has the path of the collection under `/_groups` (see [`getUriFromCollectionUri`](/reference/agent/pod-wac-groups-service/#geturifromcollectionuri)), and is deleted with it. The app needs the `apods:CreateWacGroup` special right. `false` by default |
 
 ### Actions
 
-| Action                   | Description                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------- |
-| `createAndAttach`        | Create the collection of `resourceUri` and attach it                                  |
-| `deleteAndDetach`        | Delete the collection of `resourceUri` and detach it                                  |
-| `getAttached`            | The collection of `resourceUri`, or `null`                                            |
-| `add`, `remove`          | Add or remove `itemUri` from `collectionUri`                                          |
-| `createAndAttachMissing` | Attach a collection to the existing resources of all the users who registered the app |
+| Action                         | Description                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| `createAndAttach`              | Create the collection of `resourceUri` and attach it                                  |
+| `deleteAndDetach`              | Delete the collection of `resourceUri` and detach it                                  |
+| `getAttached`                  | The collection of `resourceUri`, or `null`                                            |
+| `getCollectionUriFromResource` | Same as `getAttached`, from a `resource` already fetched                              |
+| `add`, `remove`                | Add or remove `itemUri` from `collectionUri`                                          |
+| `createAndAttachMissing`       | Attach a collection to the existing resources of all the users who registered the app |
 
 ## `ShapeTreeFetcherMixin`
 

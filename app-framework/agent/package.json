@@ -38,7 +38,8 @@
     "handlebars": "^4.7.7",
     "http-proxy-middleware": "^3.0.5",
     "jsonld": "^8.0.0",
-    "moleculer-web": "^0.10.7"
+    "moleculer-web": "^0.10.7",
+    "speakingurl": "^14.0.1"
   },
   "peerDependencies": {
     "moleculer": "^0.14.35"
@@ -48,6 +49,7 @@
     "@types/jsonld": "^1.5.14",
     "@types/node": "^24.6.2",
     "@types/rdfjs__data-model": "^2.0.9",
+    "@types/speakingurl": "^13.0.6",
     "moleculer": "^0.14.35",
     "typescript": "^5.8.3",
     "yalc": "^1.0.0-pre.53"

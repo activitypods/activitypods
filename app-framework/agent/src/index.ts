@@ -10,6 +10,8 @@ export { default as PodContainersService } from './services/pod-containers.ts';
 export { default as PodCollectionsService } from './services/pod-collections.ts';
 export { default as PodOutboxService } from './services/pod-outbox.ts';
 export { default as PodNotificationsService, type NotificationAction } from './services/pod-notifications.ts';
+export { default as PodPermissionsService } from './services/pod-permissions.ts';
+export { default as PodWacGroupsService } from './services/pod-wac-groups.ts';
 export { default as RegistrationsService, type Registration } from './services/registrations.ts';
 export { createStore, type Store } from './store.ts';
 export { createQueue, UnrecoverableError, type JobQueue } from './jobs.ts';

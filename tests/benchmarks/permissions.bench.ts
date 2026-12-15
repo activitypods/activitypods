@@ -2,8 +2,9 @@ import { execSync } from 'child_process';
 import urlJoin from 'url-join';
 import waitForExpect from 'wait-for-expect';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from '../initialize.ts';
-import ExampleAppService from '../apps/example3.app.ts';
+import { connectPodProvider, clearAllData, installApp } from '../initialize.ts';
+import startTestApp from '../test-app.ts';
+import example3Manifest from '../apps/example3.manifest.ts';
 import * as CONFIG from '../config.ts';
 import { BenchmarkReport, NUM_RUNS, time } from './utils.ts';
 
@@ -15,7 +16,7 @@ import { BenchmarkReport, NUM_RUNS, time } from './utils.ts';
  * executed, after the cacher), the number of SPARQL queries and the time spent in each authorizer are reported.
  */
 
-const APP_URI = 'http://localhost:3001/app';
+const APP_URI = 'http://localhost:3001/app.json';
 const REDIS_DB = process.env.BENCH_REDIS_DB;
 const AUTHORIZERS = ['owner', 'ldp.public-authorizer', 'webacl', 'sai', 'special-rights'];
 
@@ -46,8 +47,7 @@ describe('Benchmark permissions.has', () => {
     podProvider = await connectPodProvider();
     hasPerf = (await podProvider.call('$node.services')).some((s: any) => s.name === 'perf');
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: example3Manifest });
 
     for (let i = 1; i <= 3; i++) {
       const actor = await signup(i);

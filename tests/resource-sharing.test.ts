@@ -4,14 +4,15 @@ import { OBJECT_TYPES } from '@semapps/activitypub';
 import { arrayOf } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 
-import { connectPodProvider, clearAllData, createActor, initializeAppServer, installApp } from './initialize.ts';
+import { connectPodProvider, clearAllData, createActor, installApp } from './initialize.ts';
 
-import ExampleAppService from './apps/example3.app.ts';
+import startTestApp from './test-app.ts';
+import example3Manifest from './apps/example3.manifest.ts';
 import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 
 describe('Test resource sharing features', () => {
   let podProvider: any,
@@ -32,8 +33,7 @@ describe('Test resource sharing features', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: example3Manifest });
 
     alice = await createActor(podProvider, 'alice');
     bob = await createActor(podProvider, 'bob');

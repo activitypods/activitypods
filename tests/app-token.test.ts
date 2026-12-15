@@ -3,11 +3,12 @@ import fetch from 'node-fetch';
 import { SignJWT, importJWK } from 'jose';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { OBJECT_TYPES, ACTIVITY_TYPES, PUBLIC_URI } from '@semapps/activitypub';
-import { connectPodProvider, clearAllData, installApp, initializeAppServer } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 jest.setTimeout(120000);
 
-const APP_URI = urlJoin('http://localhost:3001', 'app');
+const APP_URI = urlJoin('http://localhost:3001', 'app.json');
 
 describe('Requests made by an app with an OIDC token', () => {
   let podProvider: any, appServer: any, alice: any, bob: any, craig: any, eventUri: string, noteUri: string;
@@ -41,8 +42,7 @@ describe('Requests made by an app with an OIDC token', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: exampleManifest });
 
     const actors = [];
     for (let i = 1; i <= 3; i++) {
@@ -213,13 +213,7 @@ describe('Requests made by an app with an OIDC token', () => {
   });
 
   const fetchOnBehalfOf = (actor: any, url: string, headers = {}) =>
-    appServer.call('signature.proxy.query', {
-      url,
-      method: 'GET',
-      headers: { Accept: MIME_TYPES.JSON, ...headers },
-      actorUri: APP_URI,
-      onBehalfOf: actor?.id
-    });
+    appServer.fetch(url, { headers: { Accept: MIME_TYPES.JSON, ...headers }, webId: actor?.id });
 
   test('The app backend acts on behalf of the user', async () => {
     let res = await fetchOnBehalfOf(alice, eventUri);

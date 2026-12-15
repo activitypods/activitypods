@@ -1,27 +1,21 @@
 import urlJoin from 'url-join';
-import { AppService } from '../../app-framework/app/index.ts';
 import * as CONFIG from '../config.ts';
 
-const Schema = {
-  mixins: [AppService],
-  settings: {
-    app: {
-      name: 'Example App',
-      description: 'An ActivityPods app for integration tests',
-      thumbnail: 'https://example.app/logo.png'
-    },
-    accessNeeds: {
+export default {
+  name: 'Example App v2',
+  description: 'An ActivityPods app for integration tests',
+  accessNeeds: {
+    '@user': {
       required: [
         {
           shapeTreeUri: urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event'),
-          accessMode: ['acl:Read', 'acl:Write', 'acl:Control']
+          accessMode: ['acl:Read', 'acl:Write']
         },
         'apods:ReadInbox',
         'apods:ReadOutbox',
         'apods:PostOutbox',
         'apods:CreateWacGroup',
-        'apods:CreateCollection',
-        'apods:UpdateWebId'
+        'apods:CreateCollection'
       ],
       optional: [
         {
@@ -32,5 +26,3 @@ const Schema = {
     }
   }
 };
-
-export default Schema;

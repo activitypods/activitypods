@@ -1,14 +1,15 @@
 import urlJoin from 'url-join';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
-import Example2AppService from './apps/example2.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import { startTestAgent } from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
+import example2Manifest from './apps/example2.manifest.ts';
 jest.setTimeout(100000);
 const NUM_PODS = 1;
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 const APP2_SERVER_BASE_URL = 'http://localhost:3002';
-const APP2_URI = urlJoin(APP2_SERVER_BASE_URL, 'app');
+const APP2_URI = urlJoin(APP2_SERVER_BASE_URL, 'app.json');
 
 describe('Test Pod resources handling', () => {
   let actors: any = [],
@@ -23,11 +24,8 @@ describe('Test Pod resources handling', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
-
-    app2Server = await initializeAppServer(3002, 'app2Data', 'app2_settings', 2, Example2AppService);
-    await app2Server.start();
+    appServer = await startTestAgent({ port: 3001, manifest: exampleManifest });
+    app2Server = await startTestAgent({ port: 3002, manifest: example2Manifest });
 
     for (let i = 1; i <= NUM_PODS; i++) {
       const actorData = require(`./data/actor${i}.json`);
@@ -56,6 +54,7 @@ describe('Test Pod resources handling', () => {
   afterAll(async () => {
     await podProvider.stop();
     await appServer.stop();
+    await app2Server.stop();
   });
 
   test('Add permission with acl:Control permission', async () => {
@@ -74,14 +73,14 @@ describe('Test Pod resources handling', () => {
         agentUri: 'http://localhost:3000/bob',
         agentPredicate: 'acl:agent',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeTruthy();
+    ).resolves.toBeUndefined();
 
     await expect(
       appServer.call('pod-permissions.get', {
         uri: eventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toContainEqual(
       expect.objectContaining({
@@ -101,9 +100,9 @@ describe('Test Pod resources handling', () => {
         agentUri: 'http://localhost:3000/craig',
         agentPredicate: 'acl:agent',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeFalsy();
+    ).rejects.toMatchObject({ code: 403 });
   });
 
   test('Remove permission', async () => {
@@ -113,9 +112,9 @@ describe('Test Pod resources handling', () => {
         agentUri: 'http://localhost:3000/craig',
         agentPredicate: 'acl:agent',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeTruthy();
+    ).resolves.toBeUndefined();
 
     await expect(
       appServer.call('pod-permissions.remove', {
@@ -123,14 +122,14 @@ describe('Test Pod resources handling', () => {
         agentUri: 'http://localhost:3000/craig',
         agentPredicate: 'acl:agent',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeTruthy();
+    ).resolves.toBeUndefined();
 
     await expect(
       appServer.call('pod-permissions.get', {
         uri: eventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toContainEqual(
       expect.objectContaining({
@@ -150,9 +149,9 @@ describe('Test Pod resources handling', () => {
         agentUri: 'foaf:Agent',
         agentPredicate: 'acl:agentClass',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeTruthy();
+    ).resolves.toBeUndefined();
 
     await expect(
       appServer.call('pod-permissions.remove', {
@@ -160,13 +159,13 @@ describe('Test Pod resources handling', () => {
         agentUri: 'foaf:Agent',
         agentPredicate: 'acl:agentClass',
         mode: 'acl:Read',
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBeTruthy();
+    ).resolves.toBeUndefined();
 
     const permissions = await appServer.call('pod-permissions.get', {
       uri: eventUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     const readAuthorization = permissions.find((authorization: any) => authorization['@id'] === '#Read');

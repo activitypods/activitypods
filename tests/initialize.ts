@@ -1,30 +1,12 @@
-import path from 'path';
 import Redis from 'ioredis';
 import fs from 'fs';
 import { Parser, Writer, DataFactory } from 'n3';
 import { ServiceBroker } from 'moleculer';
-import { AuthAccountService } from '@semapps/auth';
-import { CoreService as SemAppsCoreService } from '@semapps/core';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { NodeinfoService } from '@semapps/nodeinfo';
-import { ProxyService } from '@semapps/crypto';
-import { TripleStoreAdapter } from '@semapps/triplestore';
-import { WebAclMiddleware } from '@semapps/webacl';
-import { interop, oidc, notify, apods } from '@semapps/ontologies';
-import { NotificationsListenerService } from '@semapps/solid';
 import RdfJSONSerializer from '../pod-provider/backend/RdfJSONSerializer.ts';
 import { clearMails } from './utils.ts';
 import * as CONFIG from './config.ts';
 Error.stackTraceLimit = Infinity;
-
-const logger = {
-  type: 'Console',
-  options: {
-    level: 'warn',
-    // filename: 'moleculer-{date}-{nodeID}.txt',
-    formatter: 'simple'
-  }
-};
 
 const triplestoreAuthorization = `Basic ${Buffer.from(`${CONFIG.TRIPLESTORE_USER}:${CONFIG.TRIPLESTORE_PASSWORD}`).toString('base64')}`;
 
@@ -139,99 +121,6 @@ const connectPodProvider = async (server = 1) => {
   // Reset internal cache (the channels have been deleted, but they are still in a this.channels array)
   await broker.waitForServices(['solid-notifications.provider.webhook']);
   await broker.call('solid-notifications.provider.webhook.resetCache');
-
-  return broker;
-};
-
-const initializeAppServer = async (
-  port: any,
-  mainDataset: any,
-  settingsDataset: any,
-  queueServiceDb: any,
-  appService: any
-) => {
-  const baseUrl = `http://localhost:${port}/`;
-  const queueServiceUrl = `redis://localhost:6379/${queueServiceDb}`;
-
-  await clearRedisDb(queueServiceUrl);
-
-  const broker = new ServiceBroker({
-    nodeID: `server${port}`,
-    middlewares: [WebAclMiddleware({ baseUrl })],
-    logger
-  });
-
-  broker.createService({
-    mixins: [SemAppsCoreService],
-    settings: {
-      baseUrl,
-      baseDir: path.resolve(__dirname),
-      triplestore: {
-        url: CONFIG.TRIPLESTORE_URL,
-        user: CONFIG.TRIPLESTORE_USER,
-        password: CONFIG.TRIPLESTORE_PASSWORD,
-        mainDataset
-      },
-      keys: {
-        actorsKeyPairsDir: null
-      },
-      ontologies: [interop, oidc, apods, notify],
-      jsonld: {
-        cachedContextFiles: [
-          {
-            uri: 'https://www.w3.org/ns/activitystreams',
-            file: path.resolve(__dirname, '../pod-provider/backend/config/context-as.json')
-          },
-          {
-            uri: 'https://w3id.org/security/multikey/v1',
-            file: path.resolve(__dirname, '../pod-provider/backend/config/context-multikey.json')
-          },
-          {
-            uri: 'https://www.w3.org/ns/solid/oidc-context.jsonld',
-            file: path.resolve(__dirname, '../pod-provider/backend/config/context-oidc.json')
-          },
-          {
-            uri: 'https://www.w3.org/ns/solid/notifications-context/v1',
-            file: path.resolve(__dirname, '../pod-provider/backend/config/context-notifications.json')
-          }
-        ]
-      },
-      activitypub: {
-        queueServiceUrl
-      },
-      api: {
-        port
-      },
-      ldp: {
-        resourcesWithContainerPath: false
-      },
-      webid: false
-    }
-  });
-
-  broker.createService({
-    mixins: [AuthAccountService],
-    adapter: new TripleStoreAdapter({ type: 'AuthAccount', dataset: settingsDataset })
-  });
-
-  broker.createService({
-    mixins: [NodeinfoService],
-    settings: {
-      baseUrl
-    }
-  });
-
-  broker.createService({
-    mixins: [NotificationsListenerService],
-    adapter: new TripleStoreAdapter({ type: 'WebhookChannelListener', dataset: settingsDataset }),
-    settings: {
-      baseUrl
-    }
-  });
-
-  broker.createService({ mixins: [ProxyService] });
-
-  broker.createService({ mixins: [appService], settings: { queueServiceUrl } });
 
   return broker;
 };
@@ -359,7 +248,6 @@ export {
   clearRedisDb,
   clearAllData,
   connectPodProvider,
-  initializeAppServer,
   createActor,
   getAppAccessNeeds,
   installApp

@@ -4,14 +4,15 @@ import waitForExpect from 'wait-for-expect';
 import { SignJWT, importJWK } from 'jose';
 import { OBJECT_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { connectPodProvider, clearAllData, initializeAppServer } from './initialize.ts';
-import ExampleAppService from './apps/example3.app.ts';
+import { connectPodProvider, clearAllData } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import example3Manifest from './apps/example3.manifest.ts';
 import { arrayOf } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(120000);
 
 const INTEROP = 'http://www.w3.org/ns/solid/interop#';
-const APP_URI = 'http://localhost:3001/app';
+const APP_URI = 'http://localhost:3001/app.json';
 const EVENT_SHAPE_TREE = urlJoin(CONFIG.SHAPE_REPOSITORY_URL!, 'shapetrees/as/Event');
 
 describe('Applications registered on a group, used by its members', () => {
@@ -56,8 +57,7 @@ describe('Applications registered on a group, used by its members', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: example3Manifest });
 
     const actors = [];
     for (let i = 1; i <= 3; i++) {

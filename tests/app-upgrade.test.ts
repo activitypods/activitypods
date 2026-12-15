@@ -1,14 +1,13 @@
 import urlJoin from 'url-join';
-import waitForExpect from 'wait-for-expect';
 import { MIME_TYPES } from '@semapps/mime-types';
 
-import { connectPodProvider, clearAllData, installApp, createActor, initializeAppServer } from './initialize.ts';
-
-import ExampleAppService from './apps/example.app.ts';
-import ExampleAppV2Service from './apps/example-v2.app.ts';
+import { connectPodProvider, clearAllData, installApp, createActor } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
+import exampleV2Manifest from './apps/example-v2.manifest.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(80000);
-const APP_URI = 'http://localhost:3001/app';
+const APP_URI = 'http://localhost:3001/app.json';
 
 describe('Test app upgrade', () => {
   let podProvider: any,
@@ -24,8 +23,7 @@ describe('Test app upgrade', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: exampleManifest });
 
     alice = await createActor(podProvider, 'alice');
 
@@ -38,25 +36,19 @@ describe('Test app upgrade', () => {
   });
 
   test('Application description is modified', async () => {
-    oldApp = await appServer.call('ldp.resource.get', {
+    oldApp = await podProvider.call('ldp.resource.get', {
       resourceUri: APP_URI,
       accept: MIME_TYPES.JSON
     });
 
-    await appServer.stop();
+    appServer.setManifest(exampleV2Manifest);
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppV2Service);
-
-    await appServer.start();
-
-    await waitForExpect(async () => {
-      app = await appServer.call('ldp.resource.get', {
-        resourceUri: APP_URI,
-        accept: MIME_TYPES.JSON
-      });
-      expect(app).toMatchObject({
-        'interop:applicationName': 'Example App v2'
-      });
+    app = await podProvider.call('ldp.resource.get', {
+      resourceUri: APP_URI,
+      accept: MIME_TYPES.JSON
+    });
+    expect(app).toMatchObject({
+      'interop:applicationName': 'Example App v2'
     });
   });
 
@@ -65,7 +57,7 @@ describe('Test app upgrade', () => {
     expect(app['interop:hasAccessNeedGroup']).not.toEqual(oldApp['interop:hasAccessNeedGroup']);
 
     for (const accessNeedUri of app['interop:hasAccessNeedGroup']) {
-      const accessNeedGroup = await appServer.call('ldp.resource.get', {
+      const accessNeedGroup = await podProvider.call('ldp.resource.get', {
         resourceUri: accessNeedUri,
         accept: MIME_TYPES.JSON
       });
@@ -86,8 +78,9 @@ describe('Test app upgrade', () => {
     // We reduced the number of special rights from 6 to 5
     expect(requiredAccessNeedGroup['apods:hasSpecialRights']).toHaveLength(5);
 
-    const accessNeed = await appServer.call('ldp.resource.get', {
-      resourceUri: requiredAccessNeedGroup['interop:hasAccessNeed'],
+    const [accessNeedUri] = requiredAccessNeedGroup['interop:hasAccessNeed'];
+    const accessNeed = await podProvider.call('ldp.resource.get', {
+      resourceUri: accessNeedUri,
       accept: MIME_TYPES.JSON
     });
 

@@ -1,15 +1,16 @@
 import urlJoin from 'url-join';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { connectPodProvider, clearAllData, installApp, initializeAppServer } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
-import Example2AppService from './apps/example2.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import { startTestAgent } from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
+import example2Manifest from './apps/example2.manifest.ts';
 import { OBJECT_TYPES, ACTIVITY_TYPES } from '@semapps/activitypub';
 jest.setTimeout(120000);
 const NUM_PODS = 1;
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 const APP2_SERVER_BASE_URL = 'http://localhost:3002';
-const APP2_URI = urlJoin(APP2_SERVER_BASE_URL, 'app');
+const APP2_URI = urlJoin(APP2_SERVER_BASE_URL, 'app.json');
 
 describe('Test Pod outbox posting', () => {
   let actors: any = [],
@@ -24,11 +25,8 @@ describe('Test Pod outbox posting', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
-
-    app2Server = await initializeAppServer(3002, 'app2Data', 'app2_settings', 2, Example2AppService);
-    await app2Server.start();
+    appServer = await startTestAgent({ port: 3001, manifest: exampleManifest });
+    app2Server = await startTestAgent({ port: 3002, manifest: example2Manifest });
 
     for (let i = 1; i <= NUM_PODS; i++) {
       const actorData = require(`./data/actor${i}.json`);
@@ -67,7 +65,7 @@ describe('Test Pod outbox posting', () => {
         object: alice.id,
         summary: 'Liking yourself is good'
       },
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(activityUri).toMatch(alice.id);
@@ -76,16 +74,14 @@ describe('Test Pod outbox posting', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: activityUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: ACTIVITY_TYPES.LIKE,
-        actor: alice.id,
-        object: alice.id,
-        summary: 'Liking yourself is good',
-        generator: APP_URI
-      }
+      type: ACTIVITY_TYPES.LIKE,
+      actor: alice.id,
+      object: alice.id,
+      summary: 'Liking yourself is good',
+      generator: APP_URI
     });
   });
 
@@ -98,9 +94,9 @@ describe('Test Pod outbox posting', () => {
           object: alice.id,
           summary: 'Liking yourself is good'
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBe(false);
+    ).rejects.toMatchObject({ code: 403 });
   });
 
   test('Create a resource for which I have write permission', async () => {
@@ -112,14 +108,14 @@ describe('Test Pod outbox posting', () => {
           name: 'Birthday party'
         }
       },
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(activityUri).toMatch(alice.id);
 
-    const { body: activity } = await appServer.call('pod-resources.get', {
+    const activity = await appServer.call('pod-resources.get', {
       resourceUri: activityUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(activity).toMatchObject({
@@ -133,9 +129,9 @@ describe('Test Pod outbox posting', () => {
 
     expect(activity.object.id).not.toBeUndefined();
 
-    const { body: event } = await appServer.call('pod-resources.get', {
+    const event = await appServer.call('pod-resources.get', {
       resourceUri: activity.object.id,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(event).toMatchObject({
@@ -154,9 +150,9 @@ describe('Test Pod outbox posting', () => {
             name: 'My place'
           }
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBe(false);
+    ).rejects.toThrow();
   });
 
   test('Update a resource for which app has no write permission', async () => {
@@ -183,9 +179,9 @@ describe('Test Pod outbox posting', () => {
             name: 'Note to myself .. and my hackers !'
           }
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBe(false);
+    ).rejects.toThrow();
   });
 
   test('Update a resource which does not exist', async () => {
@@ -199,9 +195,9 @@ describe('Test Pod outbox posting', () => {
             name: 'My place'
           }
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBe(false);
+    ).rejects.toThrow();
   });
 
   test('Delete a resource for which app has no write permission', async () => {
@@ -211,8 +207,8 @@ describe('Test Pod outbox posting', () => {
           type: ACTIVITY_TYPES.DELETE,
           object: noteUri
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toBe(false);
+    ).rejects.toThrow();
   });
 });

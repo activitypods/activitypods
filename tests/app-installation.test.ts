@@ -2,41 +2,40 @@ import urlJoin from 'url-join';
 import waitForExpect from 'wait-for-expect';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { arrayOf, getId } from '@semapps/ldp';
-import { connectPodProvider, clearAllData, initializeAppServer, createActor } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
-import { ACTIVITY_TYPES } from '@semapps/activitypub';
+import { connectPodProvider, clearAllData, createActor } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 import { hasPermissions } from './utils.ts';
 import * as CONFIG from './config.ts';
 jest.setTimeout(80000);
-const APP_URI = 'http://localhost:3001/app';
-const APP2_URI = 'http://localhost:3002/app';
+const APP_URI = 'http://localhost:3001/app.json';
 
 describe('Test app installation', () => {
   let podProvider: any,
     alice: any,
     appServer: any,
-    appServer2: any,
     app: any,
     eventsContainerUri: any,
     locationsContainerUri: any,
     requiredAccessNeedGroup: any,
     optionalAccessNeedGroup: any,
+    requiredAccessNeedUri: string,
+    optionalAccessNeedUri: string,
     requiredAccessGrant: any,
     optionalAccessGrant,
     appRegistrationUri: any,
     activityUri: string,
     filesContainerUri: string;
 
+  const getAsApp = async (resourceUri: string) =>
+    (await appServer.fetch(resourceUri, { headers: { Accept: MIME_TYPES.JSON } })).json();
+
   beforeAll(async () => {
     await clearAllData();
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
-
-    appServer2 = await initializeAppServer(3002, 'app2Data', 'app2_settings', 2, ExampleAppService);
-    await appServer2.start();
+    appServer = await startTestApp({ port: 3001, manifest: exampleManifest, inbox: true });
 
     alice = await createActor(podProvider, 'alice');
   }, 80000);
@@ -44,26 +43,23 @@ describe('Test app installation', () => {
   afterAll(async () => {
     await podProvider.stop();
     await appServer.stop();
-    await appServer2.stop();
   });
 
   test('App access needs are correctly declared', async () => {
-    await waitForExpect(async () => {
-      app = await appServer.call('ldp.resource.get', {
-        resourceUri: APP_URI,
-        accept: MIME_TYPES.JSON
-      });
-      expect(app).toMatchObject({
-        type: expect.arrayContaining(['interop:Application']),
-        'interop:applicationName': 'Example App',
-        'interop:applicationDescription': 'An ActivityPods app for integration tests',
-        'interop:hasAccessNeedGroup': expect.anything()
-      });
+    app = await podProvider.call('ldp.resource.get', {
+      resourceUri: APP_URI,
+      accept: MIME_TYPES.JSON
+    });
+    expect(app).toMatchObject({
+      '@type': expect.arrayContaining(['interop:Application']),
+      'interop:applicationName': 'Example App',
+      'interop:applicationDescription': 'An ActivityPods app for integration tests',
+      'interop:hasAccessNeedGroup': expect.anything()
     });
 
     let accessNeedGroup;
     for (const accessNeedUri of arrayOf(app['interop:hasAccessNeedGroup'])) {
-      accessNeedGroup = await appServer.call('ldp.resource.get', {
+      accessNeedGroup = await podProvider.call('ldp.resource.get', {
         resourceUri: accessNeedUri,
         accept: MIME_TYPES.JSON
       });
@@ -73,6 +69,9 @@ describe('Test app installation', () => {
         optionalAccessNeedGroup = accessNeedGroup;
       }
     }
+
+    [requiredAccessNeedUri] = requiredAccessNeedGroup['interop:hasAccessNeed'];
+    [optionalAccessNeedUri] = optionalAccessNeedGroup['interop:hasAccessNeed'];
 
     // REQUIRED ACCESS NEEDS
 
@@ -86,8 +85,8 @@ describe('Test app installation', () => {
     });
 
     await expect(
-      appServer.call('ldp.resource.get', {
-        resourceUri: requiredAccessNeedGroup['interop:hasAccessNeed'],
+      podProvider.call('ldp.resource.get', {
+        resourceUri: requiredAccessNeedUri,
         accept: MIME_TYPES.JSON
       })
     ).resolves.toMatchObject({
@@ -108,8 +107,8 @@ describe('Test app installation', () => {
     });
 
     await expect(
-      appServer.call('ldp.resource.get', {
-        resourceUri: optionalAccessNeedGroup['interop:hasAccessNeed'],
+      podProvider.call('ldp.resource.get', {
+        resourceUri: optionalAccessNeedUri,
         accept: MIME_TYPES.JSON
       })
     ).resolves.toMatchObject({
@@ -123,10 +122,7 @@ describe('Test app installation', () => {
   test('User installs app and grants all access needs', async () => {
     appRegistrationUri = await alice.call('registration-endpoint.register', {
       appUri: APP_URI,
-      acceptedAccessNeeds: [
-        requiredAccessNeedGroup['interop:hasAccessNeed'],
-        optionalAccessNeedGroup['interop:hasAccessNeed']
-      ],
+      acceptedAccessNeeds: [requiredAccessNeedUri, optionalAccessNeedUri],
       acceptedSpecialRights: [
         ...arrayOf(requiredAccessNeedGroup['apods:hasSpecialRights']),
         ...arrayOf(optionalAccessNeedGroup['apods:hasSpecialRights'])
@@ -134,21 +130,10 @@ describe('Test app installation', () => {
     });
 
     // Ensure the app backend is informed of the installation
-    await waitForExpect(async () => {
-      const outboxMenu = await alice.call('activitypub.collection.get', {
-        resourceUri: alice.outbox
-      });
-
-      const outbox = await alice.call('activitypub.collection.get', {
-        resourceUri: alice.outbox,
-        afterEq: new URL(outboxMenu?.first).searchParams.get('afterEq')
-      });
-
-      expect(outbox?.orderedItems[0]).toMatchObject({
-        type: 'Create',
-        object: expect.anything(),
-        to: APP_URI
-      });
+    await waitForExpect(() => {
+      expect(appServer.received).toContainEqual(
+        expect.objectContaining({ type: 'Create', actor: alice.id, object: appRegistrationUri })
+      );
     });
   });
 
@@ -161,7 +146,7 @@ describe('Test app installation', () => {
       return authorizations.map((a: any) => a['interop:satisfiesAccessNeed']);
     };
 
-    await expect(getGrantedNeeds()).resolves.toEqual([requiredAccessNeedGroup['interop:hasAccessNeed']]);
+    await expect(getGrantedNeeds()).resolves.toEqual([requiredAccessNeedUri]);
 
     await alice.call('registration-endpoint.grant', {
       appUri: APP_URI,
@@ -169,23 +154,16 @@ describe('Test app installation', () => {
     });
 
     await expect(getGrantedNeeds()).resolves.toEqual(
-      expect.arrayContaining([
-        requiredAccessNeedGroup['interop:hasAccessNeed'],
-        optionalAccessNeedGroup['interop:hasAccessNeed']
-      ])
+      expect.arrayContaining([requiredAccessNeedUri, optionalAccessNeedUri])
     );
   });
 
   test('Application registration is correctly created', async () => {
     let appRegistration;
 
-    // Get the app registration from the app server (it should be public like access grants)
+    // Get the app registration as the app
     await waitForExpect(async () => {
-      appRegistration = await appServer.call('ldp.remote.get', {
-        resourceUri: appRegistrationUri,
-        accept: MIME_TYPES.JSON,
-        webId: APP_URI
-      });
+      appRegistration = await getAsApp(appRegistrationUri);
 
       expect(appRegistration).toMatchObject({
         type: 'interop:ApplicationRegistration',
@@ -198,21 +176,11 @@ describe('Test app installation', () => {
     });
 
     const grants = await Promise.all(
-      arrayOf(appRegistration['interop:hasAccessGrant']).map((accessGrantUri: any) =>
-        appServer.call('ldp.remote.get', {
-          resourceUri: accessGrantUri,
-          accept: MIME_TYPES.JSON,
-          webId: APP_URI
-        })
-      )
+      arrayOf(appRegistration['interop:hasAccessGrant']).map((accessGrantUri: any) => getAsApp(accessGrantUri))
     );
 
-    requiredAccessGrant = grants.find(
-      (g: any) => g['interop:satisfiesAccessNeed'] === requiredAccessNeedGroup['interop:hasAccessNeed']
-    );
-    optionalAccessGrant = grants.find(
-      (g: any) => g['interop:satisfiesAccessNeed'] === optionalAccessNeedGroup['interop:hasAccessNeed']
-    );
+    requiredAccessGrant = grants.find((g: any) => g['interop:satisfiesAccessNeed'] === requiredAccessNeedUri);
+    optionalAccessGrant = grants.find((g: any) => g['interop:satisfiesAccessNeed'] === optionalAccessNeedUri);
 
     expect(requiredAccessGrant).toMatchObject({
       type: 'interop:AccessGrant',
@@ -223,7 +191,7 @@ describe('Test app installation', () => {
       'interop:grantee': APP_URI,
       'interop:granteeType': 'interop:Application',
       'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Write', 'acl:Control']),
-      'interop:satisfiesAccessNeed': requiredAccessNeedGroup['interop:hasAccessNeed'],
+      'interop:satisfiesAccessNeed': requiredAccessNeedUri,
       'interop:scopeOfGrant': 'interop:AllFromRegistry'
     });
 
@@ -236,7 +204,7 @@ describe('Test app installation', () => {
       'interop:grantee': APP_URI,
       'interop:granteeType': 'interop:Application',
       'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Append']),
-      'interop:satisfiesAccessNeed': optionalAccessNeedGroup['interop:hasAccessNeed'],
+      'interop:satisfiesAccessNeed': optionalAccessNeedUri,
       'interop:scopeOfGrant': 'interop:AllFromRegistry'
     });
   });
@@ -371,7 +339,7 @@ describe('Test app installation', () => {
     await expect(
       alice.call('registration-endpoint.register', {
         appUri: APP_URI,
-        acceptedAccessNeeds: requiredAccessNeedGroup['interop:hasAccessNeed'],
+        acceptedAccessNeeds: requiredAccessNeedUri,
         acceptedSpecialRights: requiredAccessNeedGroup['apods:hasSpecialRights']
       })
     ).rejects.toThrow('User already has an application registration. Upgrade or remove the app first.');
@@ -380,26 +348,11 @@ describe('Test app installation', () => {
   test('User uninstalls app', async () => {
     await alice.call('registration-endpoint.remove', { appUri: APP_URI });
 
-    let appRegistrationUri: any;
-
     // The app backend is informed of the uninstallation
-    await waitForExpect(async () => {
-      const outboxMenu = await alice.call('activitypub.collection.get', {
-        resourceUri: alice.outbox
-      });
-
-      const outbox = await alice.call('activitypub.collection.get', {
-        resourceUri: alice.outbox,
-        afterEq: new URL(outboxMenu?.first).searchParams.get('afterEq')
-      });
-
-      expect(outbox?.orderedItems[0]).toMatchObject({
-        type: ACTIVITY_TYPES.DELETE,
-        object: expect.anything(),
-        to: APP_URI
-      });
-
-      appRegistrationUri = outbox?.orderedItems[0]?.object;
+    await waitForExpect(() => {
+      expect(appServer.received).toContainEqual(
+        expect.objectContaining({ type: 'Delete', actor: alice.id, object: appRegistrationUri })
+      );
     });
 
     // The ApplicationRegistration should be deleted
@@ -412,32 +365,12 @@ describe('Test app installation', () => {
       ).rejects.toThrow();
     });
 
-    // It should be deleted on the app server as well
-    await waitForExpect(async () => {
-      await expect(
-        appServer.call('ldp.remote.getStored', {
-          resourceUri: appRegistrationUri,
-          webId: 'system'
-        })
-      ).rejects.toThrow();
-    });
-
     // An access grant should be deleted
     await waitForExpect(async () => {
       await expect(
         alice.call('ldp.resource.get', {
           resourceUri: getId(requiredAccessGrant),
           accept: MIME_TYPES.JSON
-        })
-      ).rejects.toThrow();
-    });
-
-    // It should be deleted on the app server as well
-    await waitForExpect(async () => {
-      await expect(
-        appServer.call('ldp.remote.getStored', {
-          resourceUri: getId(requiredAccessGrant),
-          webId: 'system'
         })
       ).rejects.toThrow();
     });

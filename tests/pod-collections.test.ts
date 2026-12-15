@@ -1,10 +1,11 @@
 import urlJoin from 'url-join';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import { startTestAgent } from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 jest.setTimeout(100000);
 const NUM_PODS = 1;
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 
 describe('Test AS collections handling', () => {
   let actors: any = [],
@@ -18,8 +19,7 @@ describe('Test AS collections handling', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestAgent({ port: 3001, manifest: exampleManifest });
 
     for (let i = 1; i <= NUM_PODS; i++) {
       const actorData = require(`./data/actor${i}.json`);
@@ -58,14 +58,14 @@ describe('Test AS collections handling', () => {
         summary: 'Friends list',
         dereferenceItems: false
       },
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(collectionUri).not.toBeUndefined();
 
-    const { body: collection } = await appServer.call('pod-resources.get', {
+    const collection = await appServer.call('pod-resources.get', {
       resourceUri: collectionUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(collection).toMatchObject({
@@ -78,14 +78,12 @@ describe('Test AS collections handling', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: alice.id,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        // Since this predicate is not defined in the JSON-LD context, it is an object
-        'apods:friends': {
-          id: collectionUri
-        }
+      // Since this predicate is not defined in the JSON-LD context, it is an object
+      'apods:friends': {
+        id: collectionUri
       }
     });
   });
@@ -99,14 +97,14 @@ describe('Test AS collections handling', () => {
         summary: 'Messages',
         dereferenceItems: false
       },
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(orderedCollectionUri).not.toBeUndefined();
 
-    const { body: collection } = await appServer.call('pod-resources.get', {
+    const collection = await appServer.call('pod-resources.get', {
       resourceUri: orderedCollectionUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(collection).toMatchObject({
@@ -119,12 +117,12 @@ describe('Test AS collections handling', () => {
     await appServer.call('pod-collections.add', {
       collectionUri,
       itemUri: 'http://localhost:3000/bob',
-      actorUri: alice.id
+      webId: alice.id
     });
 
-    const { body: collection } = await appServer.call('pod-resources.get', {
+    const collection = await appServer.call('pod-resources.get', {
       resourceUri: collectionUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(collection).toMatchObject({
@@ -137,12 +135,12 @@ describe('Test AS collections handling', () => {
     await appServer.call('pod-collections.remove', {
       collectionUri,
       itemUri: 'http://localhost:3000/bob',
-      actorUri: alice.id
+      webId: alice.id
     });
 
-    const { body: collection } = await appServer.call('pod-resources.get', {
+    const collection = await appServer.call('pod-resources.get', {
       resourceUri: collectionUri,
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(collection).toMatchObject({
@@ -155,16 +153,14 @@ describe('Test AS collections handling', () => {
     await appServer.call('pod-collections.deleteAndDetach', {
       resourceUri: alice.id,
       attachPredicate: 'http://activitypods.org/ns/core#friends',
-      actorUri: alice.id
+      webId: alice.id
     });
 
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: collectionUri,
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      status: 404
-    });
+    ).rejects.toMatchObject({ code: 404 });
   });
 });

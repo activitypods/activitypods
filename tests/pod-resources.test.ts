@@ -1,12 +1,13 @@
 import urlJoin from 'url-join';
 import { MIME_TYPES } from '@semapps/mime-types';
 import rdf from '@rdfjs/data-model';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import { startTestAgent } from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 jest.setTimeout(80000);
 const NUM_PODS = 2;
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 
 describe('Test Pod resources handling', () => {
   let actors: any = [],
@@ -23,8 +24,7 @@ describe('Test Pod resources handling', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestAgent({ port: 3001, manifest: exampleManifest });
 
     for (let i = 1; i <= NUM_PODS; i++) {
       const actorData = require(`./data/actor${i}.json`);
@@ -69,13 +69,11 @@ describe('Test Pod resources handling', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: aliceEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: 'Event',
-        name: 'Birthday party !'
-      }
+      type: 'Event',
+      name: 'Birthday party !'
     });
   });
 
@@ -93,11 +91,9 @@ describe('Test Pod resources handling', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      status: 403
-    });
+    ).rejects.toMatchObject({ code: 403 });
 
     await bob.call('webacl.resource.addRights', {
       resourceUri: bobEventUri,
@@ -112,13 +108,11 @@ describe('Test Pod resources handling', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: 'Event',
-        name: 'Vegan barbecue'
-      }
+      type: 'Event',
+      name: 'Vegan barbecue'
     });
   });
 
@@ -129,7 +123,7 @@ describe('Test Pod resources handling', () => {
         type: 'Event',
         name: 'Picnic'
       },
-      actorUri: alice.id
+      webId: alice.id
     });
 
     expect(resourceUri).toMatch(new RegExp(`^${urlJoin(alice.id, 'data')}`));
@@ -142,7 +136,7 @@ describe('Test Pod resources handling', () => {
           id: alice.id + '/sparql',
           hackMe: 'if you can ?'
         },
-        actorUri: alice.id
+        webId: alice.id
       })
     ).rejects.toThrow();
   });
@@ -176,11 +170,9 @@ describe('Test Pod resources handling', () => {
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobNoteUri,
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      status: 403
-    });
+    ).rejects.toMatchObject({ code: 403 });
   });
 
   test('PUT data registered by app', async () => {
@@ -202,20 +194,18 @@ describe('Test Pod resources handling', () => {
           type: 'Event',
           name: 'Vegan (and vegetarian) barbecue'
         },
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.not.toThrow();
 
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: 'Event',
-        name: 'Vegan (and vegetarian) barbecue'
-      }
+      type: 'Event',
+      name: 'Vegan (and vegetarian) barbecue'
     });
   });
 
@@ -239,11 +229,9 @@ describe('Test Pod resources handling', () => {
           type: 'Note',
           name: 'Note to myself... and my friends !'
         },
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      status: 403
-    });
+    ).rejects.toMatchObject({ code: 403 });
   });
 
   test('PATCH data registered by app', async () => {
@@ -257,21 +245,19 @@ describe('Test Pod resources handling', () => {
             rdf.literal('A super-powerful AI-generated summary')
           )
         ],
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.not.toThrow();
 
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
     ).resolves.toMatchObject({
-      body: {
-        type: 'Event',
-        name: 'Vegan (and vegetarian) barbecue',
-        summary: 'A super-powerful AI-generated summary'
-      }
+      type: 'Event',
+      name: 'Vegan (and vegetarian) barbecue',
+      summary: 'A super-powerful AI-generated summary'
     });
   });
 
@@ -280,20 +266,15 @@ describe('Test Pod resources handling', () => {
     await expect(
       appServer.call('pod-resources.delete', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      status: 204
-    });
+    ).resolves.toBeUndefined();
 
     await expect(
       appServer.call('pod-resources.get', {
         resourceUri: bobEventUri,
-        actorUri: alice.id
+        webId: alice.id
       })
-    ).resolves.toMatchObject({
-      ok: false,
-      status: 404
-    });
+    ).rejects.toMatchObject({ code: 404 });
   });
 });

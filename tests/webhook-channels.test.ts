@@ -1,16 +1,14 @@
 import urlJoin from 'url-join';
 import fetch from 'node-fetch';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
-import { parseHeader, negotiateContentType, parseJson } from '@semapps/middlewares';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 import { fetchServer, tryUntilTimeout } from './utils.ts';
 import { delay } from '@semapps/ldp';
 jest.setTimeout(110_000);
 const POD_SERVER_BASE_URL = 'http://localhost:3000';
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
-const mockWebhookAction = jest.fn(() => Promise.resolve());
-const mockWebhookAction2 = jest.fn(() => Promise.resolve());
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 
 describe('Test app installation', () => {
   let podProvider: any, alice: any, appServer: any, webhookChannelSubscriptionUrl: any, webhookChannelUri: any;
@@ -20,23 +18,7 @@ describe('Test app installation', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    appServer.createService({
-      name: 'fake-service',
-      actions: { webhook: mockWebhookAction, webhook2: mockWebhookAction2 }
-    });
-    await appServer.start();
-    await appServer.call('api.addRoute', {
-      route: {
-        path: '/fake-webhook',
-        authorization: false,
-        authentication: false,
-        aliases: {
-          'POST /': [parseHeader, negotiateContentType, parseJson, 'fake-service.webhook']
-        },
-        bodyParsers: false
-      }
-    });
+    appServer = await startTestApp({ port: 3001, manifest: exampleManifest });
 
     const actorData = require(`./data/actor1.json`);
     const { webId } = await podProvider.call('auth.signup', actorData);
@@ -116,10 +98,9 @@ describe('Test app installation', () => {
   });
 
   test('Create webhook channel as registered app', async () => {
-    const { body } = await appServer.call('signature.proxy.query', {
-      url: webhookChannelSubscriptionUrl,
+    const response = await appServer.fetch(webhookChannelSubscriptionUrl, {
       method: 'POST',
-      headers: new fetch.Headers({ 'Content-Type': 'application/ld+json' }),
+      headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' },
       body: JSON.stringify({
         '@context': {
           notify: 'http://www.w3.org/ns/solid/notifications#'
@@ -127,9 +108,9 @@ describe('Test app installation', () => {
         '@type': 'notify:WebhookChannel2023',
         'notify:topic': alice.outbox,
         'notify:sendTo': urlJoin(APP_SERVER_BASE_URL, 'fake-webhook')
-      }),
-      actorUri: APP_URI
+      })
     });
+    const body = await response.json();
 
     webhookChannelUri = body.id;
 
@@ -158,10 +139,11 @@ describe('Test app installation', () => {
     });
 
     await tryUntilTimeout(async () => {
-      expect(mockWebhookAction).toHaveBeenCalledTimes(1);
+      expect(appServer.notifications).toHaveLength(1);
     }, 10000);
 
-    expect(mockWebhookAction.mock.calls[0][0].params).toMatchObject({
+    expect(appServer.notifications[0]).toMatchObject({ path: '/fake-webhook' });
+    expect(appServer.notifications[0].body).toMatchObject({
       '@context': ['https://www.w3.org/ns/activitystreams', 'https://www.w3.org/ns/solid/notifications-context/v1'],
       type: 'Add',
       object: activity.id || activity['@id'],
@@ -170,11 +152,7 @@ describe('Test app installation', () => {
   });
 
   test('Delete webhook channel', async () => {
-    const response = await appServer.call('signature.proxy.query', {
-      url: webhookChannelUri,
-      method: 'DELETE',
-      actorUri: APP_URI
-    });
+    const response = await appServer.fetch(webhookChannelUri, { method: 'DELETE' });
 
     expect(response.status).toBe(204);
 
@@ -186,30 +164,6 @@ describe('Test app installation', () => {
 
     await delay(5000);
 
-    expect(mockWebhookAction).not.toHaveBeenCalledTimes(2);
-  });
-
-  test('Listen to Alice outbox through listener', async () => {
-    await appServer.call('solid-notifications.listener.register', {
-      resourceUri: alice.outbox,
-      actionName: 'fake-service.webhook2'
-    });
-
-    const activity = await alice.call('activitypub.outbox.post', {
-      collectionUri: alice.outbox,
-      type: 'Event',
-      content: 'Birthday party 3 !'
-    });
-
-    await tryUntilTimeout(async () => {
-      expect(mockWebhookAction2).toHaveBeenCalledTimes(1);
-    }, 10_000);
-
-    expect(mockWebhookAction2.mock.calls[0][0].params).toMatchObject({
-      '@context': ['https://www.w3.org/ns/activitystreams', 'https://www.w3.org/ns/solid/notifications-context/v1'],
-      type: 'Add',
-      object: activity.id || activity['@id'],
-      target: alice.outbox
-    });
+    expect(appServer.notifications).toHaveLength(1);
   });
 });

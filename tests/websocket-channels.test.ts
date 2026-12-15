@@ -4,13 +4,14 @@ import WebSocket from 'ws';
 import { delay } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import rdf from '@rdfjs/data-model';
-import { connectPodProvider, clearAllData, initializeAppServer, installApp } from './initialize.ts';
-import ExampleAppService from './apps/example.app.ts';
+import { connectPodProvider, clearAllData, installApp } from './initialize.ts';
+import startTestApp from './test-app.ts';
+import exampleManifest from './apps/example.manifest.ts';
 import { fetchServer, tryUntilTimeout } from './utils.ts';
 jest.setTimeout(110_000);
 const POD_SERVER_BASE_URL = 'http://localhost:3000';
 const APP_SERVER_BASE_URL = 'http://localhost:3001';
-const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app');
+const APP_URI = urlJoin(APP_SERVER_BASE_URL, 'app.json');
 
 describe('Websocket channel', () => {
   let podProvider: any,
@@ -25,8 +26,7 @@ describe('Websocket channel', () => {
 
     podProvider = await connectPodProvider();
 
-    appServer = await initializeAppServer(3001, 'appData', 'app_settings', 1, ExampleAppService);
-    await appServer.start();
+    appServer = await startTestApp({ port: 3001, manifest: exampleManifest });
 
     const actorData = require(`./data/actor1.json`);
     const { webId, token } = await podProvider.call('auth.signup', actorData);
@@ -164,15 +164,14 @@ describe('Websocket channel', () => {
     const itemActivities: any = [];
 
     beforeAll(async () => {
-      collectionUri = await appServer.call('pod-collections.createAndAttach', {
-        resourceUri: alice.id,
-        attachPredicate: 'http://activitypods.org/ns/core#my-notes',
-        collectionOptions: {
-          ordered: false,
+      // The app can read all the collections of Alice
+      collectionUri = await alice.call('activitypub.collection.post', {
+        resource: {
+          type: 'Collection',
           summary: 'My notes',
-          dereferenceItems: false
+          'semapps:dereferenceItems': false
         },
-        actorUri: alice.id
+        contentType: MIME_TYPES.JSON
       });
 
       await alice.call('webacl.resource.addRights', {
@@ -217,19 +216,19 @@ describe('Websocket channel', () => {
     test('Create web socket channels as registered app', async () => {
       // Create channel for listing to collection changes.
 
-      const { body: collectionChannelBody } = await appServer.call('signature.proxy.query', {
-        url: webSocketChannelSubscriptionUrl,
-        method: 'POST',
-        headers: new fetch.Headers({ 'Content-Type': 'application/ld+json' }),
-        body: JSON.stringify({
-          '@context': {
-            notify: 'http://www.w3.org/ns/solid/notifications#'
-          },
-          '@type': 'notify:WebSocketChannel2023',
-          'notify:topic': collectionUri
-        }),
-        actorUri: APP_URI
-      });
+      const collectionChannelBody = await (
+        await appServer.fetch(webSocketChannelSubscriptionUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' },
+          body: JSON.stringify({
+            '@context': {
+              notify: 'http://www.w3.org/ns/solid/notifications#'
+            },
+            '@type': 'notify:WebSocketChannel2023',
+            'notify:topic': collectionUri
+          })
+        })
+      ).json();
       expect(collectionChannelBody.id).toBeTruthy();
       webSocketCollectionChannelUri = collectionChannelBody.id;
 
@@ -238,19 +237,19 @@ describe('Websocket channel', () => {
         collectionActivities.push(JSON.parse(e.data));
       });
 
-      const { body: itemChannelBody } = await appServer.call('signature.proxy.query', {
-        url: webSocketChannelSubscriptionUrl,
-        method: 'POST',
-        headers: new fetch.Headers({ 'Content-Type': 'application/ld+json' }),
-        body: JSON.stringify({
-          '@context': {
-            notify: 'http://www.w3.org/ns/solid/notifications#'
-          },
-          '@type': 'notify:WebSocketChannel2023',
-          'notify:topic': noteUri
-        }),
-        actorUri: APP_URI
-      });
+      const itemChannelBody = await (
+        await appServer.fetch(webSocketChannelSubscriptionUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' },
+          body: JSON.stringify({
+            '@context': {
+              notify: 'http://www.w3.org/ns/solid/notifications#'
+            },
+            '@type': 'notify:WebSocketChannel2023',
+            'notify:topic': noteUri
+          })
+        })
+      ).json();
       expect(itemChannelBody.id).toBeTruthy();
       webSocketItemChannelUri = itemChannelBody.id;
 
@@ -329,16 +328,8 @@ describe('Websocket channel', () => {
     });
 
     test('Delete web socket channels', async () => {
-      const responseDelCollection = await appServer.call('signature.proxy.query', {
-        url: webSocketCollectionChannelUri,
-        method: 'DELETE',
-        actorUri: APP_URI
-      });
-      const responseDelItem = await appServer.call('signature.proxy.query', {
-        url: webSocketItemChannelUri,
-        method: 'DELETE',
-        actorUri: APP_URI
-      });
+      const responseDelCollection = await appServer.fetch(webSocketCollectionChannelUri, { method: 'DELETE' });
+      const responseDelItem = await appServer.fetch(webSocketItemChannelUri, { method: 'DELETE' });
       expect(responseDelCollection.status).toBe(204);
       expect(responseDelItem.status).toBe(204);
       await delay(3_000);
@@ -369,19 +360,19 @@ describe('Websocket channel', () => {
     });
 
     test('Create web socket channel as registered app', async () => {
-      const { body } = await appServer.call('signature.proxy.query', {
-        url: webSocketChannelSubscriptionUrl,
-        method: 'POST',
-        headers: new fetch.Headers({ 'Content-Type': 'application/ld+json' }),
-        body: JSON.stringify({
-          '@context': {
-            notify: 'http://www.w3.org/ns/solid/notifications#'
-          },
-          '@type': 'notify:WebSocketChannel2023',
-          'notify:topic': containerUri
-        }),
-        actorUri: APP_URI
-      });
+      const body = await (
+        await appServer.fetch(webSocketChannelSubscriptionUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/ld+json', Accept: 'application/ld+json' },
+          body: JSON.stringify({
+            '@context': {
+              notify: 'http://www.w3.org/ns/solid/notifications#'
+            },
+            '@type': 'notify:WebSocketChannel2023',
+            'notify:topic': containerUri
+          })
+        })
+      ).json();
       expect(body.id).toBeTruthy();
 
       containerWebSocket = new WebSocket(body['notify:receiveFrom']);

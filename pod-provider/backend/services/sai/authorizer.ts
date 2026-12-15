@@ -102,15 +102,24 @@ const SaiAuthorizerSchema = {
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
             SELECT DISTINCT ?grantee
             WHERE {
-              VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
+              # Oxigraph joins badly the patterns outside of an UNION, so they are repeated in each branch
               GRAPH ?grant {
-                ?grant a ?type ;
-                  interop:grantee ?grantee ;
-                  interop:hasDataRegistration <${dataRegistrationUri}> ;
-                  interop:accessMode <${ACL}Read> .
-                { ?grant interop:scopeOfGrant interop:AllFromRegistry }
+                {
+                  ?grant interop:hasDataRegistration <${dataRegistrationUri}> ;
+                    interop:scopeOfGrant interop:AllFromRegistry ;
+                    a ?type ;
+                    interop:grantee ?grantee ;
+                    interop:accessMode <${ACL}Read> .
+                }
                 UNION
-                { ?grant interop:hasDataInstance <${resourceUri}> }
+                {
+                  ?grant interop:hasDataInstance <${resourceUri}> ;
+                    interop:hasDataRegistration <${dataRegistrationUri}> ;
+                    a ?type ;
+                    interop:grantee ?grantee ;
+                    interop:accessMode <${ACL}Read> .
+                }
+                FILTER(?type IN (interop:AccessGrant, interop:DelegatedAccessGrant))
               }
               FILTER(STRSTARTS(STR(?grant), "${getWebIdFromUri(dataRegistrationUri)}/"))
             }
@@ -172,13 +181,14 @@ const SaiAuthorizerSchema = {
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
             SELECT ?grant ?scope ?instance ?mode ?creatorMode
             WHERE {
-              VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
-              VALUES ?grantee { ${grantees.map(uri => `<${uri}>`).join(' ')} }
+              # Oxigraph doesn't reorder VALUES, so we start with the data registration
               GRAPH ?grant {
-                ?grant a ?type ;
+                ?grant interop:hasDataRegistration <${dataRegistrationUri}> ;
                   interop:grantee ?grantee ;
-                  interop:hasDataRegistration <${dataRegistrationUri}> ;
+                  a ?type ;
                   interop:scopeOfGrant ?scope .
+                FILTER(?grantee IN (${grantees.map(uri => `<${uri}>`).join(', ')}))
+                FILTER(?type IN (interop:AccessGrant, interop:DelegatedAccessGrant))
                 OPTIONAL { ?grant interop:hasDataInstance ?instance }
                 OPTIONAL { ?grant interop:accessMode ?mode }
                 OPTIONAL { ?grant interop:creatorAccessMode ?creatorMode }

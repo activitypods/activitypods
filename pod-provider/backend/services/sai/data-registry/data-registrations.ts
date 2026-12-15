@@ -100,6 +100,7 @@ const DataRegistrationsSchema = {
               query: `
                 PREFIX interop: <http://www.w3.org/ns/solid/interop#>
                 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+                WITH <${containerUri}>
                 DELETE {
                   <${containerUri}> interop:updatedAt ?updatedAt .
                   <${containerUri}> interop:registeredShapeTree ?shapeTree .
@@ -125,12 +126,14 @@ const DataRegistrationsSchema = {
               PREFIX interop: <http://www.w3.org/ns/solid/interop#>
               PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
               INSERT DATA {
-                <${containerUri}> a interop:DataRegistration .
-                <${containerUri}> interop:registeredBy <${podWebId}> . 
-                <${containerUri}> interop:registeredWith <${authAgentUri}> .
-                <${containerUri}> interop:registeredAt "${currentData}"^^xsd:dateTime .
-                <${containerUri}> interop:updatedAt "${currentData}"^^xsd:dateTime .
-                <${containerUri}> interop:registeredShapeTree <${shapeTreeUri}> .
+                GRAPH <${containerUri}> {
+                  <${containerUri}> a interop:DataRegistration .
+                  <${containerUri}> interop:registeredBy <${podWebId}> .
+                  <${containerUri}> interop:registeredWith <${authAgentUri}> .
+                  <${containerUri}> interop:registeredAt "${currentData}"^^xsd:dateTime .
+                  <${containerUri}> interop:updatedAt "${currentData}"^^xsd:dateTime .
+                  <${containerUri}> interop:registeredShapeTree <${shapeTreeUri}> .
+                }
               }
             `,
             accept: MIME_TYPES.JSON,
@@ -166,9 +169,11 @@ const DataRegistrationsSchema = {
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
             SELECT ?dataRegistrationUri
             WHERE {
-              ?dataRegistrationUri interop:registeredShapeTree <${shapeTreeUri}> .
-              ?dataRegistrationUri interop:registeredBy <${podWebId}> .
-              ?dataRegistrationUri a interop:DataRegistration .
+              GRAPH ?dataRegistrationUri {
+                ?dataRegistrationUri interop:registeredShapeTree <${shapeTreeUri}> .
+                ?dataRegistrationUri interop:registeredBy <${podWebId}> .
+                ?dataRegistrationUri a interop:DataRegistration .
+              }
             }
           `,
           accept: MIME_TYPES.JSON,
@@ -196,8 +201,10 @@ const DataRegistrationsSchema = {
               PREFIX interop: <http://www.w3.org/ns/solid/interop#>
               SELECT ?dataRegistrationUri
               WHERE {
-                ?dataRegistrationUri ldp:contains <${resourceUri}> .
-                ?dataRegistrationUri a interop:DataRegistration .
+                GRAPH ?dataRegistrationUri {
+                  ?dataRegistrationUri ldp:contains <${resourceUri}> .
+                  ?dataRegistrationUri a interop:DataRegistration .
+                }
               }
             `,
             accept: MIME_TYPES.JSON,

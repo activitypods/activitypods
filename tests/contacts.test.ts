@@ -157,6 +157,7 @@ describe('Test contacts features', () => {
       await expect(
         alice.call('triplestore.countTriplesOfSubject', {
           uri: alice.url,
+          graphName: alice.url,
           dataset: bob.preferredUsername
         })
       ).resolves.toBeTruthy();
@@ -178,6 +179,7 @@ describe('Test contacts features', () => {
       await expect(
         bob.call('triplestore.countTriplesOfSubject', {
           uri: bob.url,
+          graphName: bob.url,
           dataset: alice.preferredUsername
         })
       ).resolves.toBeTruthy();

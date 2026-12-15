@@ -99,7 +99,9 @@ const ProfilesProfileSchema = {
             PREFIX vcard: <http://www.w3.org/2006/vcard/ns#>
             SELECT ?profile
             WHERE {
-              ?profile vcard:hasAddress <${locationUri}> .
+              GRAPH ?profile {
+                ?profile vcard:hasAddress <${locationUri}> .
+              }
             }
           `,
           accept: MIME_TYPES.JSON

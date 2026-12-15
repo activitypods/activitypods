@@ -6,7 +6,6 @@ export const SPECIAL_RIGHTS = {
   'apods:ReadInbox': { en: 'Read my inbox', fr: 'Lire ma boîte de réception' },
   'apods:ReadOutbox': { en: 'Read my outbox', fr: "Lire ma boîte d'envoi" },
   'apods:PostOutbox': { en: 'Post in my outbox', fr: "Poster dans ma boîte d'envoi" },
-  'apods:QuerySparqlEndpoint': { en: 'Search on my data', fr: 'Rechercher mes données' },
   'apods:CreateWacGroup': {
     en: 'Create and manage permissions groups',
     fr: 'Créer et gérer des groupes de permissions'

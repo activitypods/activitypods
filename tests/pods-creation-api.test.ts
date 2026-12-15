@@ -182,7 +182,9 @@ describe('Test pods creation via API', () => {
       body: `
         SELECT ?type
         WHERE {
-          <${projectUri}> a ?type
+          GRAPH <${projectUri}> {
+            <${projectUri}> a ?type
+          }
         }
       `,
       headers: new fetch.Headers({

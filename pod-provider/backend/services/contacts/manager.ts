@@ -147,7 +147,9 @@ const ContactsManagerSchema = {
           query: sanitizeSparqlQuery`
             PREFIX as: <https://www.w3.org/ns/activitystreams#>
             DELETE WHERE {
-              ?collection as:items <${actorToDelete}> .
+              GRAPH ?collection {
+                ?collection as:items <${actorToDelete}> .
+              }
             }
           `,
           dataset
@@ -156,9 +158,9 @@ const ContactsManagerSchema = {
         // Get all cached resources from this Pod
         const result = await ctx.call('triplestore.query', {
           query: `
-            SELECT DISTINCT ?resourceUri 
+            SELECT DISTINCT ?resourceUri
             WHERE {
-              ?resourceUri ?p ?o .
+              GRAPH ?resourceUri { ?s ?p ?o }
               FILTER( STRSTARTS( STR(?resourceUri), "${urlJoin(storageUrl, '/')}" ) ) .
             }
           `,
@@ -179,11 +181,17 @@ const ContactsManagerSchema = {
             PREFIX as: <https://www.w3.org/ns/activitystreams#>
             PREFIX ldp: <http://www.w3.org/ns/ldp#>
             DELETE {
-              ?recipientInbox as:items ?activityUrl .
-            } 
+              GRAPH ?recipientInbox {
+                ?recipientInbox as:items ?activityUrl .
+              }
+            }
             WHERE {
-              <${recipientUri}> ldp:inbox ?recipientInbox .
-              ?recipientInbox as:items ?activityUrl .
+              GRAPH <${recipientUri}> {
+                <${recipientUri}> ldp:inbox ?recipientInbox .
+              }
+              GRAPH ?recipientInbox {
+                ?recipientInbox as:items ?activityUrl .
+              }
               FILTER( STRSTARTS( STR(?activityUrl), "${urlJoin(storageUrl, '/')}" ) ) .
             }
           `,

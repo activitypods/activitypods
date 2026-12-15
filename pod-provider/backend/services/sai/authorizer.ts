@@ -103,14 +103,16 @@ const SaiAuthorizerSchema = {
             SELECT DISTINCT ?grantee
             WHERE {
               VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
-              ?grant a ?type ;
-                interop:grantee ?grantee ;
-                interop:hasDataRegistration <${dataRegistrationUri}> ;
-                interop:accessMode <${ACL}Read> .
+              GRAPH ?grant {
+                ?grant a ?type ;
+                  interop:grantee ?grantee ;
+                  interop:hasDataRegistration <${dataRegistrationUri}> ;
+                  interop:accessMode <${ACL}Read> .
+                { ?grant interop:scopeOfGrant interop:AllFromRegistry }
+                UNION
+                { ?grant interop:hasDataInstance <${resourceUri}> }
+              }
               FILTER(STRSTARTS(STR(?grant), "${getWebIdFromUri(dataRegistrationUri)}/"))
-              { ?grant interop:scopeOfGrant interop:AllFromRegistry }
-              UNION
-              { ?grant interop:hasDataInstance <${resourceUri}> }
             }
           `,
           accept: MIME_TYPES.JSON,
@@ -133,13 +135,17 @@ const SaiAuthorizerSchema = {
             SELECT ?dataRegistrationUri ?isDataRegistration
             WHERE {
               {
-                <${uri}> a interop:DataRegistration .
+                GRAPH <${uri}> {
+                  <${uri}> a interop:DataRegistration .
+                }
                 BIND(<${uri}> AS ?dataRegistrationUri)
                 BIND(true AS ?isDataRegistration)
               }
               UNION
               {
-                ?dataRegistrationUri ldp:contains <${uri}> ; a interop:DataRegistration .
+                GRAPH ?dataRegistrationUri {
+                  ?dataRegistrationUri ldp:contains <${uri}> ; a interop:DataRegistration .
+                }
               }
             }
           `,
@@ -168,15 +174,17 @@ const SaiAuthorizerSchema = {
             WHERE {
               VALUES ?type { interop:AccessGrant interop:DelegatedAccessGrant }
               VALUES ?grantee { ${grantees.map(uri => `<${uri}>`).join(' ')} }
-              ?grant a ?type ;
-                interop:grantee ?grantee ;
-                interop:hasDataRegistration <${dataRegistrationUri}> ;
-                interop:scopeOfGrant ?scope .
+              GRAPH ?grant {
+                ?grant a ?type ;
+                  interop:grantee ?grantee ;
+                  interop:hasDataRegistration <${dataRegistrationUri}> ;
+                  interop:scopeOfGrant ?scope .
+                OPTIONAL { ?grant interop:hasDataInstance ?instance }
+                OPTIONAL { ?grant interop:accessMode ?mode }
+                OPTIONAL { ?grant interop:creatorAccessMode ?creatorMode }
+              }
               # Copies of grants issued by other Pods are ignored
               FILTER(STRSTARTS(STR(?grant), "${podUri}/"))
-              OPTIONAL { ?grant interop:hasDataInstance ?instance }
-              OPTIONAL { ?grant interop:accessMode ?mode }
-              OPTIONAL { ?grant interop:creatorAccessMode ?creatorMode }
             }
           `,
           accept: MIME_TYPES.JSON,
@@ -209,7 +217,7 @@ const SaiAuthorizerSchema = {
         const results = await ctx.call('triplestore.query', {
           query: `
             PREFIX dc: <http://purl.org/dc/terms/>
-            SELECT ?creator WHERE { <${resourceUri}> dc:creator ?creator }
+            SELECT ?creator WHERE { GRAPH <${resourceUri}> { <${resourceUri}> dc:creator ?creator } }
           `,
           accept: MIME_TYPES.JSON,
           dataset: getDatasetFromUri(resourceUri)

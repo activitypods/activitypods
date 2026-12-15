@@ -6,7 +6,6 @@ const Schema = {
   mixins: [SynchronizerService],
   settings: {
     podProvider: true,
-    mirrorGraph: false,
     synchronizeContainers: false,
     attachToLocalContainers: true
   }

@@ -441,19 +441,9 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
         const appUri = getAppUri(ctx, podWebId);
         if (!appUri) return next(ctx);
 
-        const specialRights = await getSpecialRights(ctx, appUri, podWebId);
-
-        // If the webId is a registered application, check it has the special right
-        if (appUri !== 'anon' && appUri !== 'system' && specialRights) {
-          if (!specialRights.includes('apods:QuerySparqlEndpoint')) {
-            throw new E.ForbiddenError(
-              `The application has no permission to query the SPARQL endpoint (apods:QuerySparqlEndpoint)`
-            );
-          }
-
-          // Temporarily disable WAC permissions check on public SPARQL endpoint to see how it impacts performances
-          // (In the WebaclMiddleware, for all triplestore actions, we set the webId to "system" if the webId is the Pod owner)
-          ctx.meta.webId = podWebId;
+        // The results cannot be filtered according to the app authorizations
+        if (appUri !== 'anon' && appUri !== 'system' && (await getSpecialRights(ctx, appUri, podWebId))) {
+          throw new E.ForbiddenError('Applications cannot query the SPARQL endpoint');
         }
 
         return next(ctx);

@@ -201,7 +201,6 @@ export default {
       read_inbox: 'Lire ma boîte de réception',
       read_outbox: "Lire ma boîte d'envoi",
       post_outbox: "Poster dans ma boîte d'envoi",
-      query_sparql_endpoint: 'Rechercher mes données',
       create_wac_group: 'Créer et gérer des groupes de permissions',
       create_collection: 'Créer et gérer des collections',
       update_webid: 'Modifier mon identité (WebId)',

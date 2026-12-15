@@ -78,9 +78,11 @@ const SharedResourcesSchema = {
         query: `
           PREFIX interop: <http://www.w3.org/ns/solid/interop#>
           ASK {
-            ?grant a interop:AccessGrant ;
-              interop:grantee <${podWebId}> ;
-              interop:hasDataInstance <${resourceUri}> .
+            GRAPH ?grant {
+              ?grant a interop:AccessGrant ;
+                interop:grantee <${podWebId}> ;
+                interop:hasDataInstance <${resourceUri}> .
+            }
             FILTER(?grant != <${grantUri}>)
           }
         `,

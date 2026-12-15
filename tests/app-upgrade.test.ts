@@ -83,8 +83,8 @@ describe('Test app upgrade', () => {
       'interop:hasAccessNeed': expect.anything()
     });
 
-    // We reduced the number of special rights from 7 to 6
-    expect(requiredAccessNeedGroup['apods:hasSpecialRights']).toHaveLength(6);
+    // We reduced the number of special rights from 6 to 5
+    expect(requiredAccessNeedGroup['apods:hasSpecialRights']).toHaveLength(5);
 
     const accessNeed = await appServer.call('ldp.resource.get', {
       resourceUri: requiredAccessNeedGroup['interop:hasAccessNeed'],

@@ -145,13 +145,17 @@ const RepairSchema = {
                 PREFIX interop: <http://www.w3.org/ns/solid/interop#>
                 SELECT ?grantUri ?registrationUri ?agentUri ?isApp
                 WHERE {
-                  ?grantUri a interop:AccessGrant ;
-                    interop:grantedBy <${webId}> .
-                  FILTER NOT EXISTS { ?grantUri interop:scopeOfGrant ?scope }
+                  GRAPH ?grantUri {
+                    ?grantUri a interop:AccessGrant ;
+                      interop:grantedBy <${webId}> .
+                    FILTER NOT EXISTS { ?grantUri interop:scopeOfGrant ?scope }
+                  }
                   OPTIONAL {
-                    ?registrationUri interop:hasAccessGrant ?grantUri ;
-                      interop:registeredAgent ?agentUri .
-                    BIND(EXISTS { ?registrationUri a interop:ApplicationRegistration } AS ?isApp)
+                    GRAPH ?registrationUri {
+                      ?registrationUri interop:hasAccessGrant ?grantUri ;
+                        interop:registeredAgent ?agentUri .
+                      BIND(EXISTS { ?registrationUri a interop:ApplicationRegistration } AS ?isApp)
+                    }
                   }
                 }
               `,
@@ -164,8 +168,10 @@ const RepairSchema = {
                 PREFIX interop: <http://www.w3.org/ns/solid/interop#>
                 SELECT ?dataGrantUri
                 WHERE {
-                  ?dataGrantUri a interop:DataGrant ;
-                    interop:dataOwner <${webId}> .
+                  GRAPH ?dataGrantUri {
+                    ?dataGrantUri a interop:DataGrant ;
+                      interop:dataOwner <${webId}> .
+                  }
                 }
               `,
               accept: MIME_TYPES.JSON,
@@ -181,11 +187,13 @@ const RepairSchema = {
                 PREFIX interop: <http://www.w3.org/ns/solid/interop#>
                 SELECT DISTINCT ?agentUri
                 WHERE {
-                  ?registrationUri a interop:ApplicationRegistration ;
-                    interop:registeredAgent ?agentUri .
+                  GRAPH ?registrationUri {
+                    ?registrationUri a interop:ApplicationRegistration ;
+                      interop:registeredAgent ?agentUri .
+                  }
                   FILTER NOT EXISTS {
-                    ?registrationUri interop:hasAccessGrant ?grantUri .
-                    ?grantUri interop:scopeOfGrant ?scope .
+                    GRAPH ?registrationUri { ?registrationUri interop:hasAccessGrant ?grantUri . }
+                    GRAPH ?grantUri { ?grantUri interop:scopeOfGrant ?scope . }
                   }
                 }
               `,
@@ -308,13 +316,15 @@ const RepairSchema = {
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
             SELECT ?authorizationUri ?grantee ?resourceUri ?delegationAllowed ?delegationLimit
             WHERE {
-              ?authorizationUri a interop:AccessAuthorization ;
-                interop:grantedBy <${webId}> ;
-                interop:dataOwner <${dataOwner}> ;
-                interop:grantee ?grantee ;
-                interop:hasDataInstance ?resourceUri .
-              OPTIONAL { ?authorizationUri interop:delegationAllowed ?delegationAllowed }
-              OPTIONAL { ?authorizationUri interop:delegationLimit ?delegationLimit }
+              GRAPH ?authorizationUri {
+                ?authorizationUri a interop:AccessAuthorization ;
+                  interop:grantedBy <${webId}> ;
+                  interop:dataOwner <${dataOwner}> ;
+                  interop:grantee ?grantee ;
+                  interop:hasDataInstance ?resourceUri .
+                OPTIONAL { ?authorizationUri interop:delegationAllowed ?delegationAllowed }
+                OPTIONAL { ?authorizationUri interop:delegationLimit ?delegationLimit }
+              }
             }
           `,
           accept: MIME_TYPES.JSON,
@@ -326,12 +336,16 @@ const RepairSchema = {
             PREFIX interop: <http://www.w3.org/ns/solid/interop#>
             SELECT ?grantUri ?grantee ?resourceUri
             WHERE {
-              ?registrationUri interop:hasAccessGrant ?grantUri .
-              ?grantUri a interop:DelegatedAccessGrant ;
-                interop:grantedBy <${webId}> ;
-                interop:dataOwner <${dataOwner}> ;
-                interop:grantee ?grantee ;
-                interop:hasDataInstance ?resourceUri .
+              GRAPH ?registrationUri {
+                ?registrationUri interop:hasAccessGrant ?grantUri .
+              }
+              GRAPH ?grantUri {
+                ?grantUri a interop:DelegatedAccessGrant ;
+                  interop:grantedBy <${webId}> ;
+                  interop:dataOwner <${dataOwner}> ;
+                  interop:grantee ?grantee ;
+                  interop:hasDataInstance ?resourceUri .
+              }
             }
           `,
           accept: MIME_TYPES.JSON,
@@ -386,9 +400,11 @@ const RepairSchema = {
               PREFIX interop: <http://www.w3.org/ns/solid/interop#>
               SELECT DISTINCT ?grantUri
               WHERE {
-                ?grantUri a interop:DelegatedAccessGrant ;
-                  interop:grantedBy <${webId}> ;
-                  interop:grantee <${granteeUri}> .
+                GRAPH ?grantUri {
+                  ?grantUri a interop:DelegatedAccessGrant ;
+                    interop:grantedBy <${webId}> ;
+                    interop:grantee <${granteeUri}> .
+                }
               }
             `,
             accept: MIME_TYPES.JSON,
@@ -448,12 +464,8 @@ const RepairSchema = {
             if (granteeAccount) copies.push([granteeUri, granteeAccount.username]);
             for (const [copyWebId, copyDataset] of copies) {
               for (const grantUri of new Set([...shares.grants, ...issuedGrantsUris])) {
-                const graph = await ctx.call(
-                  'ldp.remote.getGraph',
-                  { resourceUri: grantUri },
-                  { meta: { dataset: copyDataset } }
-                );
-                if (graph !== false) {
+                const exist = await ctx.call('triplestore.named-graph.exist', { uri: grantUri, dataset: copyDataset });
+                if (exist) {
                   await ctx.call(
                     'ldp.remote.delete',
                     { resourceUri: grantUri, webId: copyWebId },
@@ -599,8 +611,9 @@ const RepairSchema = {
               query: `
               SELECT ?objectUri ?collectionUri
               WHERE {
-                ?objectUri <${attachPredicate}> ?collectionUri .
-                FILTER (isuri(?objectUri))
+                GRAPH ?objectUri {
+                  ?objectUri <${attachPredicate}> ?collectionUri .
+                }
                 FILTER (strstarts(str(?collectionUri), "${webId}"))
               }
             `,
@@ -653,6 +666,7 @@ const RepairSchema = {
               const firstName = profile['vcard:given-name'][0];
               await ctx.call('triplestore.update', {
                 query: `
+                  WITH <${profile.id}>
                   DELETE {
                     <${profile.id}> <http://www.w3.org/2006/vcard/ns#given-name> ?s
                   }
@@ -679,89 +693,44 @@ const RepairSchema = {
         for (const { username: dataset } of accounts) {
           this.logger.info(`Changing base URL for dataset ${dataset}...`);
 
+          const oldGraphs = await ctx.call('triplestore.query', {
+            query: `
+              SELECT DISTINCT ?g
+              WHERE {
+                GRAPH ?g { ?s ?p ?o }
+                FILTER(STRSTARTS(STR(?g), "${oldBaseUrl}"))
+              }
+            `,
+            accept: MIME_TYPES.JSON,
+            dataset
+          });
+
+          const replaceUri = (term: string) =>
+            `IF(isIRI(${term}) && STRSTARTS(STR(${term}), "${oldBaseUrl}"), URI(REPLACE(STR(${term}), "^${oldBaseUrl}", "${newBaseUrl}")), ${term})`;
+
+          // Graph names, subjects and objects are all replaced, including in the WebACL graph
           await ctx.call('triplestore.update', {
             query: `
               DELETE {
-                ?s ?p ?oldO .
+                GRAPH ?g { ?s ?p ?o }
               }
               INSERT {
-                ?s ?p ?newO .
+                GRAPH ?newG { ?newS ?p ?newO }
               }
-              WHERE 
-              { 
-                ?s ?p ?oldO .
-                FILTER(REGEX(STR(?oldO), "${oldBaseUrl}", "i"))
-                BIND(URI(REPLACE(STR(?oldO), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newO)
+              WHERE {
+                GRAPH ?g { ?s ?p ?o }
+                BIND(${replaceUri('?g')} AS ?newG)
+                BIND(${replaceUri('?s')} AS ?newS)
+                BIND(${replaceUri('?o')} AS ?newO)
+                FILTER(!sameTerm(?g, ?newG) || !sameTerm(?s, ?newS) || !sameTerm(?o, ?newO))
               }
             `,
             dataset
           });
 
-          await ctx.call('triplestore.update', {
-            query: `
-              DELETE {
-                ?oldS ?p ?o .
-              }
-              INSERT {
-                ?newS ?p ?o .
-              }
-              WHERE 
-              { 
-                ?oldS ?p ?o .
-                FILTER(REGEX(STR(?oldS), "${oldBaseUrl}", "i"))
-                BIND(URI(REPLACE(STR(?oldS), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newS)
-              }
-            `,
-            dataset
-          });
-
-          await ctx.call('triplestore.update', {
-            query: `
-              DELETE {
-                GRAPH <http://semapps.org/webacl> { 
-                  ?s ?p ?oldO . 
-                }
-              }
-              INSERT {
-                GRAPH <http://semapps.org/webacl> { 
-                  ?s ?p ?newO .
-                }
-              }
-              WHERE 
-              { 
-                GRAPH <http://semapps.org/webacl> { 
-                  ?s ?p ?oldO .
-                  FILTER(REGEX(STR(?oldO), "${oldBaseUrl}", "i"))
-                  BIND(URI(REPLACE(STR(?oldO), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newO)
-                }
-              }
-            `,
-            dataset
-          });
-
-          await ctx.call('triplestore.update', {
-            query: `
-              DELETE {
-                GRAPH <http://semapps.org/webacl> { 
-                  ?oldS ?p ?o .
-                }
-              }
-              INSERT {
-                GRAPH <http://semapps.org/webacl> { 
-                  ?newS ?p ?o .
-                }
-              }
-              WHERE 
-              { 
-                GRAPH <http://semapps.org/webacl> { 
-                  ?oldS ?p ?o .
-                  FILTER(REGEX(STR(?oldS), "${oldBaseUrl}", "i"))
-                  BIND(URI(REPLACE(STR(?oldS), "${oldBaseUrl}", "${newBaseUrl}", "i")) AS ?newS)
-                }
-              }
-            `,
-            dataset
-          });
+          for (const { g } of oldGraphs) {
+            await ctx.call('triplestore.named-graph.delete', { uri: g.value, dataset });
+          }
         }
       }
     },

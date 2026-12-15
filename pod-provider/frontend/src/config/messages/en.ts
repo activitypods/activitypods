@@ -200,7 +200,6 @@ export default {
       read_inbox: 'Read my inbox',
       read_outbox: 'Read my outbox',
       post_outbox: 'Post in my outbox',
-      query_sparql_endpoint: 'Search on my data',
       create_wac_group: 'Create and manage permissions groups',
       create_collection: 'Create and manage collections',
       update_webid: 'Update my identity (WebId)',

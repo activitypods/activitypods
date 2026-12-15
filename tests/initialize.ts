@@ -1,6 +1,7 @@
 import path from 'path';
 import Redis from 'ioredis';
 import fs from 'fs';
+import { Parser, Writer, DataFactory } from 'n3';
 import { ServiceBroker } from 'moleculer';
 import { AuthAccountService } from '@semapps/auth';
 import { CoreService as SemAppsCoreService } from '@semapps/core';
@@ -204,7 +205,6 @@ const initializeAppServer = async (
       ldp: {
         resourcesWithContainerPath: false
       },
-      void: false,
       webid: false
     }
   });
@@ -236,6 +236,34 @@ const initializeAppServer = async (
   return broker;
 };
 
+// Each resource is stored in its own graph, with its blank nodes
+const turtleToGraphsUpdate = (turtle: string) => {
+  const quads = new Parser().parse(turtle);
+  const blankNodesGraphs: Record<string, string> = {};
+  const getGraph = (term: any) =>
+    term.termType === 'NamedNode' ? term.value.split('#')[0] : blankNodesGraphs[term.value];
+
+  let found = true;
+  while (found) {
+    found = false;
+    for (const { subject, object } of quads) {
+      if (object.termType === 'BlankNode' && !blankNodesGraphs[object.value] && getGraph(subject)) {
+        blankNodesGraphs[object.value] = getGraph(subject);
+        found = true;
+      }
+    }
+  }
+
+  const graphs: Record<string, any[]> = {};
+  for (const { subject, predicate, object } of quads) {
+    (graphs[getGraph(subject)] ||= []).push(DataFactory.quad(subject, predicate, object));
+  }
+
+  return `INSERT DATA { ${Object.entries(graphs)
+    .map(([graph, triples]) => `GRAPH <${graph}> { ${new Writer({ format: 'N-Triples' }).quadsToString(triples)} }`)
+    .join('\n')} }`;
+};
+
 const createActor = async (podProvider: any, username = 'alice') => {
   let defaultData = await fs.promises.readFile('./templates/actor_default.ttl', 'utf8');
   let aclData = await fs.promises.readFile('./templates/actor_acl.ttl', 'utf8');
@@ -255,9 +283,8 @@ const createActor = async (podProvider: any, username = 'alice') => {
     await podProvider.call('triplestore.dataset.create', { dataset: username, secure: true });
   }
 
-  await podProvider.call('triplestore.insert', {
-    resource: defaultData,
-    contentType: MIME_TYPES.TURTLE,
+  await podProvider.call('triplestore.update', {
+    query: turtleToGraphsUpdate(defaultData),
     dataset: username
   });
 

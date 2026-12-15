@@ -139,7 +139,7 @@ DELETE DATA {
 
 ## SPARQL endpoint
 
-Even though it is not required anymore by the Solid spec, every Pod comes with an SPARQL endpoint, linked to the WebID with the `void:sparqlEndpoint` predicate. Applications must request the `apods:QuerySparqlEndpoint` special right to use it.
+Even though it is not required anymore by the Solid spec, every Pod comes with an SPARQL endpoint, linked to the WebID with the `void:sparqlEndpoint` predicate. Applications cannot use it, as it does not take their authorizations into account.
 
 Only SPARQL _queries_ are supported, not [SPARQL _updates_](https://www.w3.org/TR/sparql11-update/) (You MUST use LDP or ActivityPub to modify data).
 Since the results cannot be filtered according to the WAC permissions, only the owner of the Pod can query its SPARQL endpoint.

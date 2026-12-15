@@ -35,7 +35,7 @@ describe('Test resources shared with a group cached in its storage', () => {
   // Whatever the rights, as a resource which cannot be read is skipped from the container
   const isInGroupStorage = (resourceUri: string) =>
     podProvider.call('triplestore.query', {
-      query: `ASK { <${groupProfilesUri}> <http://www.w3.org/ns/ldp#contains> <${resourceUri}> }`,
+      query: `ASK { GRAPH <${groupProfilesUri}> { <${groupProfilesUri}> <http://www.w3.org/ns/ldp#contains> <${resourceUri}> } }`,
       accept: MIME_TYPES.JSON,
       webId: 'system',
       dataset: 'acme'

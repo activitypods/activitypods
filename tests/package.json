@@ -26,6 +26,7 @@
     "dotenv-flow": "^3.2.0",
     "ioredis": "^4.27.0",
     "moleculer": "^0.14.19",
+    "n3": "^1.8.0",
     "node-fetch": "^2.6.6",
     "url-join": "^4.0.1",
     "wait-for-expect": "^3.0.2",

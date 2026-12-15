@@ -25,10 +25,12 @@ const PodActivitiesWatcherSchema = {
     const nodes = await this.broker.call('triplestore.query', {
       query: `
         SELECT DISTINCT ?specialRights ?actorUri
-        WHERE { 
-          ?appRegistration a <http://www.w3.org/ns/solid/interop#ApplicationRegistration> .
-          ?appRegistration <http://activitypods.org/ns/core#hasSpecialRights> ?specialRights .
-          ?appRegistration <http://www.w3.org/ns/solid/interop#registeredBy> ?actorUri
+        WHERE {
+          GRAPH ?appRegistration {
+            ?appRegistration a <http://www.w3.org/ns/solid/interop#ApplicationRegistration> .
+            ?appRegistration <http://activitypods.org/ns/core#hasSpecialRights> ?specialRights .
+            ?appRegistration <http://www.w3.org/ns/solid/interop#registeredBy> ?actorUri
+          }
         }
       `,
       accept: MIME_TYPES.JSON,

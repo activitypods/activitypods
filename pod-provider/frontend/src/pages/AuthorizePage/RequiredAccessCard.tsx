@@ -14,7 +14,6 @@ const SPECIAL_RIGHTS: Record<string, { key: string; icon: React.ElementType; gro
   'apods:ReadInbox': { key: 'read_inbox', icon: MoveToInboxOutlinedIcon, groupLabel: true },
   'apods:ReadOutbox': { key: 'read_outbox', icon: OutboxOutlinedIcon, groupLabel: true },
   'apods:PostOutbox': { key: 'post_outbox', icon: OutboxOutlinedIcon, groupLabel: true },
-  'apods:QuerySparqlEndpoint': { key: 'query_sparql_endpoint', icon: KeyOutlinedIcon },
   'apods:CreateWacGroup': { key: 'create_wac_group', icon: KeyOutlinedIcon },
   'apods:CreateCollection': { key: 'create_collection', icon: KeyOutlinedIcon },
   'apods:UpdateWebId': { key: 'update_webid', icon: KeyOutlinedIcon }

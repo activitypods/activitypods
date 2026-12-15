@@ -5,7 +5,6 @@ import FolderIcon from '@mui/icons-material/Folder';
 import CreateNewFolderIcon from '@mui/icons-material/CreateNewFolder';
 import OutboxIcon from '@mui/icons-material/Outbox';
 import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
-import SearchIcon from '@mui/icons-material/Search';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
@@ -25,10 +24,6 @@ const specialRights = {
   'apods:PostOutbox': {
     label: 'app.authorization.post_outbox',
     icon: OutboxIcon
-  },
-  'apods:QuerySparqlEndpoint': {
-    label: 'app.authorization.query_sparql_endpoint',
-    icon: SearchIcon
   },
   'apods:CreateWacGroup': {
     label: 'app.authorization.create_wac_group',

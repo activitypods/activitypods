@@ -58,15 +58,14 @@ An access need is either a special right or an object with these properties:
 
 The special rights are:
 
-| Special right               | The app can                          |
-| --------------------------- | ------------------------------------ |
-| `apods:ReadInbox`           | Read the user's inbox                |
-| `apods:ReadOutbox`          | Read the user's outbox               |
-| `apods:PostOutbox`          | Post in the user's outbox            |
-| `apods:QuerySparqlEndpoint` | Search on the user's data            |
-| `apods:CreateWacGroup`      | Create and manage permissions groups |
-| `apods:CreateCollection`    | Create and manage collections        |
-| `apods:UpdateWebId`         | Update the user's WebID              |
+| Special right            | The app can                          |
+| ------------------------ | ------------------------------------ |
+| `apods:ReadInbox`        | Read the user's inbox                |
+| `apods:ReadOutbox`       | Read the user's outbox               |
+| `apods:PostOutbox`       | Post in the user's outbox            |
+| `apods:CreateWacGroup`   | Create and manage permissions groups |
+| `apods:CreateCollection` | Create and manage collections        |
+| `apods:UpdateWebId`      | Update the user's WebID              |
 
 ## Command line
 

@@ -498,14 +498,15 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
 
         // If the webId is a registered application
         if (specialRights) {
-          // If the app is trying to get the outbox or inbox, use webId system to improve performances
+          // If the app is allowed to read the outbox or inbox, read it as the Pod owner to improve performances
+          // (Not as system, or the items stored in other Pods would be fetched without HTTP signature)
           if (collectionUri === urlJoin(podWebId, 'outbox')) {
             if (specialRights.includes('apods:ReadOutbox')) {
-              ctx.params.webId = 'system';
+              ctx.params.webId = podWebId;
             }
           } else if (collectionUri === urlJoin(podWebId, 'inbox')) {
             if (specialRights.includes('apods:ReadInbox')) {
-              ctx.params.webId = 'system';
+              ctx.params.webId = podWebId;
             }
           }
         }

@@ -8,6 +8,7 @@ import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
 import GroupAddIcon from '@mui/icons-material/GroupAdd';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
+import GroupsIcon from '@mui/icons-material/Groups';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { arrayOf } from '../../utils';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
@@ -36,6 +37,10 @@ const specialRights = {
   'apods:UpdateWebId': {
     label: 'app.authorization.update_webid',
     icon: ManageAccountsIcon
+  },
+  'interop:ReadRoles': {
+    label: 'app.authorization.read_roles',
+    icon: GroupsIcon
   }
 };
 

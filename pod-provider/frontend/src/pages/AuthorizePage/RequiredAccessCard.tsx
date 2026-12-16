@@ -6,6 +6,7 @@ import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import MoveToInboxOutlinedIcon from '@mui/icons-material/MoveToInboxOutlined';
 import OutboxOutlinedIcon from '@mui/icons-material/OutboxOutlined';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined';
 import { colors } from '../../common/screen/ScreenLayout';
 import useFetchShapeTree from '../../hooks/useFetchShapeTree';
 import { arrayOf } from '../../utils';
@@ -16,7 +17,8 @@ const SPECIAL_RIGHTS: Record<string, { key: string; icon: React.ElementType; gro
   'apods:PostOutbox': { key: 'post_outbox', icon: OutboxOutlinedIcon, groupLabel: true },
   'apods:CreateWacGroup': { key: 'create_wac_group', icon: KeyOutlinedIcon },
   'apods:CreateCollection': { key: 'create_collection', icon: KeyOutlinedIcon },
-  'apods:UpdateWebId': { key: 'update_webid', icon: KeyOutlinedIcon }
+  'apods:UpdateWebId': { key: 'update_webid', icon: KeyOutlinedIcon },
+  'interop:ReadRoles': { key: 'read_roles', icon: GroupsOutlinedIcon }
 };
 
 // acl:Append and acl:Write may still be requested by older apps

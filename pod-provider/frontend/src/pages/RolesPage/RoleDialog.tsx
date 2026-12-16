@@ -18,7 +18,7 @@ import {
   Checkbox
 } from '@mui/material';
 import useRoleLabel from '../../hooks/useRoleLabel';
-import { GroupRole, GroupRoleData } from '../../hooks/useGroupMembers';
+import { Role, RoleData } from '../../hooks/useRoles';
 
 export const SPECIAL_RIGHTS = [
   'interop:ReadMembers',
@@ -30,14 +30,15 @@ export const SPECIAL_RIGHTS = [
 
 type Props = {
   open: boolean;
-  role?: GroupRole;
-  roles: GroupRole[];
+  role?: Role;
+  roles: Role[];
   rights: string[];
+  withSpecialRights: boolean;
   onClose: () => void;
-  onSave: (data: GroupRoleData) => Promise<void>;
+  onSave: (data: RoleData) => Promise<void>;
 };
 
-const RoleDialog = ({ open, role, roles, rights, onClose, onSave }: Props) => {
+const RoleDialog = ({ open, role, roles, rights, withSpecialRights, onClose, onSave }: Props) => {
   const translate = useTranslate();
   const roleLabel = useRoleLabel();
   const [label, setLabel] = useState('');
@@ -104,28 +105,30 @@ const RoleDialog = ({ open, role, roles, rights, onClose, onSave }: Props) => {
             </Select>
           </FormControl>
         )}
-        <FormControl component="fieldset" margin="dense">
-          <FormLabel component="legend">{translate('app.input.special_rights')}</FormLabel>
-          <FormGroup>
-            {SPECIAL_RIGHTS.map(right => (
-              <FormControlLabel
-                key={right}
-                control={
-                  <Checkbox
-                    checked={specialRights.includes(right)}
-                    disabled={!rights.includes(right)}
-                    onChange={e =>
-                      setSpecialRights(
-                        e.target.checked ? [...specialRights, right] : specialRights.filter(r => r !== right)
-                      )
-                    }
-                  />
-                }
-                label={translate(`app.special_right.${right.split(':')[1]}`)}
-              />
-            ))}
-          </FormGroup>
-        </FormControl>
+        {withSpecialRights && (
+          <FormControl component="fieldset" margin="dense">
+            <FormLabel component="legend">{translate('app.input.special_rights')}</FormLabel>
+            <FormGroup>
+              {SPECIAL_RIGHTS.map(right => (
+                <FormControlLabel
+                  key={right}
+                  control={
+                    <Checkbox
+                      checked={specialRights.includes(right)}
+                      disabled={!rights.includes(right)}
+                      onChange={e =>
+                        setSpecialRights(
+                          e.target.checked ? [...specialRights, right] : specialRights.filter(r => r !== right)
+                        )
+                      }
+                    />
+                  }
+                  label={translate(`app.special_right.${right.split(':')[1]}`)}
+                />
+              ))}
+            </FormGroup>
+          </FormControl>
+        )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{translate('ra.action.cancel')}</Button>

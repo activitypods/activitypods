@@ -87,15 +87,6 @@ const ChangesNotifierSchema = {
     async getRecipients(ctx, resourceUri: string, dataRegistrationUri: string, actor: any) {
       const recipients: string[] = await ctx.call('sai.authorizer.getGrantees', { resourceUri, dataRegistrationUri });
 
-      // The contacts keep a copy of the profile (until they get it through a role)
-      if (actor.url === resourceUri && actor['apods:contacts']) {
-        const contacts = await ctx.call('activitypub.collection.get', {
-          resourceUri: actor['apods:contacts'],
-          webId: 'system'
-        });
-        recipients.push(...arrayOf(contacts.items));
-      }
-
       const isPublic = recipients.includes(PUBLIC_URI);
       const agents = [...new Set(recipients)].filter(uri => uri !== actor.id && uri !== PUBLIC_URI);
       return isPublic ? [...agents, actor.followers, PUBLIC_URI] : agents;

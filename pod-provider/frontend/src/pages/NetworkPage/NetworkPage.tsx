@@ -6,7 +6,7 @@ import { useCheckAuthenticated } from '@semapps/auth-provider';
 import List from '../../layout/List';
 import ProfileCard from '../../common/cards/ProfileCard';
 import ShareContactCard from '../../common/cards/ShareContactCard';
-import TagsButton from '../../common/buttons/TagsButton';
+import RolesButton from '../../common/buttons/RolesButton';
 import GroupsButton from '../../common/buttons/GroupsButton';
 import ContactRequestsBlock from '../../common/blocks/ContactRequestsBlock';
 import { formatUsername } from '../../utils';
@@ -23,7 +23,7 @@ const NetworkPage = () => {
       <List
         resource="Profile"
         title={translate('app.page.contacts')}
-        actions={[<TagsButton />, <GroupsButton />]}
+        actions={[<RolesButton />, <GroupsButton />]}
         asides={xs ? [<ShareContactCard />] : [<ProfileCard />, <ShareContactCard />]}
         sort={{ field: 'vcard:given-name', order: 'ASC' }}
         perPage={1000}

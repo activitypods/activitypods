@@ -74,7 +74,7 @@ const ManagementService = {
           if (
             account.group &&
             !(await ctx.call('role-registrations.hasRole', {
-              groupWebId: account.webId,
+              podWebId: account.webId,
               agentUri: webId,
               role: 'owner'
             }))
@@ -107,7 +107,7 @@ const ManagementService = {
         // TODO In the future, it would be good to send the activity to as many servers as possible
         // This is in order to delete cached versions of the account.
         if (account.group) {
-          const members = await ctx.call('role-registrations.getMembers', { groupWebId: account.webId });
+          const members = await ctx.call('role-registrations.getMembers', { podWebId: account.webId });
           recipients = [actor.followers, ...Object.keys(members), PUBLIC_URI];
         } else {
           const contactsCollection = await ctx.call('activitypub.collection.get', {
@@ -179,7 +179,7 @@ const ManagementService = {
           if (
             account.group &&
             !(await ctx.call('role-registrations.hasRole', {
-              groupWebId: account.webId,
+              podWebId: account.webId,
               agentUri: webId,
               role: 'owner'
             }))

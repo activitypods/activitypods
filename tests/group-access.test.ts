@@ -44,7 +44,7 @@ describe('Test access to groups data through roles', () => {
   const call = (actor: any, actionName: string, params: any) =>
     podProvider.call(actionName, params, { meta: { webId: actor.id } });
 
-  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { groupWebId, role });
+  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role });
 
   // The registries, the registered applications and the private type index
   const getRegistries = async () => {
@@ -147,15 +147,15 @@ describe('Test access to groups data through roles', () => {
   test('Removing someone from the Admin role removes its access to the registries', async () => {
     await removeFromRole(craig, 'admin');
     await expect(canReadRegistries(craig)).resolves.not.toContain(true);
-    await expect(podProvider.call('role-registrations.getMembers', { groupWebId })).resolves.not.toHaveProperty(
-      craig.id
-    );
+    await expect(
+      podProvider.call('role-registrations.getMembers', { podWebId: groupWebId })
+    ).resolves.not.toHaveProperty(craig.id);
   });
 
   test('A custom role extending the Admin role gives access to the registries', async () => {
     const adminUri = await getRoleUri('admin');
     await podProvider.call('role-registrations.createRole', {
-      groupWebId,
+      podWebId: groupWebId,
       slug: 'moderator',
       role: { 'skos:prefLabel': 'Moderator', 'interop:hasMember': bob.id }
     });
@@ -170,12 +170,12 @@ describe('Test access to groups data through roles', () => {
 
   test('Deleting a role removes the access it gave to the registries', async () => {
     await podProvider.call('role-registrations.deleteRole', {
-      groupWebId,
+      podWebId: groupWebId,
       resourceUri: await getRoleUri('moderator')
     });
     await expect(canReadRegistries(bob)).resolves.not.toContain(true);
 
-    const members = await podProvider.call('role-registrations.getMembers', { groupWebId });
+    const members = await podProvider.call('role-registrations.getMembers', { podWebId: groupWebId });
     expect(Object.keys(members).sort()).toEqual([alice.id, bob.id].sort());
   });
 
@@ -235,7 +235,7 @@ describe('Test access to groups data through roles', () => {
 
   test('A member added to a role extending the shared role gets the access and a grant', async () => {
     await podProvider.call('role-registrations.createRole', {
-      groupWebId,
+      podWebId: groupWebId,
       slug: 'volunteer',
       role: { 'skos:prefLabel': 'Volunteer', 'interop:hasMember': craig.id }
     });
@@ -454,7 +454,7 @@ describe('Test access to groups data through roles', () => {
 
     // A custom role may get or lose the ManageAccess right
     await podProvider.call('role-registrations.createRole', {
-      groupWebId,
+      podWebId: groupWebId,
       slug: 'auditor',
       role: { 'skos:prefLabel': 'Auditor', 'interop:hasMember': bob.id }
     });
@@ -467,7 +467,7 @@ describe('Test access to groups data through roles', () => {
     });
     await expect(canRead(bob)).resolves.not.toContain(false);
 
-    await podProvider.call('role-registrations.deleteRole', { groupWebId, resourceUri: auditorUri });
+    await podProvider.call('role-registrations.deleteRole', { podWebId: groupWebId, resourceUri: auditorUri });
     await expect(canRead(bob)).resolves.not.toContain(true);
   });
 });

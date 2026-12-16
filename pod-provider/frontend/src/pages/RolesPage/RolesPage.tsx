@@ -7,20 +7,20 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import Header from '../../common/Header';
 import ListView from '../../layout/ListView';
 import useRealmContext from '../../hooks/useRealmContext';
-import useGroupMembers, { GroupRole, GroupRoleData } from '../../hooks/useGroupMembers';
+import useRoles, { Role, RoleData } from '../../hooks/useRoles';
 import useRoleLabel from '../../hooks/useRoleLabel';
 import RoleDialog from './RoleDialog';
 
-const GroupRolesPage = () => {
+const RolesPage = () => {
   const translate = useTranslate();
   const notify = useNotify();
   const roleLabel = useRoleLabel();
-  const { isLoading: isGroupLoading, data: group } = useRealmContext() as any;
-  const { roles, rights, isLoading, createRole, updateRole, deleteRole } = useGroupMembers();
-  const [editedRole, setEditedRole] = useState<GroupRole | null>();
-  const [deletedRole, setDeletedRole] = useState<GroupRole | null>();
+  const { isGroup, isLoading: isRealmLoading, data: realm } = useRealmContext() as any;
+  const { roles, rights, isLoading, createRole, updateRole, deleteRole } = useRoles();
+  const [editedRole, setEditedRole] = useState<Role | null>();
+  const [deletedRole, setDeletedRole] = useState<Role | null>();
 
-  if (isGroupLoading) return null;
+  if (isRealmLoading) return null;
 
   const canManageRoles = rights.includes('interop:ManageRoles');
 
@@ -33,14 +33,21 @@ const GroupRolesPage = () => {
     }
   };
 
-  const describe = (role: GroupRole) =>
-    role.specialRights.length > 0
-      ? role.specialRights.map(right => translate(`app.special_right.${right.split(':')[1]}`)).join(' · ')
-      : translate('app.helper.no_special_rights');
+  // Personal pods have no special rights
+  const describe = (role: Role) =>
+    !isGroup
+      ? translate('app.helper.members_count', { smart_count: role.members.length })
+      : role.specialRights.length > 0
+        ? role.specialRights.map(right => translate(`app.special_right.${right.split(':')[1]}`)).join(' · ')
+        : translate('app.helper.no_special_rights');
 
   return (
     <>
-      <Header title="app.titles.group_roles" titleVariables={{ groupName: group.fullName }} />
+      {isGroup ? (
+        <Header title="app.titles.group_roles" titleVariables={{ groupName: realm.fullName }} />
+      ) : (
+        <Header title="app.titles.my_roles" />
+      )}
       <ListView
         title={translate('app.page.roles')}
         actions={
@@ -91,8 +98,9 @@ const GroupRolesPage = () => {
         role={editedRole || undefined}
         roles={roles || []}
         rights={rights}
+        withSpecialRights={isGroup}
         onClose={() => setEditedRole(undefined)}
-        onSave={(data: GroupRoleData) => run(() => (editedRole ? updateRole(editedRole.id, data) : createRole(data)))}
+        onSave={(data: RoleData) => run(() => (editedRole ? updateRole(editedRole.id, data) : createRole(data)))}
       />
       <Confirm
         isOpen={!!deletedRole}
@@ -109,4 +117,4 @@ const GroupRolesPage = () => {
   );
 };
 
-export default GroupRolesPage;
+export default RolesPage;

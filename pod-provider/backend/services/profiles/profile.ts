@@ -22,7 +22,7 @@ const ProfilesProfileSchema = {
     newResourcesPermissions: {},
     typeIndex: 'public'
   },
-  dependencies: ['activitypub', 'webacl'],
+  dependencies: ['activitypub', 'role-registrations', 'access-authorizations'],
   events: {
     'auth.registered': {
       async handler(ctx) {
@@ -64,22 +64,12 @@ const ProfilesProfileSchema = {
           webId
         });
 
-        // TODO put this on the contacts app
-        // Create a WebACL group for the user's contact
-        const { groupUri: contactsGroupUri } = await ctx.call('webacl.group.create', {
-          groupSlug: new URL(webId).pathname + '/contacts',
-          webId
-        });
-
-        // Authorize this group to view the user's profile
-        await ctx.call('webacl.resource.addRights', {
+        // The profile is shared with the contacts
+        const contactsRoleUri = await ctx.call('role-registrations.initializeForPerson', { podWebId: webId });
+        await ctx.call('access-authorizations.addForSingleResource', {
           resourceUri: profileUri,
-          additionalRights: {
-            group: {
-              uri: contactsGroupUri,
-              read: true
-            }
-          },
+          grantee: contactsRoleUri,
+          accessModes: ['acl:Read'],
           webId
         });
       }
@@ -177,41 +167,6 @@ const ProfilesProfileSchema = {
         }
       }
     }
-    // TODO give permissions to read home address to all contacts ?
-    // The action webacl.group.getUri need to be published first
-    //   after: {
-    //     async put(ctx, res) {
-    //       const { oldData, newData, webId } = res;
-    //       if (newData['vcard:hasAddress'] !== oldData['vcard:hasAddress']) {
-    //         const contactsGroupUri = await ctx.call('webacl.group.getUri', { groupSlug: new URL(webId).pathname + '/contacts' })
-    //         if (newData['vcard:hasAddress']) {
-    //           await ctx.call('webacl.resource.addRights', {
-    //             resourceUri: newData['vcard:hasAddress'],
-    //             additionalRights: {
-    //               group: {
-    //                 uri: contactsGroupUri,
-    //                 read: true,
-    //               },
-    //             },
-    //             webId,
-    //           });
-    //         }
-    //         if (oldData['vcard:hasAddress']) {
-    //           await ctx.call('webacl.resource.removeRights', {
-    //             resourceUri: oldData['vcard:hasAddress'],
-    //             rights: {
-    //               group: {
-    //                 uri: contactsGroupUri,
-    //                 read: true,
-    //               },
-    //             },
-    //             webId,
-    //           });
-    //         }
-    //       }
-    //       return res;
-    //     }
-    //   }
   }
 } satisfies ServiceSchema;
 

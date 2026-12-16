@@ -2,47 +2,30 @@ import { useCallback, useEffect, useState } from 'react';
 import urlJoin from 'url-join';
 import { useDataProvider } from 'react-admin';
 import useGroupRights from './useGroupRights';
+import useRoles from './useRoles';
 
 export type GroupMember = { webId: string; roles: string[]; invited?: boolean; requested?: boolean; content?: string };
-
-export type GroupRole = {
-  id: string;
-  uri: string;
-  label: string;
-  isDefaultRole: boolean;
-  isSystemRole: boolean;
-  extendsRoles: string[];
-  specialRights: string[];
-};
-
-export type GroupRoleData = Pick<GroupRole, 'label' | 'extendsRoles' | 'specialRights'>;
 
 const useGroupMembers = () => {
   const dataProvider = useDataProvider();
   const { endpoint, isOwner, rights, isLoading: isRightsLoading } = useGroupRights();
+  const { roles, isLoading: isRolesLoading, refetch: refetchRoles, addRoleMember, removeRoleMember } = useRoles();
   const [members, setMembers] = useState<GroupMember[]>();
-  const [roles, setRoles] = useState<GroupRole[]>();
   const [isLoading, setIsLoading] = useState(true);
 
   const canReadMembers = rights.includes('interop:ReadMembers');
 
-  const refetch = useCallback(async () => {
-    if (!canReadMembers) {
-      setIsLoading(false);
-      return;
+  const refetchMembers = useCallback(async () => {
+    if (canReadMembers) {
+      const { json } = await dataProvider.fetch(urlJoin(endpoint!, 'members'));
+      setMembers(json);
     }
-    const [{ json: membersJson }, { json: rolesJson }] = await Promise.all([
-      dataProvider.fetch(urlJoin(endpoint!, 'members')),
-      dataProvider.fetch(urlJoin(endpoint!, 'roles'))
-    ]);
-    setMembers(membersJson);
-    setRoles(rolesJson);
     setIsLoading(false);
   }, [dataProvider, endpoint, canReadMembers]);
 
   useEffect(() => {
-    if (endpoint && !isRightsLoading) refetch();
-  }, [endpoint, isRightsLoading, refetch]);
+    if (endpoint && !isRightsLoading) refetchMembers();
+  }, [endpoint, isRightsLoading, refetchMembers]);
 
   const send = useCallback(
     async (path: string, method: string, body?: object) => {
@@ -51,30 +34,34 @@ const useGroupMembers = () => {
         body: body && JSON.stringify(body),
         headers: new Headers({ 'Content-Type': 'application/json' })
       });
-      await refetch();
+      await Promise.all([refetchMembers(), refetchRoles()]);
     },
-    [dataProvider, endpoint, refetch]
+    [dataProvider, endpoint, refetchMembers, refetchRoles]
+  );
+
+  // The owners are handled by the groups API, the other roles by the roles API
+  const toggleRole = useCallback(
+    async (role: string, memberUri: string, hasRole: boolean) => {
+      if (role === 'owner') {
+        await send('owners', hasRole ? 'DELETE' : 'POST', { memberUri });
+      } else {
+        await (hasRole ? removeRoleMember(role, memberUri) : addRoleMember(role, memberUri));
+        await refetchMembers();
+      }
+    },
+    [send, addRoleMember, removeRoleMember, refetchMembers]
   );
 
   return {
     members,
     roles,
-    isLoading: isRightsLoading || isLoading,
-    refetch,
+    isLoading: isRightsLoading || isLoading || isRolesLoading,
     isOwner,
     rights,
     addMember: (memberUri: string) => send('members', 'POST', { memberUri }),
     removeMember: (memberUri: string) => send('members', 'DELETE', { memberUri }),
-    addRoleMember: (role: string, memberUri: string) => send(`roles/${role}/members`, 'POST', { memberUri }),
-    removeRoleMember: (role: string, memberUri: string) => send(`roles/${role}/members`, 'DELETE', { memberUri }),
-    createRole: (data: GroupRoleData) => send('roles', 'POST', data),
-    updateRole: (role: string, data: GroupRoleData) => send(`roles/${role}`, 'PUT', data),
-    deleteRole: (role: string) => send(`roles/${role}`, 'DELETE')
+    toggleRole
   };
 };
 
 export default useGroupMembers;
-
-// Roles that the member only has because another of their roles extends them
-export const getInheritedRoles = (memberRoles: string[], roles: GroupRole[] = []) =>
-  roles.filter(role => memberRoles.includes(role.id)).flatMap(role => role.extendsRoles);

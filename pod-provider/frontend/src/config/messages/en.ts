@@ -66,6 +66,7 @@ export default {
       owner: 'Owner',
       admin: 'Admin',
       member: 'Member',
+      contacts: 'Contacts',
       invited: 'Invitation sent'
     },
     special_right: {
@@ -79,18 +80,6 @@ export default {
       OpenJoin: 'Open',
       ModeratedJoin: 'On request',
       InviteOnly: 'By invitation'
-    },
-    tag: {
-      members: 'Members',
-      no_members: "The tag hasn't been attributed yet",
-      label: 'Name',
-      remove_members: 'Remove selected',
-      profile_name: 'Name',
-      tag: 'Tag',
-      profile: 'Profile',
-      create: 'New tag',
-      add_members: 'Add members',
-      group: 'Group'
     },
     page: {
       my_pod: 'My Pod',
@@ -114,8 +103,6 @@ export default {
       create_profile: 'Create your profile',
       authorize: 'Authorization required',
       share: 'Share',
-      groups: 'Tags',
-      groups_short: 'Tags',
       invite: '%{username} invited you to their network',
       invite_loading: 'Invitation loading...',
       invite_connect: 'Do you want to connect with %{username}?',
@@ -203,6 +190,7 @@ export default {
       create_wac_group: 'Create and manage permissions groups',
       create_collection: 'Create and manage collections',
       update_webid: 'Update my identity (WebId)',
+      read_roles: 'See my roles and their members',
       unknown: 'Unknown special right "%{key}"'
     },
     card: {
@@ -254,6 +242,7 @@ export default {
       add_member: 'Choose one of your contacts, or enter the ID of a user (format: @bob@server.com).',
       remove_member: 'Do you really want to remove %{name} from the group?',
       no_special_rights: 'No special rights',
+      members_count: '%{smart_count} member |||| %{smart_count} members',
       cancel_invitation: 'Do you really want to cancel the invitation sent to %{name}?',
       delete_role: 'Do you really want to delete the role %{role}? Its members will stay in the group.',
       leave_group: 'Do you really want to leave the group %{name}?',
@@ -417,6 +406,7 @@ export default {
       group_settings: 'Group settings of %{groupName} - %{appName}',
       group_members: 'Members of %{groupName} - %{appName}',
       group_roles: 'Roles of %{groupName} - %{appName}',
+      my_roles: 'My roles - %{appName}',
       my_groups: 'My groups - %{appName}',
       share: 'Share - %{appName}'
     },

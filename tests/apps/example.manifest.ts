@@ -17,7 +17,8 @@ export default {
         'apods:PostOutbox',
         'apods:CreateWacGroup',
         'apods:CreateCollection',
-        'apods:UpdateWebId'
+        'apods:UpdateWebId',
+        'interop:ReadRoles'
       ],
       optional: [
         {

@@ -30,7 +30,7 @@ const OwnerAuthorizerSchema = {
           try {
             return await ctx.call(
               'role-registrations.hasRole',
-              { groupWebId: podWebId, agentUri: webId, role: 'owner' },
+              { podWebId, agentUri: webId, role: 'owner' },
               { meta: { dataset: getDatasetFromUri(podWebId) } }
             );
           } finally {

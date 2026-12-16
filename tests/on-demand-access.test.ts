@@ -44,7 +44,8 @@ describe('Optional access needs granted on demand', () => {
   const getOptionalGroup = () => {
     const documents = getDocuments();
     return Object.values(documents).find(
-      (doc: any) => doc.type === 'interop:AccessNeedGroup' && doc['interop:accessNecessity'] === 'interop:AccessOptional'
+      (doc: any) =>
+        doc.type === 'interop:AccessNeedGroup' && doc['interop:accessNecessity'] === 'interop:AccessOptional'
     );
   };
 
@@ -102,7 +103,10 @@ describe('Optional access needs granted on demand', () => {
     storages = { org: group['pim:storage'] };
 
     await podProvider.call('role-registrations.addMember', {
-      roleRegistrationUri: await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' }),
+      roleRegistrationUri: await podProvider.call('role-registrations.getUri', {
+        podWebId: groupWebId,
+        role: 'member'
+      }),
       agentUri: bob.id
     });
 

@@ -9,7 +9,6 @@ import { arraysEqual, createLock, intersectModes } from '../../../utils.ts';
 const INTEROP = 'http://www.w3.org/ns/solid/interop#';
 
 // Authorizations with a role as grantee generate one grant per effective member of the role
-// For the data of the pod, the rights are given through the WAC group of the role
 // With the interop:All scope, the members also get a delegated grant for each data shared with the group,
 // on the same shape tree and with the right to delegate it
 // May be returned as a string by the triplestore
@@ -30,17 +29,17 @@ const RoleAccessSchema = {
     addFromAuthorization: {
       async handler(ctx) {
         const { authorization } = ctx.params;
-        const groupWebId = authorization['interop:grantedBy'];
+        const podWebId = authorization['interop:grantedBy'];
 
         let replacedAuthorization;
         if (authorization['interop:replaces']) {
           replacedAuthorization = await ctx.call('access-authorizations.get', {
             resourceUri: authorization['interop:replaces'],
-            webId: groupWebId
+            webId: podWebId
           });
         }
 
-        const members = await ctx.call('role-registrations.getEffectiveMembers', { groupWebId });
+        const members = await ctx.call('role-registrations.getEffectiveMembers', { podWebId });
         const roleMembers = members[authorization['interop:grantee']] || [];
         await this.syncGrants(ctx, authorization, roleMembers, replacedAuthorization);
         await this.syncDelegatedGrants(ctx, authorization, roleMembers);
@@ -73,7 +72,7 @@ const RoleAccessSchema = {
         });
         if (authorizations.length === 0) return;
 
-        const members = await ctx.call('role-registrations.getEffectiveMembers', { groupWebId: podWebId });
+        const members = await ctx.call('role-registrations.getEffectiveMembers', { podWebId });
         for (const authorization of authorizations) {
           const roleMembers = members[authorization['interop:grantee']];
           if (roleMembers) await this.syncDelegatedGrants(ctx, authorization, roleMembers);
@@ -84,13 +83,13 @@ const RoleAccessSchema = {
     syncGrants: {
       // Create or delete the grants of the members, after the members of the roles changed
       async handler(ctx) {
-        const { groupWebId } = ctx.params;
+        const { podWebId } = ctx.params;
 
-        const containerUri = await ctx.call('access-authorizations.getContainerUri', { webId: groupWebId });
+        const containerUri = await ctx.call('access-authorizations.getContainerUri', { webId: podWebId });
         await ctx.call('access-authorizations.waitForContainerCreation', { containerUri });
 
-        const members = await ctx.call('role-registrations.getEffectiveMembers', { groupWebId });
-        const container = await ctx.call('access-authorizations.list', { webId: groupWebId });
+        const members = await ctx.call('role-registrations.getEffectiveMembers', { podWebId });
+        const container = await ctx.call('access-authorizations.list', { webId: podWebId });
 
         for (const authorization of arrayOf(container['ldp:contains'])) {
           const roleMembers = members[authorization['interop:grantee']];
@@ -103,10 +102,10 @@ const RoleAccessSchema = {
     }
   },
   methods: {
-    // The delegated grants are issued and deleted by the group, in a context of their own
-    callAsGroup(groupWebId: string, actionName: string, params: any) {
+    // The delegated grants are issued and deleted by the pod, in a context of their own
+    callAsPod(podWebId: string, actionName: string, params: any) {
       return this.broker.call(actionName, params, {
-        meta: { webId: groupWebId, dataset: getDatasetFromUri(groupWebId) }
+        meta: { webId: podWebId, dataset: getDatasetFromUri(podWebId) }
       });
     },
     async listGrants(ctx, authorization) {
@@ -168,18 +167,18 @@ const RoleAccessSchema = {
     async syncDelegatedGrants(ctx, authorization, membersUris: string[]) {
       if (authorization['interop:scopeOfAuthorization'] !== 'interop:All') return;
 
-      const groupWebId = authorization['interop:grantedBy'];
+      const podWebId = authorization['interop:grantedBy'];
       const roleUri = authorization['interop:grantee'];
       const shapeTreeUri = authorization['interop:registeredShapeTree'];
 
-      const unlock = await this.lock([groupWebId, roleUri, shapeTreeUri].join('|'));
+      const unlock = await this.lock([podWebId, roleUri, shapeTreeUri].join('|'));
       try {
         const receivedContainer = await ctx.call('access-grants.list', {
           filters: { [`${INTEROP}registeredShapeTree`]: shapeTreeUri },
-          webId: groupWebId
+          webId: podWebId
         });
         const receivedGrants = arrayOf(receivedContainer['ldp:contains']).filter(
-          (grant: any) => grant['interop:dataOwner'] !== groupWebId && isDelegable(grant)
+          (grant: any) => grant['interop:dataOwner'] !== podWebId && isDelegable(grant)
         );
 
         const expected = receivedGrants.flatMap((grant: any) => {
@@ -193,13 +192,13 @@ const RoleAccessSchema = {
           if (accessModes.length === 0 && creatorAccessModes.length === 0) return [];
 
           return membersUris
-            .filter(memberUri => memberUri !== grant['interop:dataOwner'] && memberUri !== groupWebId)
+            .filter(memberUri => memberUri !== grant['interop:dataOwner'] && memberUri !== podWebId)
             .map(memberUri => ({
               ...copyGrant(grant),
               type: 'interop:DelegatedAccessGrant',
               'interop:grantee': memberUri,
               'interop:granteeType': 'interop:SocialAgent',
-              'interop:grantedBy': groupWebId,
+              'interop:grantedBy': podWebId,
               'interop:delegationOfGrant': getId(grant),
               'interop:accessMode': accessModes,
               'interop:creatorAccessMode': creatorAccessModes.length > 0 ? creatorAccessModes : undefined,
@@ -213,7 +212,7 @@ const RoleAccessSchema = {
             [`${INTEROP}derivedFromRoleRegistration`]: roleUri,
             [`${INTEROP}registeredShapeTree`]: shapeTreeUri
           },
-          webId: groupWebId
+          webId: podWebId
         });
         const existing = arrayOf(existingContainer['ldp:contains']);
 
@@ -225,21 +224,21 @@ const RoleAccessSchema = {
 
         for (const delegatedGrant of existing) {
           if (!expected.some((e: any) => same(e, delegatedGrant))) {
-            await this.callAsGroup(groupWebId, 'delegated-access-grants.remoteDelete', { delegatedGrant });
+            await this.callAsPod(podWebId, 'delegated-access-grants.remoteDelete', { delegatedGrant });
           }
         }
 
         for (const delegatedGrant of expected) {
           if (existing.some((e: any) => same(e, delegatedGrant))) continue;
           try {
-            const delegatedGrantUri = await this.callAsGroup(groupWebId, 'delegated-access-grants.remoteIssue', {
+            const delegatedGrantUri = await this.callAsPod(podWebId, 'delegated-access-grants.remoteIssue', {
               delegatedGrant
             });
             const outboxUri = await ctx.call('activitypub.actor.getCollectionUri', {
-              actorUri: groupWebId,
+              actorUri: podWebId,
               predicate: 'outbox'
             });
-            await this.callAsGroup(groupWebId, 'activitypub.outbox.post', {
+            await this.callAsPod(podWebId, 'activitypub.outbox.post', {
               collectionUri: outboxUri,
               type: ACTIVITY_TYPES.CREATE,
               object: delegatedGrantUri,

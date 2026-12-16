@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import urlJoin from 'url-join';
 import rdf from '@rdfjs/data-model';
-import { useTranslate, useDataProvider, useGetIdentity, useNotify } from 'react-admin';
+import { useTranslate, useDataProvider, useNotify } from 'react-admin';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCheckAuthenticated } from '@semapps/auth-provider';
 import { Box, ButtonBase } from '@mui/material';
@@ -38,7 +38,6 @@ const CreateGroupPage = () => {
   const dataProvider = useDataProvider();
   // @ts-expect-error TS(2554): Expected 1 arguments, but got 0.
   useCheckAuthenticated();
-  const { data: identity } = useGetIdentity();
   const [searchParams] = useSearchParams();
   // An app may ask to come back with the WebID of the new group
   const redirect = searchParams.get('redirect');
@@ -74,16 +73,6 @@ const CreateGroupPage = () => {
         });
 
         groupWebId = createGroupResponse.headers.get('Location')!;
-
-        // Claim the group with the user webId
-        await dataProvider.fetch(
-          urlJoin(podProviderUrl, '.account', identity!.webIdData.preferredUsername, 'claimGroup'),
-          {
-            method: 'POST',
-            body: JSON.stringify({ groupWebId }),
-            headers: new Headers({ 'Content-Type': 'application/json' })
-          }
-        );
         setCreatedGroup({ id, webId: groupWebId });
       }
 

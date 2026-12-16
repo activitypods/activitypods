@@ -39,7 +39,7 @@ describe('Test joining groups', () => {
   };
 
   const getMembers = async () => {
-    const memberUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' });
+    const memberUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'member' });
     const member = await podProvider.call('role-registrations.get', { resourceUri: memberUri, webId: 'system' });
     return arrayOf(member['interop:hasMember']);
   };

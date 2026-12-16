@@ -54,7 +54,8 @@ const AuthorizationEndpointSchema = {
 
         return {
           ...(resourceUri ? { resourceUri } : { shapeTreeUri }),
-          ...(isGroup && (await this.getGrantees(ctx, podWebId))),
+          isGroup,
+          ...(await this.getGrantees(ctx, podWebId, isGroup)),
           // The rights the user may give, if they are not an admin
           ...(delegateModes && { delegateModes, delegateCreatorModes }),
           authorizations: authorizations.map((authorization: any) => ({
@@ -90,7 +91,7 @@ const AuthorizationEndpointSchema = {
 
         // The data of a group can only be shared with its roles and its members
         if (isGroup) {
-          const { roles, members } = await this.getGrantees(ctx, podWebId);
+          const { roles, members } = await this.getGrantees(ctx, podWebId, isGroup);
           const allowedGrantees = [...roles.map((role: any) => role.uri), ...members];
           for (const { grantee, accessModes, creatorAccessModes } of authorizations) {
             if (!allowedGrantees.includes(grantee) && !getPublicAgentClass(grantee))
@@ -174,7 +175,7 @@ const AuthorizationEndpointSchema = {
       if (!account.group) throw403('Only the pod owner can manage its authorizations');
 
       const hasRight = await ctx.call('role-registrations.hasSpecialRight', {
-        groupWebId: podWebId,
+        podWebId,
         agentUri: webId,
         right: 'interop:ManageAccess'
       });
@@ -233,9 +234,10 @@ const AuthorizationEndpointSchema = {
       const account = await ctx.call('auth.account.findByWebId', { webId: agentUri });
       return !!account?.group;
     },
-    async getGrantees(ctx, groupWebId) {
-      const roles = await ctx.call('role-registrations.listForGroup', { groupWebId });
-      const members = await ctx.call('role-registrations.getEffectiveMembers', { groupWebId });
+    // On a personal pod, the data can be shared with anyone, so only the roles are returned
+    async getGrantees(ctx, podWebId, isGroup) {
+      const roles = await ctx.call('role-registrations.listForPod', { podWebId });
+      const members = await ctx.call('role-registrations.getEffectiveMembers', { podWebId });
       return {
         roles: roles.map((role: any) => ({
           uri: getId(role),
@@ -244,9 +246,9 @@ const AuthorizationEndpointSchema = {
           // The admins have full access to the data of the group
           isAdmin: arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageAccess'),
           isDefaultRole: role['interop:isDefaultRole'] === true,
-          membersCount: arrayOf(members[getId(role)]).filter(uri => uri !== groupWebId).length
+          membersCount: arrayOf(members[getId(role)]).filter(uri => uri !== podWebId).length
         })),
-        members: [...new Set(Object.values(members).flat())].filter(uri => uri !== groupWebId)
+        ...(isGroup && { members: [...new Set(Object.values(members).flat())].filter(uri => uri !== podWebId) })
       };
     }
   }

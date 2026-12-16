@@ -212,6 +212,23 @@ describe('Requests made by an app with an OIDC token', () => {
     expect(res.status).toBe(403);
   });
 
+  test('The app reads the roles of the user and their members', async () => {
+    await alice.call('contacts.manager.updateContactsRole', {
+      podWebId: alice.id,
+      contactUri: bob.id,
+      isContact: true
+    });
+
+    let res = await fetchAs(alice, 'http://localhost:3000/.account/alice/roles');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject([
+      { id: 'contacts', label: 'Contacts', isDefaultRole: true, isSystemRole: true, members: [bob.id] }
+    ]);
+
+    res = await fetchAs(alice, 'http://localhost:3000/.account/bob/roles');
+    expect(res.status).toBe(403);
+  });
+
   const fetchOnBehalfOf = (actor: any, url: string, headers = {}) =>
     appServer.fetch(url, { headers: { Accept: MIME_TYPES.JSON, ...headers }, webId: actor?.id });
 

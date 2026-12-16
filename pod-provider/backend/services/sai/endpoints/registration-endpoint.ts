@@ -588,7 +588,6 @@ const RegistrationEndpointSchema = {
           webId
         });
       }
-
     },
 
     async isPublicInGroup(ctx, groupWebId: string, shapeTreeUri: string) {
@@ -670,11 +669,7 @@ const RegistrationEndpointSchema = {
       if (!(await ctx.call('app-registrations.getForAgent', { agentUri: appUri, podWebId: storage }, { meta }))) {
         throw new MoleculerError(`The application is not registered on ${storage}`, 403, 'FORBIDDEN');
       }
-      const roles = await ctx.call(
-        'role-registrations.listForAgent',
-        { groupWebId: storage, agentUri: webId },
-        { meta }
-      );
+      const roles = await ctx.call('role-registrations.listForAgent', { podWebId: storage, agentUri: webId }, { meta });
       if (roles.length === 0) throw new MoleculerError(`You are not a member of ${storage}`, 403, 'FORBIDDEN');
     },
 
@@ -734,7 +729,7 @@ const RegistrationEndpointSchema = {
           account.group &&
           (await ctx.call(
             'role-registrations.hasSpecialRight',
-            { groupWebId: podWebId, agentUri: ctx.meta.webId, right: 'interop:ManageAccess' },
+            { podWebId, agentUri: ctx.meta.webId, right: 'interop:ManageAccess' },
             { meta: { dataset: account.username } }
           ));
         if (!hasRight)

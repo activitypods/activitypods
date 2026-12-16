@@ -18,11 +18,33 @@ const RoleRegistrationsSchema = {
   },
   dependencies: ['role-registry', 'auth.account'],
   actions: {
+    initializeForPerson: {
+      async handler(ctx) {
+        const { podWebId } = ctx.params;
+
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
+        await this.actions.waitForContainerCreation({ containerUri }, { parentCtx: ctx });
+
+        return await this.actions.createRole(
+          {
+            podWebId,
+            slug: 'contacts',
+            role: {
+              'skos:prefLabel': 'Contacts',
+              'interop:isSystemRole': true,
+              'interop:isDefaultRole': true
+            }
+          },
+          { parentCtx: ctx }
+        );
+      }
+    },
+
     initializeForGroup: {
       async handler(ctx) {
-        const { groupWebId, ownerWebId } = ctx.params;
+        const { podWebId, ownerWebId } = ctx.params;
 
-        const containerUri = await this.actions.getContainerUri({ webId: groupWebId }, { parentCtx: ctx });
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
         await this.actions.waitForContainerCreation({ containerUri }, { parentCtx: ctx });
 
         const specialRights = [
@@ -34,7 +56,7 @@ const RoleRegistrationsSchema = {
 
         await this.actions.createRole(
           {
-            groupWebId,
+            podWebId,
             slug: 'member',
             role: {
               'skos:prefLabel': 'Member',
@@ -48,7 +70,7 @@ const RoleRegistrationsSchema = {
 
         const adminUri = await this.actions.createRole(
           {
-            groupWebId,
+            podWebId,
             slug: 'admin',
             role: { 'skos:prefLabel': 'Admin', 'interop:hasSpecialRight': specialRights }
           },
@@ -58,7 +80,7 @@ const RoleRegistrationsSchema = {
         // The Owner role keeps its own rights, as the Admin role may be deleted
         await this.actions.createRole(
           {
-            groupWebId,
+            podWebId,
             slug: 'owner',
             role: {
               'skos:prefLabel': 'Owner',
@@ -75,17 +97,17 @@ const RoleRegistrationsSchema = {
 
     createRole: {
       async handler(ctx) {
-        const { groupWebId, slug, role } = ctx.params;
+        const { podWebId, slug, role } = ctx.params;
 
-        const containerUri = await this.actions.getContainerUri({ webId: groupWebId }, { parentCtx: ctx });
-        const authAgentUri = await ctx.call('auth-agent.waitForResourceCreation', { webId: groupWebId });
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
+        const authAgentUri = await ctx.call('auth-agent.waitForResourceCreation', { webId: podWebId });
         const now = new Date().toISOString();
 
         const roleRegistrationUri = await this.actions.post(
           {
             resource: {
               type: 'interop:RoleRegistration',
-              'interop:registeredBy': groupWebId,
+              'interop:registeredBy': podWebId,
               'interop:registeredWith': authAgentUri,
               'interop:registeredAt': now,
               'interop:updatedAt': now,
@@ -94,14 +116,14 @@ const RoleRegistrationsSchema = {
             containerUri,
             slug,
             contentType: MIME_TYPES.JSON,
-            webId: groupWebId
+            webId: podWebId
           },
           { parentCtx: ctx }
         );
 
-        await ctx.call('role-registry.add', { podWebId: groupWebId, roleRegistrationUri });
-        await this.syncAccess(ctx, groupWebId);
-        if (this.canManageAccess(role)) await this.setAdminRights(ctx, groupWebId, roleRegistrationUri, true);
+        await ctx.call('role-registry.add', { podWebId: podWebId, roleRegistrationUri });
+        await this.syncAccess(ctx, podWebId);
+        if (this.canManageAccess(role)) await this.setAdminRights(ctx, podWebId, roleRegistrationUri, true);
 
         return roleRegistrationUri;
       }
@@ -121,14 +143,14 @@ const RoleRegistrationsSchema = {
           { parentCtx: ctx }
         );
 
-        const groupWebId = roleRegistration['interop:registeredBy'];
+        const podWebId = roleRegistration['interop:registeredBy'];
         if (role['interop:extendsRole'] !== undefined) {
-          await this.syncAccess(ctx, groupWebId);
+          await this.syncAccess(ctx, podWebId);
         }
         if (role['interop:hasSpecialRight'] !== undefined) {
           const canManageAccess = this.canManageAccess(role);
           if (canManageAccess !== this.canManageAccess(roleRegistration)) {
-            await this.setAdminRights(ctx, groupWebId, resourceUri, canManageAccess);
+            await this.setAdminRights(ctx, podWebId, resourceUri, canManageAccess);
           }
         }
       }
@@ -137,19 +159,19 @@ const RoleRegistrationsSchema = {
     addAdminAccess: {
       // Give full access to a new data registration to the roles with the ManageAccess right
       async handler(ctx) {
-        const { groupWebId, dataRegistrationUri } = ctx.params;
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
+        const { podWebId, dataRegistrationUri } = ctx.params;
+        const roles = await this.actions.listForPod({ podWebId }, { parentCtx: ctx });
         for (const role of roles.filter((r: any) => this.canManageAccess(r))) {
-          await this.setAdminAccess(ctx, groupWebId, getId(role), dataRegistrationUri, true);
+          await this.setAdminAccess(ctx, podWebId, getId(role), dataRegistrationUri, true);
         }
       }
     },
 
     deleteRole: {
       async handler(ctx) {
-        const { groupWebId, resourceUri } = ctx.params;
+        const { podWebId, resourceUri } = ctx.params;
 
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
+        const roles = await this.actions.listForPod({ podWebId }, { parentCtx: ctx });
         for (const role of roles) {
           if (arrayOf(role['interop:extendsRole']).includes(resourceUri)) {
             await this.actions.patch(
@@ -170,11 +192,11 @@ const RoleRegistrationsSchema = {
         }
 
         const roleRegistration = await this.actions.get({ resourceUri, webId: 'system' }, { parentCtx: ctx });
-        if (this.canManageAccess(roleRegistration)) await this.setAdminRights(ctx, groupWebId, resourceUri, false);
+        if (this.canManageAccess(roleRegistration)) await this.setAdminRights(ctx, podWebId, resourceUri, false);
 
-        await ctx.call('role-registry.remove', { podWebId: groupWebId, roleRegistrationUri: resourceUri });
+        await ctx.call('role-registry.remove', { podWebId: podWebId, roleRegistrationUri: resourceUri });
         await this.actions.delete({ resourceUri, webId: 'system' }, { parentCtx: ctx });
-        await this.syncAccess(ctx, groupWebId);
+        await this.syncAccess(ctx, podWebId);
       }
     },
 
@@ -197,8 +219,8 @@ const RoleRegistrationsSchema = {
 
     getEffectiveMembers: {
       async handler(ctx) {
-        const { groupWebId } = ctx.params;
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
+        const { podWebId } = ctx.params;
+        const roles = await this.actions.listForPod({ podWebId }, { parentCtx: ctx });
         const effectiveMembers = this.getEffectiveMembers(roles);
         return Object.fromEntries([...effectiveMembers].map(([roleUri, members]) => [roleUri, [...members]]));
       }
@@ -206,8 +228,8 @@ const RoleRegistrationsSchema = {
 
     getUri: {
       async handler(ctx) {
-        const { groupWebId, role } = ctx.params;
-        const containerUri = await this.actions.getContainerUri({ webId: groupWebId }, { parentCtx: ctx });
+        const { podWebId, role } = ctx.params;
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
         const uris: string[] = await ctx.call('ldp.container.getUris', { containerUri });
         return uris.find(uri => getSlugFromUri(uri) === role);
       }
@@ -221,10 +243,10 @@ const RoleRegistrationsSchema = {
       }
     },
 
-    listForGroup: {
+    listForPod: {
       async handler(ctx) {
-        const { groupWebId } = ctx.params;
-        const containerUri = await this.actions.getContainerUri({ webId: groupWebId }, { parentCtx: ctx });
+        const { podWebId } = ctx.params;
+        const containerUri = await this.actions.getContainerUri({ webId: podWebId }, { parentCtx: ctx });
         // Read as system, otherwise the permissions of each role are checked
         const container = await this.actions.list({ containerUri, webId: 'system' }, { parentCtx: ctx });
         return arrayOf(container['ldp:contains']);
@@ -234,8 +256,8 @@ const RoleRegistrationsSchema = {
     getMembers: {
       // Returns the members with all their roles, including the inherited ones
       async handler(ctx) {
-        const { groupWebId } = ctx.params;
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
+        const { podWebId } = ctx.params;
+        const roles = await this.actions.listForPod({ podWebId }, { parentCtx: ctx });
         const effectiveMembers = this.getEffectiveMembers(roles);
 
         const members: Record<string, string[]> = {};
@@ -250,8 +272,8 @@ const RoleRegistrationsSchema = {
 
     listForAgent: {
       async handler(ctx) {
-        const { groupWebId, agentUri, direct = false } = ctx.params;
-        const roles = await this.actions.listForGroup({ groupWebId }, { parentCtx: ctx });
+        const { podWebId, agentUri, direct = false } = ctx.params;
+        const roles = await this.actions.listForPod({ podWebId }, { parentCtx: ctx });
         if (direct) return roles.filter((role: any) => arrayOf(role['interop:hasMember']).includes(agentUri));
 
         const effectiveMembers = this.getEffectiveMembers(roles);
@@ -261,16 +283,16 @@ const RoleRegistrationsSchema = {
 
     hasRole: {
       async handler(ctx) {
-        const { groupWebId, agentUri, role, direct = false } = ctx.params;
-        const roles = await this.actions.listForAgent({ groupWebId, agentUri, direct }, { parentCtx: ctx });
+        const { podWebId, agentUri, role, direct = false } = ctx.params;
+        const roles = await this.actions.listForAgent({ podWebId, agentUri, direct }, { parentCtx: ctx });
         return roles.some((r: any) => getSlugFromUri(getId(r)) === role);
       }
     },
 
     hasSpecialRight: {
       async handler(ctx) {
-        const { groupWebId, agentUri, right } = ctx.params;
-        const roles = await this.actions.listForAgent({ groupWebId, agentUri }, { parentCtx: ctx });
+        const { podWebId, agentUri, right } = ctx.params;
+        const roles = await this.actions.listForAgent({ podWebId, agentUri }, { parentCtx: ctx });
         return roles.some((role: any) => arrayOf(role['interop:hasSpecialRight']).includes(right));
       }
     },
@@ -294,29 +316,29 @@ const RoleRegistrationsSchema = {
     }
   },
   methods: {
-    async syncAccess(ctx, groupWebId) {
-      await ctx.call('role-access.syncGrants', { groupWebId });
+    async syncAccess(ctx, podWebId) {
+      await ctx.call('role-access.syncGrants', { podWebId });
     },
     canManageAccess(role) {
       return arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageAccess');
     },
     // The roles with the ManageAccess right have full access to the data of the group
     // They can also read the registries (see the sai.authorizer)
-    async setAdminRights(ctx, groupWebId: string, roleRegistrationUri: string, granted: boolean) {
-      const dataRegistryUri = await ctx.call('data-registry.waitForResourceCreation', { webId: groupWebId });
+    async setAdminRights(ctx, podWebId: string, roleRegistrationUri: string, granted: boolean) {
+      const dataRegistryUri = await ctx.call('data-registry.waitForResourceCreation', { webId: podWebId });
       const dataRegistry = await ctx.call('data-registry.get', { resourceUri: dataRegistryUri, webId: 'system' });
       for (const dataRegistrationUri of arrayOf(dataRegistry['interop:hasDataRegistration'])) {
-        await this.setAdminAccess(ctx, groupWebId, roleRegistrationUri, dataRegistrationUri, granted);
+        await this.setAdminAccess(ctx, podWebId, roleRegistrationUri, dataRegistrationUri, granted);
       }
     },
-    async setAdminAccess(ctx, groupWebId: string, roleRegistrationUri: string, dataRegistrationUri: string, granted) {
+    async setAdminAccess(ctx, podWebId: string, roleRegistrationUri: string, dataRegistrationUri: string, granted) {
       const dataRegistration = await ctx.call('data-registrations.get', { dataRegistrationUri });
       const params = {
         shapeTreeUri: dataRegistration['interop:registeredShapeTree'],
         grantee: roleRegistrationUri,
-        webId: groupWebId
+        webId: podWebId
       };
-      const opts = { meta: { webId: groupWebId, dataset: getDatasetFromUri(groupWebId) } };
+      const opts = { meta: { webId: podWebId, dataset: getDatasetFromUri(podWebId) } };
       if (granted) {
         await ctx.call(
           'access-authorizations.addForShapeTree',

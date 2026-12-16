@@ -1,6 +1,6 @@
 import urlJoin from 'url-join';
 import { ControlledContainerMixin, arrayOf, isObject } from '@semapps/ldp';
-import { ACTIVITY_TYPES, OBJECT_TYPES, ActivitiesHandlerMixin } from '@semapps/activitypub';
+import { ACTIVITY_TYPES, OBJECT_TYPES, PUBLIC_URI, ActivitiesHandlerMixin } from '@semapps/activitypub';
 import * as CONFIG from '../../config/config.ts';
 import { ServiceSchema } from 'moleculer';
 
@@ -24,12 +24,24 @@ const ContactsMessageSchema = {
         }
       },
       async onEmit(ctx: any, activity: any, emitterUri: any) {
-        // Ensure the recipients are in the contacts WebACL group of the emitter so they can see his profile (and respond him)
+        // Share the profile with the recipients who are not contacts, so they know who writes to them
+        const emitter = await ctx.call('activitypub.actor.get', { actorUri: emitterUri });
         for (let targetUri of arrayOf(activity.to)) {
-          await ctx.call('webacl.group.addMember', {
-            groupSlug: new URL(emitterUri).pathname + '/contacts',
-            memberUri: targetUri,
-            webId: emitterUri
+          if (targetUri === PUBLIC_URI) continue;
+          const isContact = await ctx.call('activitypub.collection.includes', {
+            collectionUri: emitter['apods:contacts'],
+            itemUri: targetUri
+          });
+          if (isContact) continue;
+          // The recipients may also be collections (e.g. the followers)
+          const target = await ctx.call('activitypub.actor.get', { actorUri: targetUri }).catch(() => undefined);
+          if (!target?.inbox) continue;
+
+          await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: targetUri, podWebId: emitterUri });
+          await ctx.call('access-authorizations.addForSingleResource', {
+            resourceUri: emitter.url,
+            grantee: targetUri,
+            accessModes: ['acl:Read']
           });
         }
       },

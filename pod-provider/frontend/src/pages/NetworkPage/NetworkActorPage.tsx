@@ -19,10 +19,11 @@ import ContactCard from '../../common/cards/ContactCard';
 import ContactField from '../../common/fields/ContactField';
 import MainList from '../../common/list/MainList/MainList';
 import BlockAnonymous from '../../common/BlockAnonymous';
-import TagsListEdit from '../../common/tags/TagsListEdit';
 import ShowView from '../../layout/ShowView';
 import ValueField from '../../common/fields/ValueField';
 import useActor from '../../hooks/useActor';
+import useRoles from '../../hooks/useRoles';
+import ContactRolesField from './ContactRolesField';
 import GroupPage from '../GroupsPage/GroupPage';
 import { isGroupActor } from '../../utils';
 
@@ -74,6 +75,9 @@ const NetworkActorPage = () => {
   }, [webfinger, webfingerId, setActorUri]);
 
   const actor = useActor(actorUri, { loadPrivateProfile: !publicProfileOnly });
+  const { roles, addRoleMember, removeRoleMember } = useRoles();
+  // Only contacts can be given roles
+  const isContact = roles?.some(role => role.isDefaultRole && role.members.includes(actorUri!));
 
   if (actor.isLoading) return null;
 
@@ -111,15 +115,13 @@ const NetworkActorPage = () => {
                 options={{ month: 'long', day: 'numeric', year: 'numeric' }}
               />
               {!actor.isLoggedUser && (
-                <TagsListEdit
-                  source="id"
-                  addLabel
-                  label={translate('app.tag.tag')}
-                  relationshipPredicate="vcard:hasMember"
-                  namePredicate="vcard:label"
-                  avatarPredicate="vcard:photo"
-                  tagResource="Tag"
-                  recordIdPredicate="id"
+                <ContactRolesField
+                  value={isContact ? actorUri : undefined}
+                  label="app.page.roles"
+                  roles={roles || []}
+                  onToggle={(role, memberUri, hasRole) =>
+                    hasRole ? removeRoleMember(role, memberUri) : addRoleMember(role, memberUri)
+                  }
                 />
               )}
             </Hero>

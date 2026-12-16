@@ -104,7 +104,7 @@ describe('Test private data of members shared with a group', () => {
     await call(alice, 'groups.create', { id: 'acme', type: 'foaf:Organization' });
     groupWebId = urlJoin(new URL(alice.id).origin, 'acme');
 
-    memberRoleUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' });
+    memberRoleUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'member' });
     for (const actor of [bob, craig]) {
       await podProvider.call('role-registrations.addMember', {
         roleRegistrationUri: memberRoleUri,

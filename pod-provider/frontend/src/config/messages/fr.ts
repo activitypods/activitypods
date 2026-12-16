@@ -65,6 +65,7 @@ export default {
       owner: 'Propriétaire',
       admin: 'Administrateur',
       member: 'Membre',
+      contacts: 'Contacts',
       invited: 'Invitation envoyée'
     },
     special_right: {
@@ -78,18 +79,6 @@ export default {
       OpenJoin: 'Libre',
       ModeratedJoin: 'Sur demande',
       InviteOnly: 'Sur invitation'
-    },
-    tag: {
-      members: 'Contacts',
-      no_members: "L'étiquette n'a pas encore été attribuée",
-      label: 'Nom',
-      remove_members: 'Retirer sélection',
-      profile_name: 'Nom',
-      tag: 'Étiquette',
-      profile: 'Profil',
-      create: 'Nouvelle étiquette',
-      add_members: 'Ajouter des membres',
-      group: 'Groupe'
     },
     page: {
       my_pod: 'Mon porte-données',
@@ -113,8 +102,6 @@ export default {
       create_profile: 'Créez votre profil',
       authorize: 'Autorisation requise',
       share: 'Partager',
-      groups: 'Étiquettes',
-      groups_short: 'Étiquettes',
       invite: '%{username} souhaite vous inviter dans son réseau',
       invite_loading: "Chargement de l'invitation...",
       invite_connect: '%{username} souhaite vous inviter dans son réseau',
@@ -204,6 +191,7 @@ export default {
       create_wac_group: 'Créer et gérer des groupes de permissions',
       create_collection: 'Créer et gérer des collections',
       update_webid: 'Modifier mon identité (WebId)',
+      read_roles: 'Voir mes rôles et leurs membres',
       unknown: 'Permission inconnue "%{key}"'
     },
     card: {
@@ -252,6 +240,7 @@ export default {
         "Choisissez un de vos contacts, ou saisissez l'identifiant d'un utilisateur (format : @bob@serveur.com).",
       remove_member: 'Voulez-vous vraiment retirer %{name} du groupe ?',
       no_special_rights: 'Pas de droits spéciaux',
+      members_count: '%{smart_count} membre |||| %{smart_count} membres',
       cancel_invitation: "Voulez-vous vraiment annuler l'invitation envoyée à %{name} ?",
       delete_role: 'Voulez-vous vraiment supprimer le rôle %{role} ? Ses membres resteront dans le groupe.',
       leave_group: 'Voulez-vous vraiment quitter le groupe %{name} ?',
@@ -427,6 +416,7 @@ export default {
       group_settings: 'Paramètres du groupe %{groupName} - %{appName}',
       group_members: 'Membres du groupe %{groupName} - %{appName}',
       group_roles: 'Rôles du groupe %{groupName} - %{appName}',
+      my_roles: 'Mes rôles - %{appName}',
       my_groups: 'Mes groupes - %{appName}',
       share: 'Partager - %{appName}'
     },

@@ -11,7 +11,8 @@ export const SPECIAL_RIGHTS = {
     fr: 'Créer et gérer des groupes de permissions'
   },
   'apods:CreateCollection': { en: 'Create and manage collections', fr: 'Créer et gérer des collections' },
-  'apods:UpdateWebId': { en: 'Update my identity (WebId)', fr: 'Modifier mon identité (WebId)' }
+  'apods:UpdateWebId': { en: 'Update my identity (WebId)', fr: 'Modifier mon identité (WebId)' },
+  'interop:ReadRoles': { en: 'See my roles and their members', fr: 'Voir mes rôles et leurs membres' }
 };
 
 export type SpecialRight = keyof typeof SPECIAL_RIGHTS;

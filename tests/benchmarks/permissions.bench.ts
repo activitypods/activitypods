@@ -103,8 +103,7 @@ describe('Benchmark permissions.has', () => {
       contentType: MIME_TYPES.JSON,
       webId: uris.group
     });
-    const getRoleUri = (role: string) =>
-      podProvider.call('role-registrations.getUri', { groupWebId: uris.group, role });
+    const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { podWebId: uris.group, role });
     await podProvider.call('role-registrations.addMember', {
       roleRegistrationUri: await getRoleUri('member'),
       agentUri: bob.id

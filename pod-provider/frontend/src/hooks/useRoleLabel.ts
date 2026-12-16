@@ -1,13 +1,18 @@
 import { useCallback } from 'react';
 import { useTranslate } from 'react-admin';
-import { GroupRole } from './useGroupMembers';
+import { Role } from './useRoles';
 
-const DEFAULT_LABELS: Record<string, string> = { member: 'Member', admin: 'Admin', owner: 'Owner' };
+const DEFAULT_LABELS: Record<string, string> = {
+  member: 'Member',
+  admin: 'Admin',
+  owner: 'Owner',
+  contacts: 'Contacts'
+};
 
 const useRoleLabel = () => {
   const translate = useTranslate();
   return useCallback(
-    (role: GroupRole) => (DEFAULT_LABELS[role.id] === role.label ? translate(`app.role.${role.id}`) : role.label),
+    (role: Role) => (DEFAULT_LABELS[role.id] === role.label ? translate(`app.role.${role.id}`) : role.label),
     [translate]
   );
 };

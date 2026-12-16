@@ -14,12 +14,8 @@ const RoleRegistrySchema = {
   dependencies: ['registry-set'],
   actions: {
     initializeResource: {
-      // Only groups have a role registry
       async handler(ctx) {
         const { webId } = ctx.params;
-
-        const account = await ctx.call('auth.account.findByWebId', { webId });
-        if (!account?.group) return;
 
         const containerUri = await this.actions.getContainerUri({ webId }, { parentCtx: ctx });
         await this.actions.waitForContainerCreation({ containerUri }, { parentCtx: ctx });

@@ -40,7 +40,7 @@ const AppStatusService = {
           const hasRight =
             account?.group &&
             (await ctx.call('role-registrations.hasSpecialRight', {
-              groupWebId: podWebId,
+              podWebId,
               agentUri: webId,
               right: 'interop:ManageAccess'
             }));

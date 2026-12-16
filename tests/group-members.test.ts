@@ -78,7 +78,7 @@ describe('Test groups members handling', () => {
 
   const getRole = async (role: string) =>
     podProvider.call('role-registrations.get', {
-      resourceUri: await podProvider.call('role-registrations.getUri', { groupWebId, role }),
+      resourceUri: await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role }),
       webId: 'system'
     });
 
@@ -123,7 +123,7 @@ describe('Test groups members handling', () => {
     });
     expect(arrayOf(roleRegistry['interop:hasRoleRegistration'])).toHaveLength(3);
 
-    const adminUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'admin' });
+    const adminUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'admin' });
     await expect(getRole('owner')).resolves.toMatchObject({
       'interop:isSystemRole': true,
       'interop:extendsRole': adminUri,
@@ -152,9 +152,23 @@ describe('Test groups members handling', () => {
     await expect(getGroups(alice)).resolves.toEqual([groupWebId]);
   });
 
-  test('Users do not have a role registry', async () => {
+  test('Users have a role registry with the Contacts role', async () => {
     const registrySet = await podProvider.call('registry-set.get', { webId: alice.id });
-    expect(registrySet['interop:hasRoleRegistry']).toBeUndefined();
+    const roleRegistry = await podProvider.call('role-registry.get', {
+      resourceUri: registrySet['interop:hasRoleRegistry'],
+      webId: 'system'
+    });
+    expect(arrayOf(roleRegistry['interop:hasRoleRegistration'])).toHaveLength(1);
+
+    const contactsUri = await podProvider.call('role-registrations.getUri', { podWebId: alice.id, role: 'contacts' });
+    const contacts = await podProvider.call('role-registrations.get', { resourceUri: contactsUri, webId: 'system' });
+    expect(contacts).toMatchObject({
+      'skos:prefLabel': 'Contacts',
+      'interop:registeredBy': alice.id,
+      'interop:isSystemRole': true,
+      'interop:isDefaultRole': true
+    });
+    expect(contacts['interop:hasMember']).toBeUndefined();
   });
 
   test('Alice invites Bob, who accepts the invitation', async () => {
@@ -248,7 +262,7 @@ describe('Test groups members handling', () => {
 
     await expect(
       podProvider.call('ldp.resource.get', {
-        resourceUri: await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' }),
+        resourceUri: await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'member' }),
         webId: bob.id
       })
     ).rejects.toThrow();
@@ -274,8 +288,8 @@ describe('Test groups members handling', () => {
     await answerInvitation(craig, craigInvite, 'Accept');
     await waitForMembership(craig);
 
-    expect((await fetchAs(bob, 'roles/owner/members', 'POST', { memberUri: craig.id })).status).toBe(403);
-    expect((await fetchAs(bob, 'roles/owner/members', 'DELETE', { memberUri: alice.id })).status).toBe(403);
+    expect((await fetchAs(bob, 'owners', 'POST', { memberUri: craig.id })).status).toBe(403);
+    expect((await fetchAs(bob, 'owners', 'DELETE', { memberUri: alice.id })).status).toBe(403);
     expect((await fetchAs(bob, 'members', 'DELETE', { memberUri: alice.id })).status).toBe(403);
 
     const owner = await getRole('owner');
@@ -309,7 +323,7 @@ describe('Test groups members handling', () => {
     });
     await expect(
       podProvider.call('role-registrations.hasSpecialRight', {
-        groupWebId,
+        podWebId: groupWebId,
         agentUri: craig.id,
         right: 'interop:ManageRoles'
       })
@@ -327,7 +341,7 @@ describe('Test groups members handling', () => {
   });
 
   test('Alice makes Bob an owner, then Bob adds Craig', async () => {
-    const res = await fetchAs(alice, 'roles/owner/members', 'POST', { memberUri: bob.id });
+    const res = await fetchAs(alice, 'owners', 'POST', { memberUri: bob.id });
     expect(res.status).toBe(200);
 
     await expect(getRole('owner')).resolves.toMatchObject({
@@ -372,7 +386,7 @@ describe('Test groups members handling', () => {
   });
 
   test('Bob removes Alice from the owners, but not himself as the last owner', async () => {
-    await call(bob, 'groups.removeRoleMember', { username: 'acme', role: 'owner', memberUri: alice.id });
+    await call(bob, 'groups.removeOwner', { username: 'acme', memberUri: alice.id });
 
     const owner = await getRole('owner');
     expect(arrayOf(owner['interop:hasMember'])).toEqual([bob.id]);
@@ -381,16 +395,16 @@ describe('Test groups members handling', () => {
       hasPermissions(podProvider, urlJoin(groupWebId, 'data'), { write: true }, alice.id)
     ).resolves.toMatchObject({ write: false });
 
-    await expect(
-      call(bob, 'groups.removeRoleMember', { username: 'acme', role: 'owner', memberUri: bob.id })
-    ).rejects.toThrow();
+    await expect(call(bob, 'groups.removeOwner', { username: 'acme', memberUri: bob.id })).rejects.toThrow();
   });
 
   test('Bob deletes the Admin role, the owners and moderators are still members', async () => {
-    const adminUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'admin' });
+    const adminUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'admin' });
     expect((await fetchAs(bob, 'roles/admin', 'DELETE')).status).toBe(200);
 
-    await expect(podProvider.call('role-registrations.getUri', { groupWebId, role: 'admin' })).resolves.toBeUndefined();
+    await expect(
+      podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'admin' })
+    ).resolves.toBeUndefined();
 
     const owner = await getRole('owner');
     expect(owner['interop:extendsRole']).toBeUndefined();

@@ -320,7 +320,7 @@ const SaiAuthorizerSchema = {
       try {
         return await ctx.call(
           'role-registrations.hasSpecialRight',
-          { groupWebId: podWebId, agentUri: webId, right: 'interop:ManageAccess' },
+          { podWebId, agentUri: webId, right: 'interop:ManageAccess' },
           { meta: { dataset: getDatasetFromUri(podWebId) } }
         );
       } finally {

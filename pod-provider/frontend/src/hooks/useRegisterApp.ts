@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import urlJoin from 'url-join';
 import { useDataProvider } from 'react-admin';
+import { isSpecialRight } from '../utils';
 
 const useRegisterApp = () => {
   const dataProvider = useDataProvider();
@@ -15,8 +16,8 @@ const useRegisterApp = () => {
         body: JSON.stringify({
           appUri,
           podWebId: podWebId || undefined,
-          acceptedAccessNeeds: grantedAccessNeeds.filter((a: any) => !a.startsWith('apods:')),
-          acceptedSpecialRights: grantedAccessNeeds.filter((a: any) => a.startsWith('apods:'))
+          acceptedAccessNeeds: grantedAccessNeeds.filter((a: string) => !isSpecialRight(a)),
+          acceptedSpecialRights: grantedAccessNeeds.filter(isSpecialRight)
         })
       });
     },

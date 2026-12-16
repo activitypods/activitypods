@@ -39,7 +39,7 @@ import CreateGroupPage from './pages/CreateGroupPage';
 import SelectGroupPage from './pages/SelectGroupPage';
 import GroupSettingsPage from './pages/SettingsPage/GroupSettingsPage';
 import GroupMembersPage from './pages/GroupMembersPage/GroupMembersPage';
-import GroupRolesPage from './pages/GroupRolesPage/GroupRolesPage';
+import RolesPage from './pages/RolesPage/RolesPage';
 import GroupsPage from './pages/GroupsPage/GroupsPage';
 import PublicProfilePage from './pages/SettingsPage/ProfilesPage/PublicProfilePage';
 import PrivateProfilePage from './pages/SettingsPage/ProfilesPage/PrivateProfilePage';
@@ -95,6 +95,7 @@ const App = () => (
             <Route index element={<NetworkPage />} />
             <Route path="request" element={<NetworkRequestPage />} />
             <Route path="groups" element={<GroupsPage />} />
+            <Route path="roles" element={<RolesPage />} />
             <Route path=":webfingerId" element={<NetworkActorPage />} />
           </Route>
           <Route path="/apps" element={<ApplicationsPage />} />
@@ -127,7 +128,7 @@ const App = () => (
             <Route path="settings">
               <Route index element={<GroupSettingsPage />} />
               <Route path="profile" element={<PublicProfilePage />} />
-              <Route path="roles" element={<GroupRolesPage />} />
+              <Route path="roles" element={<RolesPage />} />
               <Route path="advanced" element={<AdvancedSettingsPage />} />
               <Route path="export" element={<SettingsExportPage />} />
               <Route path="delete" element={<SettingsDeletePage />} />

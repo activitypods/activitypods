@@ -14,8 +14,7 @@ const GroupMembersPage = () => {
   const translate = useTranslate();
   const xs = useMediaQuery((theme: any) => theme.breakpoints.down('sm'), { noSsr: true });
   const { isLoading: isGroupLoading, data: group } = useRealmContext() as any;
-  const { members, roles, isOwner, rights, isLoading, addMember, removeMember, addRoleMember, removeRoleMember } =
-    useGroupMembers();
+  const { members, roles, isOwner, rights, isLoading, addMember, removeMember, toggleRole } = useGroupMembers();
 
   if (isGroupLoading) return null;
 
@@ -49,9 +48,7 @@ const GroupMembersPage = () => {
                   isOwner={isOwner}
                   rights={rights}
                   onRemove={removeMember}
-                  onToggleRole={(role, memberUri, hasRole) =>
-                    hasRole ? removeRoleMember(role, memberUri) : addRoleMember(role, memberUri)
-                  }
+                  onToggleRole={toggleRole}
                 />
               ))}
           </List>

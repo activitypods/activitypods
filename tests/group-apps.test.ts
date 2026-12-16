@@ -28,7 +28,7 @@ describe('Test the access of the applications of the members to the data of a gr
   const callAsGroup = (actionName: string, params: any) =>
     podProvider.call(actionName, params, { meta: { webId: groupWebId, dataset: 'acme' } });
 
-  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { groupWebId, role });
+  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role });
 
   const getAppGrants = async () => {
     const container = await call(bob, 'delegated-access-grants.list', {

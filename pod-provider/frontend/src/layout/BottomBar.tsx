@@ -47,7 +47,7 @@ const BottomBar = () => {
     if (isGroup && location.pathname.endsWith('/members')) {
       // @ts-expect-error TS(2345): Argument of type '"members"' is not assignable to ... Remove this comment to see the full error message
       setValue('members');
-    } else if (location.pathname.startsWith('/network') || location.pathname.startsWith('/Tag')) {
+    } else if (location.pathname.startsWith('/network')) {
       // @ts-expect-error TS(2345): Argument of type '"network"' is not assignable to ... Remove this comment to see the full error message
       setValue('network');
     } else if (location.pathname.startsWith('/apps') || (isGroup && location.pathname.endsWith('/apps'))) {

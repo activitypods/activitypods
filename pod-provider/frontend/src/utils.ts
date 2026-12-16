@@ -553,3 +553,6 @@ export const compressImage = async (file: File, maxSize = 200 * 1024) => {
   if (!best || best.size >= file.size) return file;
   return new File([best], file.name.replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg' });
 };
+
+// Access needs are URIs, special rights are prefixed names (apods:ReadInbox, interop:ReadRoles...)
+export const isSpecialRight = (accessNeed: string) => !/^https?:\/\//.test(accessNeed);

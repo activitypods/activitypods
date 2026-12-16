@@ -87,7 +87,10 @@ describe('Access needs targeting the storage of a group', () => {
     storages = { calendar: group['pim:storage'] };
 
     await podProvider.call('role-registrations.addMember', {
-      roleRegistrationUri: await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' }),
+      roleRegistrationUri: await podProvider.call('role-registrations.getUri', {
+        podWebId: groupWebId,
+        role: 'member'
+      }),
       agentUri: bob.id
     });
   }, 120000);
@@ -159,7 +162,10 @@ describe('Access needs targeting the storage of a group', () => {
     await expect(call(craig, 'app-status.get', { appUri: APP_URI })).resolves.toMatchObject({ upgradeNeeded: false });
 
     await podProvider.call('role-registrations.addMember', {
-      roleRegistrationUri: await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' }),
+      roleRegistrationUri: await podProvider.call('role-registrations.getUri', {
+        podWebId: groupWebId,
+        role: 'member'
+      }),
       agentUri: craig.id
     });
     await expect(call(craig, 'app-status.get', { appUri: APP_URI })).resolves.toMatchObject({ upgradeNeeded: true });

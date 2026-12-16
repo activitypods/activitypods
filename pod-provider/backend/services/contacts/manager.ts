@@ -20,11 +20,44 @@ const ContactsManagerSchema = {
       permissions: {} // This collection is only visible by the Pod owner
     }
   },
-  dependencies: ['activitypub.collections-registry', 'webacl'],
+  dependencies: ['activitypub.collections-registry', 'webacl', 'role-registrations'],
   async started() {
     await this.broker.call('activitypub.collections-registry.register', this.settings.ignoredContactsCollectionOptions);
   },
   actions: {
+    updateContactsRole: {
+      // Keep the members of the Contacts role in sync with the contacts collection
+      async handler(ctx) {
+        const { podWebId, contactUri, isContact } = ctx.params;
+
+        const roleRegistrationUri = await ctx.call('role-registrations.getUri', { podWebId, role: 'contacts' });
+        const roles = await ctx.call('role-registrations.listForAgent', {
+          podWebId,
+          agentUri: contactUri,
+          direct: true
+        });
+
+        if (isContact) {
+          if (!roles.some((role: any) => getId(role) === roleRegistrationUri)) {
+            await ctx.call('role-registrations.addMember', { roleRegistrationUri, agentUri: contactUri });
+          }
+        } else {
+          // Contacts is the default role, so the other roles must be removed too
+          await this.actions.removeFromRoles({ podWebId, agentUri: contactUri }, { parentCtx: ctx });
+        }
+      }
+    },
+
+    removeFromRoles: {
+      async handler(ctx) {
+        const { podWebId, agentUri } = ctx.params;
+        const roles = await ctx.call('role-registrations.listForAgent', { podWebId, agentUri, direct: true });
+        for (const role of roles) {
+          await ctx.call('role-registrations.removeMember', { roleRegistrationUri: getId(role), agentUri });
+        }
+      }
+    },
+
     updateCollectionsOptions: {
       async handler(ctx) {
         const { dataset } = ctx.params;
@@ -47,6 +80,15 @@ const ContactsManagerSchema = {
           collectionUri,
           item: activity.object.id
         });
+
+        const emitter = await ctx.call('activitypub.actor.get', { actorUri: emitterUri });
+        if (collectionUri === emitter['apods:contacts']) {
+          await ctx.call('contacts.manager.updateContactsRole', {
+            podWebId: emitterUri,
+            contactUri: activity.object.id,
+            isContact: true
+          });
+        }
 
         if (activity.object.url) {
           await ctx.call('ldp.remote.store', {
@@ -71,6 +113,15 @@ const ContactsManagerSchema = {
           collectionUri,
           item: activity.object.id
         });
+
+        const emitter = await ctx.call('activitypub.actor.get', { actorUri: emitterUri });
+        if (collectionUri === emitter['apods:contacts']) {
+          await ctx.call('contacts.manager.updateContactsRole', {
+            podWebId: emitterUri,
+            contactUri: activity.object.id,
+            isContact: false
+          });
+        }
 
         if (activity.object.url) {
           await ctx.call('ldp.remote.delete', {
@@ -197,6 +248,8 @@ const ContactsManagerSchema = {
           `,
           dataset
         });
+
+        await ctx.call('contacts.manager.removeFromRoles', { podWebId: recipientUri, agentUri: actorToDelete });
 
         // Remove actor from all ACL groups
         await ctx.call('triplestore.update', {

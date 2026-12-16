@@ -28,7 +28,7 @@ describe('Applications registered on a group, used by its members', () => {
   const call = (actor: any, actionName: string, params: any = {}) =>
     podProvider.call(actionName, params, { meta: { webId: actor.id, dataset: actor.preferredUsername } });
 
-  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { groupWebId, role });
+  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role });
 
   const fetchWithApp = async (actor: any, url: string) => {
     const { privateJwk } = await podProvider.call('jwk.get');

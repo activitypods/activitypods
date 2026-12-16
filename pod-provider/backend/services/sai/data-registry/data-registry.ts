@@ -35,7 +35,7 @@ const DataRegistrySchema = {
 
         const account = await ctx.call('auth.account.findByWebId', { webId: podWebId });
         if (account?.group) {
-          await ctx.call('role-registrations.addAdminAccess', { groupWebId: podWebId, dataRegistrationUri });
+          await ctx.call('role-registrations.addAdminAccess', { podWebId, dataRegistrationUri });
         }
       }
     },

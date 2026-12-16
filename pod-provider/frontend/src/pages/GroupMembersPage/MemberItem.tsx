@@ -20,11 +20,12 @@ import CancelScheduleSendIcon from '@mui/icons-material/CancelScheduleSend';
 import useActor from '../../hooks/useActor';
 import useRoleLabel from '../../hooks/useRoleLabel';
 import { formatUsername } from '../../utils';
-import { GroupMember, GroupRole, getInheritedRoles } from '../../hooks/useGroupMembers';
+import { GroupMember } from '../../hooks/useGroupMembers';
+import { Role, getInheritedRoles } from '../../hooks/useRoles';
 
 type Props = {
   member: GroupMember;
-  roles: GroupRole[];
+  roles: Role[];
   isOwner: boolean;
   rights: string[];
   onRemove: (memberUri: string) => Promise<void>;

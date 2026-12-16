@@ -139,7 +139,7 @@ const useGrantees = (authorizations: any): Grantee[] => {
   const translate = useTranslate();
   const roleLabel = useRoleLabel();
   const { data: identity } = useGetIdentity();
-  const isGroup = !!authorizations?.roles;
+  const isGroup = !!authorizations?.isGroup;
 
   const { data: socialAgentRegistrations } = useGetList(
     'SocialAgentRegistration',
@@ -171,7 +171,9 @@ const useGrantees = (authorizations: any): Grantee[] => {
       ...withoutOwnerRole(authorizations?.roles || []).map((role: any) => ({
         uri: role.uri,
         label: roleLabel(role),
-        secondary: translate('app.group.role'),
+        secondary: isGroup
+          ? translate('app.group.role')
+          : translate('app.helper.members_count', { smart_count: role.membersCount }),
         isRole: true,
         isAdmin: role.isAdmin,
         role
@@ -190,7 +192,7 @@ const useGrantees = (authorizations: any): Grantee[] => {
         };
       })
     ],
-    [authorizations, agentsUris, actors, profiles, roleLabel, translate]
+    [authorizations, isGroup, agentsUris, actors, profiles, roleLabel, translate]
   );
 };
 
@@ -215,7 +217,7 @@ const useShareForm = ({ resourceUri, shapeTreeUri, podWebId, onDone, onError }: 
   const [access, setAccess] = useState<Record<string, Access>>({});
   const { data: resource, headers } = useResource(resourceUri) as any;
   const grantees = useGrantees(authorizations);
-  const isGroup = !!authorizations?.roles;
+  const isGroup = !!authorizations?.isGroup;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
 

@@ -6,13 +6,13 @@ import GroupsIcon from '@mui/icons-material/Groups';
 import ShareIcon from '@mui/icons-material/Share';
 import useActor from '../../hooks/useActor';
 import useRoleLabel from '../../hooks/useRoleLabel';
-import useGroupMembers, { GroupRole } from '../../hooks/useGroupMembers';
+import useRoles, { Role } from '../../hooks/useRoles';
 import usePodAuthorizations from '../../hooks/usePodAuthorizations';
 import useRealmContext from '../../hooks/useRealmContext';
 import { ShareDialog, getPublicGrantee } from '../AuthorizePage/ShareScreen';
 import { arrayOf, getRights, withoutOwnerRole } from '../../utils';
 
-const GranteeItem = ({ authorization, roles, via }: { authorization: any; roles?: GroupRole[]; via?: string }) => {
+const GranteeItem = ({ authorization, roles, via }: { authorization: any; roles?: Role[]; via?: string }) => {
   const translate = useTranslate();
   const roleLabel = useRoleLabel();
   const grantee = authorization['interop:grantee'];
@@ -54,7 +54,7 @@ const AccessCard = ({ container, resourceUri }: { container: any; resourceUri?: 
   const [locale] = useLocaleState();
   const queryClient = useQueryClient();
   const { data: pod } = useRealmContext() as any;
-  const { roles } = useGroupMembers();
+  const { roles } = useRoles();
   const hiddenRolesUris = (roles || [])
     .filter(role => !withoutOwnerRole(roles || []).includes(role))
     .map(role => role.uri);

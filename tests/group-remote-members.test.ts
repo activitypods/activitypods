@@ -58,8 +58,8 @@ describe('Test the members of a group on another server', () => {
     await call(alice, 'groups.create', { id: 'acme', type: 'foaf:Organization' });
     groupWebId = urlJoin(new URL(alice.id).origin, 'acme');
 
-    memberRoleUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' });
-    adminRoleUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'admin' });
+    memberRoleUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'member' });
+    adminRoleUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'admin' });
     await podProvider.call('role-registrations.addMember', { roleRegistrationUri: memberRoleUri, agentUri: bob.id });
 
     const containerUri = await podProvider.call(

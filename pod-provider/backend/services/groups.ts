@@ -97,18 +97,13 @@ const GroupsService = {
         aliases: {
           'POST /groups': 'groups.create',
           'GET /groups': 'groups.list',
-          'POST /:username/claimGroup': 'groups.claim',
           'GET /:username/me': 'groups.getOwnRoles',
           'PUT /:username/join-policy': 'groups.setJoinPolicy',
           'GET /:username/members': 'groups.listMembers',
           'POST /:username/members': 'groups.addMember',
           'DELETE /:username/members': 'groups.removeMember',
-          'GET /:username/roles': 'groups.listRoles',
-          'POST /:username/roles': 'groups.createRole',
-          'PUT /:username/roles/:role': 'groups.updateRole',
-          'DELETE /:username/roles/:role': 'groups.deleteRole',
-          'POST /:username/roles/:role/members': 'groups.addRoleMember',
-          'DELETE /:username/roles/:role/members': 'groups.removeRoleMember'
+          'POST /:username/owners': 'groups.addOwner',
+          'DELETE /:username/owners': 'groups.removeOwner'
         },
         bodyParsers: { json: true }
       }
@@ -148,7 +143,7 @@ const GroupsService = {
 
         await this.setOwnerClaim(ctx, groupWebId, ownerWebId, true);
 
-        await ctx.call('role-registrations.initializeForGroup', { groupWebId, ownerWebId });
+        await ctx.call('role-registrations.initializeForGroup', { podWebId: groupWebId, ownerWebId });
         await this.getCollection(ctx, groupWebId, this.settings.pendingInvitationsCollectionOptions);
         await this.getCollection(ctx, groupWebId, this.settings.joinRequestsCollectionOptions);
         await this.updateMemberGroups(ctx, ownerWebId, groupWebId, true);
@@ -177,7 +172,7 @@ const GroupsService = {
         const groupWebId = await this.getGroupWebId(ctx, ctx.params.username);
         const webId = ctx.meta.webId;
 
-        const roles = await ctx.call('role-registrations.listForAgent', { groupWebId, agentUri: webId });
+        const roles = await ctx.call('role-registrations.listForAgent', { podWebId: groupWebId, agentUri: webId });
         const { join } = roles.length === 0 ? await this.findJoinRequest(ctx, groupWebId, webId) : {};
         const invitation = roles.length === 0 ? (await this.findInvitations(ctx, groupWebId, webId)).invites[0] : null;
 
@@ -195,7 +190,7 @@ const GroupsService = {
         const groupWebId = await this.getGroupWebId(ctx, ctx.params.username);
         await this.checkSpecialRight(ctx, groupWebId, 'interop:ReadMembers');
 
-        const members = await ctx.call('role-registrations.getMembers', { groupWebId });
+        const members = await ctx.call('role-registrations.getMembers', { podWebId: groupWebId });
 
         const { collectionUri, meta } = await this.getCollection(
           ctx,
@@ -241,81 +236,6 @@ const GroupsService = {
       }
     },
 
-    listRoles: {
-      async handler(ctx) {
-        const groupWebId = await this.getGroupWebId(ctx, ctx.params.username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ReadMembers');
-
-        const roles = await ctx.call('role-registrations.listForGroup', { groupWebId });
-        return roles.map((role: any) => ({
-          id: getSlugFromUri(getId(role)),
-          uri: getId(role),
-          label: role['skos:prefLabel'],
-          isDefaultRole: role['interop:isDefaultRole'] === true,
-          isSystemRole: role['interop:isSystemRole'] === true,
-          extendsRoles: arrayOf(role['interop:extendsRole']).map(uri => getSlugFromUri(uri)),
-          specialRights: arrayOf(role['interop:hasSpecialRight'])
-        }));
-      }
-    },
-
-    createRole: {
-      params: {
-        username: { type: 'string' },
-        label: { type: 'string' },
-        extendsRoles: { type: 'array', items: 'string', optional: true },
-        specialRights: { type: 'array', items: 'string', optional: true }
-      },
-      async handler(ctx) {
-        const { username, ...params } = ctx.params;
-        const groupWebId = await this.getGroupWebId(ctx, username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageRoles');
-
-        const role = await this.buildRole(ctx, groupWebId, params);
-        const roleRegistrationUri = await ctx.call('role-registrations.createRole', {
-          groupWebId,
-          slug: params.label,
-          role
-        });
-
-        return { id: getSlugFromUri(roleRegistrationUri) };
-      }
-    },
-
-    updateRole: {
-      params: {
-        username: { type: 'string' },
-        role: { type: 'string' },
-        label: { type: 'string' },
-        extendsRoles: { type: 'array', items: 'string', optional: true },
-        specialRights: { type: 'array', items: 'string', optional: true }
-      },
-      async handler(ctx) {
-        const { username, role: slug, ...params } = ctx.params;
-        const groupWebId = await this.getGroupWebId(ctx, username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageRoles');
-
-        const resourceUri = await this.getEditableRoleUri(ctx, groupWebId, slug);
-        const role = await this.buildRole(ctx, groupWebId, params, resourceUri);
-        await ctx.call('role-registrations.updateRole', { resourceUri, role });
-      }
-    },
-
-    deleteRole: {
-      params: {
-        username: { type: 'string' },
-        role: { type: 'string' }
-      },
-      async handler(ctx) {
-        const { username, role: slug } = ctx.params;
-        const groupWebId = await this.getGroupWebId(ctx, username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageRoles');
-
-        const resourceUri = await this.getEditableRoleUri(ctx, groupWebId, slug);
-        await ctx.call('role-registrations.deleteRole', { groupWebId, resourceUri });
-      }
-    },
-
     addMember: {
       params: {
         username: { type: 'string' },
@@ -341,62 +261,45 @@ const GroupsService = {
         const groupWebId = await this.getGroupWebId(ctx, username);
         await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageMembers');
 
-        await this.removeOwner(ctx, groupWebId, memberUri);
+        await this.removeFromOwners(ctx, groupWebId, memberUri);
         await this.cancelInvitation(ctx, groupWebId, memberUri);
         await this.answerJoinRequest(ctx, groupWebId, memberUri, false);
         await this.expel(ctx, groupWebId, memberUri);
       }
     },
 
-    addRoleMember: {
+    addOwner: {
       params: {
         username: { type: 'string' },
-        role: { type: 'string' },
         memberUri: { type: 'string' }
       },
       async handler(ctx) {
-        const { username, role, memberUri } = ctx.params;
+        const { username, memberUri } = ctx.params;
         const groupWebId = await this.getGroupWebId(ctx, username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageRoles');
-
-        if (role === 'owner') await this.checkOwner(ctx, groupWebId);
-        const roleRegistrationUri = await this.getRoleUri(ctx, groupWebId, role);
-
-        if (role === 'member') {
-          await this.invite(ctx, groupWebId, memberUri);
-          return;
-        }
+        await this.checkOwner(ctx, groupWebId);
 
         if (!(await this.isMember(ctx, groupWebId, memberUri)))
-          throw new E.BadRequestError('Only members of the group can be given a role');
-        if (await ctx.call('role-registrations.hasRole', { groupWebId, agentUri: memberUri, role, direct: true }))
+          throw new E.BadRequestError('Only members of the group can become owners');
+        if (await ctx.call('role-registrations.hasRole', { podWebId: groupWebId, agentUri: memberUri, role: 'owner' }))
           return;
 
+        const roleRegistrationUri = await this.getRoleUri(ctx, groupWebId, 'owner');
         await ctx.call('role-registrations.addMember', { roleRegistrationUri, agentUri: memberUri });
-        if (role === 'owner') await this.setOwnerClaim(ctx, groupWebId, memberUri, true);
+        await this.setOwnerClaim(ctx, groupWebId, memberUri, true);
       }
     },
 
-    removeRoleMember: {
+    removeOwner: {
       params: {
         username: { type: 'string' },
-        role: { type: 'string' },
         memberUri: { type: 'string' }
       },
       async handler(ctx) {
-        const { username, role, memberUri } = ctx.params;
+        const { username, memberUri } = ctx.params;
         const groupWebId = await this.getGroupWebId(ctx, username);
-        await this.checkSpecialRight(ctx, groupWebId, 'interop:ManageRoles');
+        await this.checkOwner(ctx, groupWebId);
 
-        if (role === 'owner') {
-          await this.removeOwner(ctx, groupWebId, memberUri);
-        } else if (role === 'member') {
-          await this.removeOwner(ctx, groupWebId, memberUri);
-          await this.expel(ctx, groupWebId, memberUri);
-        } else {
-          const roleRegistrationUri = await this.getRoleUri(ctx, groupWebId, role);
-          await ctx.call('role-registrations.removeMember', { roleRegistrationUri, agentUri: memberUri });
-        }
+        await this.removeFromOwners(ctx, groupWebId, memberUri);
       }
     },
 
@@ -666,65 +569,31 @@ const GroupsService = {
     async checkSpecialRight(ctx, groupWebId, right) {
       const webId = ctx.meta.webId;
       if (webId === 'system') return;
-      const hasRight = await ctx.call('role-registrations.hasSpecialRight', { groupWebId, agentUri: webId, right });
+      const hasRight = await ctx.call('role-registrations.hasSpecialRight', {
+        podWebId: groupWebId,
+        agentUri: webId,
+        right
+      });
       if (!hasRight) throw403(`You need the ${right} right on this group`);
     },
     async checkOwner(ctx, groupWebId) {
       const webId = ctx.meta.webId;
       if (webId === 'system') return;
-      const isOwner = await ctx.call('role-registrations.hasRole', { groupWebId, agentUri: webId, role: 'owner' });
+      const isOwner = await ctx.call('role-registrations.hasRole', {
+        podWebId: groupWebId,
+        agentUri: webId,
+        role: 'owner'
+      });
       if (!isOwner) throw403('Only owners can manage the Owner role');
     },
-    async getEditableRoleUri(ctx, groupWebId, role) {
-      const resourceUri = await this.getRoleUri(ctx, groupWebId, role);
-      const roleRegistration = await ctx.call('role-registrations.get', { resourceUri, webId: 'system' });
-      if (roleRegistration['interop:isSystemRole'] === true) throw403('System roles cannot be modified');
-      return resourceUri;
-    },
-    async buildRole(ctx, groupWebId, { label, extendsRoles = [], specialRights = [] }, resourceUri?: string) {
-      const roles = await ctx.call('role-registrations.listForGroup', { groupWebId });
-
-      const extendedRolesUris = extendsRoles.map((slug: string) => {
-        if (slug === 'owner') throw403('No role can extend the Owner role');
-        const extendedRole = roles.find((role: any) => getSlugFromUri(getId(role)) === slug);
-        if (!extendedRole) throw404(`Role ${slug} not found`);
-        return getId(extendedRole);
-      });
-
-      if (resourceUri) {
-        const visited = new Set<string>();
-        const queue = [...extendedRolesUris];
-        while (queue.length > 0) {
-          const uri = queue.pop()!;
-          if (uri === resourceUri) throw new E.BadRequestError('A role cannot extend itself');
-          if (visited.has(uri)) continue;
-          visited.add(uri);
-          queue.push(...arrayOf(roles.find((role: any) => getId(role) === uri)?.['interop:extendsRole']));
-        }
-      }
-
-      const webId = ctx.meta.webId;
-      if (webId !== 'system') {
-        const agentRoles = await ctx.call('role-registrations.listForAgent', { groupWebId, agentUri: webId });
-        const agentRights = agentRoles.flatMap((role: any) => arrayOf(role['interop:hasSpecialRight']));
-        if (specialRights.some((right: string) => !agentRights.includes(right)))
-          throw403('You cannot give special rights you do not have');
-      }
-
-      return {
-        'skos:prefLabel': label,
-        'interop:extendsRole': extendedRolesUris,
-        'interop:hasSpecialRight': specialRights
-      };
-    },
     async getRoleUri(ctx, groupWebId, role) {
-      const roleRegistrationUri = await ctx.call('role-registrations.getUri', { groupWebId, role });
+      const roleRegistrationUri = await ctx.call('role-registrations.getUri', { podWebId: groupWebId, role });
       if (!roleRegistrationUri) throw404(`Role ${role} not found`);
       return roleRegistrationUri;
     },
     async isMember(ctx, groupWebId, memberUri) {
       return await ctx.call('role-registrations.hasRole', {
-        groupWebId,
+        podWebId: groupWebId,
         agentUri: memberUri,
         role: 'member',
         direct: true
@@ -802,11 +671,13 @@ const GroupsService = {
       return true;
     },
     async notifyAdmins(ctx, groupWebId, join) {
-      const roles = await ctx.call('role-registrations.listForGroup', { groupWebId });
+      const roles = await ctx.call('role-registrations.listForPod', { podWebId: groupWebId });
       const adminRoles = roles
         .filter((role: any) => arrayOf(role['interop:hasSpecialRight']).includes('interop:ManageMembers'))
         .map((role: any) => getSlugFromUri(getId(role)));
-      const members: Record<string, string[]> = await ctx.call('role-registrations.getMembers', { groupWebId });
+      const members: Record<string, string[]> = await ctx.call('role-registrations.getMembers', {
+        podWebId: groupWebId
+      });
       const admins = Object.keys(members).filter(webId => members[webId].some(role => adminRoles.includes(role)));
 
       const group = await ctx.call('activitypub.actor.get', { actorUri: groupWebId });
@@ -881,7 +752,7 @@ const GroupsService = {
     },
     async removeFromGroup(ctx, groupWebId, memberUri) {
       const roles = await ctx.call('role-registrations.listForAgent', {
-        groupWebId,
+        podWebId: groupWebId,
         agentUri: memberUri,
         direct: true
       });
@@ -915,7 +786,7 @@ const GroupsService = {
         to: memberUri
       });
     },
-    async removeOwner(ctx, groupWebId, ownerWebId) {
+    async removeFromOwners(ctx, groupWebId, ownerWebId) {
       const roleRegistrationUri = await this.getRoleUri(ctx, groupWebId, 'owner');
       const owners = await ctx.call('role-registrations.get', { resourceUri: roleRegistrationUri, webId: 'system' });
       const ownersUris = arrayOf(owners['interop:hasMember']);

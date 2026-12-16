@@ -72,7 +72,7 @@ describe('Test the authorization endpoint', () => {
     await call(alice, 'groups.create', { id: 'acme', type: 'foaf:Organization' });
     groupWebId = urlJoin(new URL(alice.id).origin, 'acme');
 
-    memberRoleUri = await podProvider.call('role-registrations.getUri', { groupWebId, role: 'member' });
+    memberRoleUri = await podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role: 'member' });
     await podProvider.call('role-registrations.addMember', { roleRegistrationUri: memberRoleUri, agentUri: bob.id });
 
     aliceEventUri = await createEvent(alice.id, 'alice', 'Birthday party');
@@ -95,9 +95,41 @@ describe('Test the authorization endpoint', () => {
 
     await expect(getAuthorizations(alice, { resource: aliceEventUri })).resolves.toEqual({
       resourceUri: aliceEventUri,
+      isGroup: false,
+      roles: [expect.objectContaining({ id: 'contacts', isDefaultRole: true, membersCount: 0 })],
       authorizations: [{ grantee: bob.id, accessModes: ['acl:Read'] }]
     });
     await expect(hasRights(bob, aliceEventUri, { read: true })).resolves.toMatchObject({ read: true });
+  });
+
+  test('The owner of a personal pod shares a resource with all her contacts', async () => {
+    const contactsRoleUri = await podProvider.call('role-registrations.getUri', {
+      podWebId: alice.id,
+      role: 'contacts'
+    });
+    await call(alice, 'contacts.manager.updateContactsRole', {
+      podWebId: alice.id,
+      contactUri: craig.id,
+      isContact: true
+    });
+
+    await updateAuthorizations(alice, {
+      resourceUri: aliceEventUri,
+      authorizations: [{ grantee: contactsRoleUri, accessModes: ['acl:Read'] }]
+    });
+    await expect(hasRights(craig, aliceEventUri, { read: true })).resolves.toMatchObject({ read: true });
+
+    await call(alice, 'contacts.manager.updateContactsRole', {
+      podWebId: alice.id,
+      contactUri: craig.id,
+      isContact: false
+    });
+    await expect(hasRights(craig, aliceEventUri, { read: true })).resolves.toMatchObject({ read: false });
+
+    await updateAuthorizations(alice, {
+      resourceUri: aliceEventUri,
+      authorizations: [{ grantee: contactsRoleUri, accessModes: [] }]
+    });
   });
 
   test('Nobody else can manage the authorizations of a personal pod', async () => {
@@ -255,7 +287,13 @@ describe('Test the authorization endpoint', () => {
     await expect(hasRights(bob, groupEventUri, { read: true })).resolves.toMatchObject({ read: true });
   });
 
-  test('A resource shared with a group can be shared with its members', async () => {
+  test('A resource shared with a group is shared with the roles who can read this type of data', async () => {
+    await updateAuthorizations(alice, {
+      shapeTreeUri: EVENT_SHAPE_TREE,
+      podWebId: groupWebId,
+      authorizations: [{ grantee: memberRoleUri, accessModes: ['acl:Read'] }]
+    });
+
     const craigEventUri = await createEvent(craig.id, 'craig', 'Concert');
 
     await updateAuthorizations(craig, {

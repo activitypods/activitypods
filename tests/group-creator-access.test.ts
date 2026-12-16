@@ -33,7 +33,7 @@ describe('Rights of the members on the data they created in a group', () => {
   const callOnGroup = (actor: any, actionName: string, params: any = {}) =>
     podProvider.call(actionName, params, { meta: { webId: actor.id, dataset: 'acme' } });
 
-  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { groupWebId, role });
+  const getRoleUri = (role: string) => podProvider.call('role-registrations.getUri', { podWebId: groupWebId, role });
 
   const postEvent = (actor: any, name: string) =>
     callOnGroup(actor, 'ldp.container.post', {

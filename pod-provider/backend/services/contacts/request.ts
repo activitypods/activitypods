@@ -48,7 +48,7 @@ const ContactsRequestSchema = {
       permissions: {} // This collection is only visible by the Pod owner
     }
   },
-  dependencies: ['activitypub.collections-registry', 'webacl'],
+  dependencies: ['activitypub.collections-registry', 'access-authorizations', 'contacts.manager'],
   async started() {
     await this.broker.call('activitypub.collections-registry.register', this.settings.contactsCollectionOptions);
     await this.broker.call('activitypub.collections-registry.register', this.settings.contactRequestsCollectionOptions);
@@ -97,19 +97,10 @@ const ContactsRequestSchema = {
     contactRequest: {
       match: CONTACT_REQUEST,
       async onEmit(ctx: any, activity: any, emitterUri: any) {
-        // Add the user to the contacts WebACL group so he can see my profile
+        // Until the request is accepted, the profile is shared with the target only, not with the Contacts role
         for (let targetUri of arrayOf(activity.target)) {
-          await ctx.call('webacl.group.addMember', {
-            groupSlug: `${new URL(emitterUri).pathname}/contacts`,
-            memberUri: targetUri,
-            webId: emitterUri
-          });
-
-          // Create the SocialAgentRegistration
           await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: targetUri, podWebId: emitterUri });
 
-          // Share profile
-          // TODO setup a contacts group in SAI
           const emitter = await ctx.call('activitypub.actor.get', { actorUri: emitterUri });
           await ctx.call('access-authorizations.addForSingleResource', {
             resourceUri: emitter.url,
@@ -243,23 +234,8 @@ const ContactsRequestSchema = {
       async onEmit(ctx: any, activity: any, emitterUri: any) {
         const emitter = await ctx.call('activitypub.actor.get', { actorUri: emitterUri });
 
-        // Add the other actor to the contacts WebACL group so he can see my profile
-        await ctx.call('webacl.group.addMember', {
-          groupSlug: `${new URL(emitterUri).pathname}/contacts`,
-          memberUri: activity.to,
-          webId: emitterUri
-        });
-
         // Create a Social Agent Registration
         await ctx.call('social-agent-registrations.createOrUpdate', { agentUri: activity.to, podWebId: emitterUri });
-
-        // Share profile
-        // TODO setup a contacts group in SAI
-        await ctx.call('access-authorizations.addForSingleResource', {
-          resourceUri: emitter.url,
-          grantee: activity.to,
-          accessModes: ['acl:Read']
-        });
 
         // Cache the other actor's profile
         await ctx.call('ldp.remote.store', {
@@ -277,6 +253,11 @@ const ContactsRequestSchema = {
         await ctx.call('activitypub.collection.add', {
           collectionUri: emitter['apods:contacts'],
           item: activity.object.actor
+        });
+        await ctx.call('contacts.manager.updateContactsRole', {
+          podWebId: emitterUri,
+          contactUri: activity.object.actor,
+          isContact: true
         });
 
         // Remove the activity from my contact requests
@@ -306,6 +287,18 @@ const ContactsRequestSchema = {
           collectionUri: recipient['apods:contacts'],
           item: emitter.id
         });
+        await ctx.call('contacts.manager.updateContactsRole', {
+          podWebId: recipientUri,
+          contactUri: emitter.id,
+          isContact: true
+        });
+
+        // The profile is now shared through the Contacts role
+        await ctx.call('access-authorizations.removeForSingleResource', {
+          resourceUri: recipient.url,
+          grantee: emitter.id,
+          webId: recipientUri
+        });
 
         // If the contact request was automatically accepted, or if the initial
         // request had a context (case for attendees matcher), don't send a notification
@@ -331,10 +324,11 @@ const ContactsRequestSchema = {
         });
       },
       async onReceive(ctx: any, activity: any, recipientUri: any) {
-        // Remove the user from the contacts WebACL group so he can't see my profile anymore
-        await ctx.call('webacl.group.removeMember', {
-          groupSlug: `${new URL(recipientUri).pathname}/contacts`,
-          memberUri: activity.actor,
+        // The user can't see my profile anymore
+        const recipient = await ctx.call('activitypub.actor.get', { actorUri: recipientUri });
+        await ctx.call('access-authorizations.removeForSingleResource', {
+          resourceUri: recipient.url,
+          grantee: activity.actor,
           webId: recipientUri
         });
       }
@@ -357,13 +351,6 @@ const ContactsRequestSchema = {
         });
       },
       async onReceive(ctx: any, activity: any, recipientUri: any) {
-        // Remove the emitter from the contacts WebACL group so he can't see the recipient's profile anymore
-        await ctx.call('webacl.group.removeMember', {
-          groupSlug: `${new URL(recipientUri).pathname}/contacts`,
-          memberUri: activity.actor,
-          webId: recipientUri
-        });
-
         // Delete the Social Agent Registration
         // This will also delete all authorizations and grants associated with the user
         const agentRegistration = await ctx.call('social-agent-registrations.getForAgent', {

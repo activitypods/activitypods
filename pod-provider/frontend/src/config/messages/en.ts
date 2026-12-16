@@ -191,6 +191,7 @@ export default {
       create_collection: 'Create and manage collections',
       update_webid: 'Update my identity (WebId)',
       read_roles: 'See my roles and their members',
+      issue_credentials: 'Create links giving access to my data, in my name',
       unknown: 'Unknown special right "%{key}"'
     },
     card: {

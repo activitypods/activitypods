@@ -12,7 +12,11 @@ export const SPECIAL_RIGHTS = {
   },
   'apods:CreateCollection': { en: 'Create and manage collections', fr: 'Créer et gérer des collections' },
   'apods:UpdateWebId': { en: 'Update my identity (WebId)', fr: 'Modifier mon identité (WebId)' },
-  'interop:ReadRoles': { en: 'See my roles and their members', fr: 'Voir mes rôles et leurs membres' }
+  'interop:ReadRoles': { en: 'See my roles and their members', fr: 'Voir mes rôles et leurs membres' },
+  'apods:IssueCredentials': {
+    en: 'Create links giving access to my data, in my name',
+    fr: 'Créer en mon nom des liens donnant accès à mes données'
+  }
 };
 
 export type SpecialRight = keyof typeof SPECIAL_RIGHTS;

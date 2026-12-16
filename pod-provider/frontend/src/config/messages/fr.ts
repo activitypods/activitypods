@@ -192,6 +192,7 @@ export default {
       create_collection: 'Créer et gérer des collections',
       update_webid: 'Modifier mon identité (WebId)',
       read_roles: 'Voir mes rôles et leurs membres',
+      issue_credentials: 'Créer en mon nom des liens donnant accès à mes données',
       unknown: 'Permission inconnue "%{key}"'
     },
     card: {

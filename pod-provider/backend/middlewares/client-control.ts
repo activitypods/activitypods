@@ -1,9 +1,12 @@
 import urlJoin from 'url-join';
 // @ts-expect-error TS(2614): Module '"moleculer-web"' has no exported member 'E... Remove this comment to see the full error message
 import { Errors as E } from 'moleculer-web';
-import { arrayOf, hasType, getWebIdFromUri } from '@semapps/ldp';
+import { arrayOf, hasType, getId, getWebIdFromUri } from '@semapps/ldp';
+import { credentialsContext } from '@semapps/crypto';
 import { FULL_ACTIVITY_TYPES, FULL_ACTOR_TYPES } from '@semapps/activitypub';
 import { MIME_TYPES } from '@semapps/mime-types';
+
+const ACCESS_MODES = ['acl:Read', 'acl:Write', 'acl:Append', 'acl:Control', 'acl:Create', 'acl:Update', 'acl:Delete'];
 
 const DEFAULT_ALLOWED_TYPES = [
   ...Object.values(FULL_ACTOR_TYPES),
@@ -125,6 +128,39 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     return checkSpecialRight(ctx, podWebId, 'apods:CreateWacGroup');
   };
 
+  // The application cannot give more rights than it has, and cannot sign arbitrary documents
+  const checkCredentialIssuance = async (ctx: any) => {
+    await checkSpecialRight(ctx, ctx.meta.webId, 'apods:IssueCredentials');
+
+    // Compacted, so that the checked properties are those that will be signed and stored
+    const credential = await ctx.call('jsonld.parser.compact', {
+      input: ctx.params.credential,
+      context: credentialsContext
+    });
+    if (credential.id || (credential.issuer && (getId(credential.issuer) || credential.issuer) !== ctx.meta.webId)) {
+      throw new E.ForbiddenError('FORBIDDEN', 'Applications can only issue new credentials, in the name of the user');
+    }
+
+    for (const subject of arrayOf(credential.credentialSubject)) {
+      for (const authorization of arrayOf(subject['apods:hasAuthorization'])) {
+        for (const mode of arrayOf(authorization['acl:mode'])) {
+          const aclMode = (getId(mode) || mode).replace('http://www.w3.org/ns/auth/acl#', 'acl:');
+          if (!ACCESS_MODES.includes(aclMode)) throw new E.ForbiddenError('FORBIDDEN', `Unknown mode ${aclMode}`);
+          for (const uri of arrayOf(authorization['acl:accessTo'])) {
+            await checkRight(ctx, getId(uri) || uri, aclMode);
+          }
+        }
+      }
+      for (const grant of arrayOf(subject['apods:hasActivityGrant'])) {
+        for (const object of arrayOf(grant['as:object'])) {
+          await checkRight(ctx, getId(object) || object, 'acl:Read');
+        }
+      }
+    }
+
+    ctx.params.credential = { ...credential, 'as:generator': { id: ctx.meta.clientId } };
+  };
+
   const getTopic = (ctx: any) => ctx.params.topic || ctx.params['notify:topic'];
 
   const checkNotificationTopic = (ctx: any) => checkRight(ctx, getTopic(ctx), 'acl:Read');
@@ -157,11 +193,11 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
     'roles.list': ctx => checkSpecialRight(ctx, ctx.meta.webId, 'interop:ReadRoles'),
     'solid-notifications.provider.webhook.endpointPost': checkNotificationTopic,
     'solid-notifications.provider.websocket.endpointPost': checkNotificationTopic,
-    // TODO Add a special right to sign and issue credentials in the name of the user
-    'crypto.vc.data-integrity.signObject': async () => {},
+    'crypto.vc.data-integrity.signObject': ctx => checkSpecialRight(ctx, ctx.meta.webId, 'apods:IssueCredentials'),
     'crypto.vc.data-integrity.verifyObject': async () => {},
-    'crypto.vc.holder.createPresentation': async () => {},
-    'crypto.vc.issuer.createVC': async () => {},
+    'crypto.vc.holder.createPresentation': ctx => checkSpecialRight(ctx, ctx.meta.webId, 'apods:IssueCredentials'),
+    'crypto.vc.issuer.createVC': checkCredentialIssuance,
+    'app-credentials.list': ctx => checkSpecialRight(ctx, ctx.meta.webId, 'apods:IssueCredentials'),
     'crypto.vc.presentation.challenge.create': async () => {},
     'crypto.vc.verifier.verifyCapabilityPresentation': async () => {},
     'crypto.vc.verifier.verifyPresentation': async () => {},

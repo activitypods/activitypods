@@ -47,7 +47,8 @@
               "apods:CreateWacGroup",
               "apods:CreateCollection",
               "apods:UpdateWebId",
-              "interop:ReadRoles"
+              "interop:ReadRoles",
+              "apods:IssueCredentials"
             ]
           },
           {

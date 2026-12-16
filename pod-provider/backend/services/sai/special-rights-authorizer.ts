@@ -37,6 +37,11 @@ const SpecialRightsAuthorizerSchema = {
         if (!containerUri) return undefined;
         const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
 
+        if (name === 'crypto.vc.issuer.credential-container') {
+          if (!specialRights.includes('apods:IssueCredentials') || ![...READ, 'acl:Delete'].includes(mode)) return undefined;
+          return (await ctx.call('app-credentials.getIssuingApp', { resourceUri: uri })) === webId || undefined;
+        }
+
         return this.getResourceModes(name, specialRights).includes(mode) || undefined;
       }
     }

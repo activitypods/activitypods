@@ -6,7 +6,8 @@ import {
   USER_STORAGE,
   type AppManifest,
   type Necessity,
-  type ShapeTreeNeed
+  type ShapeTreeNeed,
+  type Translatable
 } from './manifest.ts';
 
 export const CLIENT_DOCUMENT = 'app.json';
@@ -61,10 +62,13 @@ const APP_CONTEXT = [
 
 const hash = (content: unknown) => createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 12);
 
-const translated = (description: AppManifest['description']) =>
-  typeof description === 'string'
-    ? description
-    : Object.entries(description).map(([language, value]) => ({ '@value': value, '@language': language }));
+const translated = (value: Translatable) =>
+  typeof value === 'string'
+    ? value
+    : Object.entries(value).map(([language, text]) => ({ '@value': text, '@language': language }));
+
+// OIDC expects a single name
+const defaultText = (value: Translatable) => (typeof value === 'string' ? value : (value.en ?? Object.values(value)[0]));
 
 /**
  * Generate the documents to serve, by path relative to the base URL.
@@ -171,14 +175,14 @@ export const generateDocuments = (
     id: clientId,
     redirect_uris: redirectUris,
     '@type': ['as:Application', 'interop:Application'],
-    'as:name': manifest.name,
-    'interop:applicationName': manifest.name,
+    'as:name': translated(manifest.name),
+    'interop:applicationName': translated(manifest.name),
     'interop:applicationDescription': translated(manifest.description),
     'interop:applicationAuthor': manifest.author,
     'interop:applicationThumbnail': thumbnail,
     'interop:hasAuthorizationCallbackEndpoint': url('login?register_app=true'),
     'interop:hasAccessNeedGroup': groupUris,
-    'oidc:client_name': manifest.name,
+    'oidc:client_name': defaultText(manifest.name),
     'oidc:redirect_uris': redirectUris,
     'oidc:post_logout_redirect_uris': [url('login?logout=true')],
     'oidc:client_uri': url(''),

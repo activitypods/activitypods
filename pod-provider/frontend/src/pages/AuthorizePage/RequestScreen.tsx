@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import urlJoin from 'url-join';
-import { fetchUtils, useDataProvider, useNotify, useTranslate } from 'react-admin';
+import { fetchUtils, useDataProvider, useLocaleState, useNotify, useTranslate } from 'react-admin';
 import { Box, ButtonBase } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useContainers } from '@semapps/semantic-data-provider';
@@ -18,7 +18,7 @@ import useGroups from '../../hooks/useGroups';
 import ResourceCard from './ResourceCard';
 import CreateProfileScreen from './CreateProfileScreen';
 import useResourceChoices, { PUBLIC_AGENTS, isProfileContainer } from './useResourceChoices';
-import { arrayOf } from '../../utils';
+import { arrayOf, getLangString } from '../../utils';
 
 const isTrue = (value: any) => `${value}` === 'true';
 
@@ -28,6 +28,7 @@ const isTrue = (value: any) => `${value}` === 'true';
  */
 const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
   const translate = useTranslate();
+  const [locale] = useLocaleState();
   const notify = useNotify();
   const dataProvider = useDataProvider();
   const { groups } = useGroups();
@@ -119,7 +120,7 @@ const RequestScreen = ({ application, accessNeedGroupUri, accessApp }: any) => {
     }
   };
 
-  const appName = application['interop:applicationName'];
+  const appName = getLangString(application['interop:applicationName'], locale);
   const selectedResource = resources?.find(r => r.id === selected);
   const ctaLabel = isPublic
     ? translate(selectedResource?.isPublic ? 'app.consent.share_profile' : 'app.consent.make_public_and_share')

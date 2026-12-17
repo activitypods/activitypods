@@ -91,11 +91,11 @@ const ApplicationCard = ({ app, isTrustedApp, isRegistered }: any) => {
     <Card className={classes.card}>
       <img
         src={getUri(app['interop:applicationThumbnail'])}
-        alt={app['interop:applicationName']}
+        alt={getLangString(app['interop:applicationName'], locale)}
         className={classes.logo}
       />
       <Typography variant="h4" className={classes.title}>
-        {app['interop:applicationName']}
+        {getLangString(app['interop:applicationName'], locale)}
       </Typography>
       <Typography variant="body2" className={classes.description}>
         {getLangString(app['interop:applicationDescription'], locale)}

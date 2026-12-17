@@ -142,7 +142,7 @@ const RegistrationScreen = ({ application, accessApp, isTrustedApp, podWebId }: 
   if (!loaded || isRegistering || nothingToAsk)
     return <ProgressMessage message="app.notification.app_registration_progress" />;
 
-  const appName = application['interop:applicationName'];
+  const appName = getLangString(application['interop:applicationName'], locale);
 
   return (
     <ScreenLayout

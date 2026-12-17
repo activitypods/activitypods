@@ -45,11 +45,11 @@ const AppHeader = ({ application, isTrustedApp }: any) => {
       <div className={classes.app}>
         <img
           src={getUri(application['interop:applicationThumbnail'])}
-          alt={application['interop:applicationName']}
+          alt={getLangString(application['interop:applicationName'], locale)}
           className={classes.appIcon}
         />
         <Typography variant="h4" className={classes.appTitle}>
-          {application['interop:applicationName']}
+          {getLangString(application['interop:applicationName'], locale)}
         </Typography>
         <Typography variant="body2">{getLangString(application['interop:applicationDescription'], locale)}</Typography>
         <Typography variant="body2" className={classes.appUrl}>

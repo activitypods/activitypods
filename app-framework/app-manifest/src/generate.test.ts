@@ -33,6 +33,15 @@ test('the client ID document is the one the Pod provider expects', () => {
   assert.equal(app.inbox, undefined);
 });
 
+test('the name may be given per language', () => {
+  const app: any = generateDocuments({ ...manifest, name: { fr: 'Exemple', en: 'Example' } }, BASE_URL)['app.json'];
+  assert.deepEqual(app['interop:applicationName'], [
+    { '@value': 'Exemple', '@language': 'fr' },
+    { '@value': 'Example', '@language': 'en' }
+  ]);
+  assert.equal(app['oidc:client_name'], 'Example');
+});
+
 test('the groups link to documents that are generated', () => {
   const documents: Record<string, any> = generateDocuments(manifest, BASE_URL);
   assert.equal(groups(documents).length, 1);

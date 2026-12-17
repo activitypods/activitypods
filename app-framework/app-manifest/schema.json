@@ -6,7 +6,13 @@
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
-    "name": { "type": "string", "minLength": 1 },
+    "name": {
+      "description": "A string, or an object with one name per language",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "object", "minProperties": 1, "additionalProperties": { "type": "string", "minLength": 1 } }
+      ]
+    },
     "description": {
       "description": "A string, or an object with one description per language",
       "oneOf": [

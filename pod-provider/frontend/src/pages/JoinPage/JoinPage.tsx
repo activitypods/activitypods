@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import urlJoin from 'url-join';
-import { useDataProvider, useGetIdentity, useGetOne, useNotify, useTranslate } from 'react-admin';
+import { useDataProvider, useGetIdentity, useGetOne, useLocaleState, useNotify, useTranslate } from 'react-admin';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Box, ButtonBase, InputBase } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -23,6 +23,7 @@ import { useGroup, Group } from '../../hooks/useGroups';
 import { getGroupEndpoint } from '../../hooks/useGroupRights';
 import ResourceCard from '../AuthorizePage/ResourceCard';
 import CreateProfileScreen from '../AuthorizePage/CreateProfileScreen';
+import { getLangString } from '../../utils';
 import useResourceChoices, { isProfileContainer } from '../AuthorizePage/useResourceChoices';
 
 type Status = 'member' | 'requested' | 'invited' | 'open' | 'moderated' | 'closed';
@@ -47,6 +48,7 @@ const JoinPage = () => {
   // @ts-expect-error TS(2554): Expected 1 arguments, but got 0.
   useCheckAuthenticated();
   const translate = useTranslate();
+  const [locale] = useLocaleState();
   const notify = useNotify();
   const navigate = useNavigate();
   const dataProvider = useDataProvider();
@@ -73,7 +75,7 @@ const JoinPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const status = group && getStatus(group);
-  const appName = application?.['interop:applicationName'];
+  const appName = application && getLangString(application['interop:applicationName'], locale);
 
   useEffect(() => {
     if (!resources) return;

@@ -52,10 +52,13 @@ export type AccessNeeds = Partial<Record<Necessity, AccessNeed[]>>;
 /** Key of the needs on the storage of the user. Other keys are storages whose URIs are given when generating the documents */
 export const USER_STORAGE = '@user';
 
+/** A string, or one string per language */
+export type Translatable = string | Record<string, string>;
+
 export interface AppManifest {
   $schema?: string;
-  name: string;
-  description: string | Record<string, string>;
+  name: Translatable;
+  description: Translatable;
   author?: string;
   thumbnail?: string;
   tosUri?: string;
@@ -75,9 +78,16 @@ export const needKey = (need: AccessNeed) => (isSpecialRight(need) ? need : need
 
 export const PUBLIC = 'public';
 
+const isTranslatable = (value: any) =>
+  (typeof value === 'string' && !!value) ||
+  (typeof value === 'object' &&
+    value !== null &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(v => typeof v === 'string' && v));
+
 const validate = (manifest: any): string[] => {
   const errors = [];
-  if (typeof manifest?.name !== 'string' || !manifest.name) errors.push('"name" must be a non-empty string');
+  if (!isTranslatable(manifest?.name)) errors.push('"name" must be a non-empty string, or an object with one name per language');
   if (!manifest?.description) errors.push('"description" is missing');
   const storageKeys = Object.keys(normalizeAccessNeeds(manifest?.accessNeeds)).filter(key => key !== USER_STORAGE);
   for (const accessNeeds of Object.values(normalizeAccessNeeds(manifest?.accessNeeds)))

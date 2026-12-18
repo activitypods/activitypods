@@ -119,43 +119,35 @@ export {
   PUBLIC_REGISTRATION_PREDICATES
 };
 
-// The access modes of the grants giving the requested mode
-// acl:Append is used to add triples to a resource, or to add a resource to a container
-// acl:Write and acl:Append will be removed once all grants and authorizations use the SAI modes
-export const GRANTED_MODES: Record<string, { resource: string[]; container: string[] }> = {
-  'acl:Read': { resource: ['acl:Read'], container: ['acl:Read'] },
-  'acl:Append': {
-    resource: ['acl:Append', 'acl:Update', 'acl:Write'],
-    container: ['acl:Append', 'acl:Create', 'acl:Write']
-  },
-  'acl:Create': {
-    resource: ['acl:Create', 'acl:Append', 'acl:Write'],
-    container: ['acl:Create', 'acl:Append', 'acl:Write']
-  },
-  'acl:Update': { resource: ['acl:Update', 'acl:Write'], container: ['acl:Update', 'acl:Write'] },
-  'acl:Delete': { resource: ['acl:Delete', 'acl:Write'], container: ['acl:Delete', 'acl:Write'] },
-  'acl:Write': { resource: ['acl:Write'], container: ['acl:Write'] },
-  'acl:Control': { resource: ['acl:Control'], container: ['acl:Control'] }
-};
+export const SAI_MODES = ['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete', 'acl:Control'];
 
-const WRITE_MODES = ['acl:Create', 'acl:Update', 'acl:Delete'];
-
-export const isModeGranted = (mode: string, grantedModes: string[]) =>
-  !!GRANTED_MODES[mode] &&
-  [...GRANTED_MODES[mode].resource, ...GRANTED_MODES[mode].container].some(m => grantedModes.includes(m));
-
-// The requested modes which are granted. If acl:Write is not, the SAI modes it covers may be.
-export const intersectModes = (requestedModes: string[], grantedModes: string[]) => [
+// SAI modes are exclusive. acl:Write and acl:Append, still requested by older apps, cover several of them.
+export const toSaiModes = (modes: string | string[] | undefined, scope: 'type' | 'resource'): string[] => [
   ...new Set(
-    requestedModes.flatMap(mode =>
-      isModeGranted(mode, grantedModes)
-        ? [mode]
-        : mode === 'acl:Write'
-          ? WRITE_MODES.filter(m => isModeGranted(m, grantedModes))
-          : []
-    )
+    arrayOf(modes).flatMap(mode => {
+      if (mode === 'acl:Write')
+        return scope === 'type' ? ['acl:Create', 'acl:Update', 'acl:Delete'] : ['acl:Update', 'acl:Delete'];
+      if (mode === 'acl:Append') return scope === 'type' ? ['acl:Create'] : ['acl:Update'];
+      return [mode];
+    })
   )
 ];
+
+export const getModesScope = (scope: string | undefined): 'type' | 'resource' =>
+  scope === 'interop:SelectedFromRegistry' || scope === 'http://www.w3.org/ns/solid/interop#SelectedFromRegistry'
+    ? 'resource'
+    : 'type';
+
+// Grants received from servers which still use acl:Write and acl:Append
+export const getGrantModes = (grant: any) => ({
+  modes: toSaiModes(grant['interop:accessMode'], getModesScope(grant['interop:scopeOfGrant'])),
+  creatorModes: toSaiModes(grant['interop:creatorAccessMode'], 'resource')
+});
+
+export const isModeGranted = (mode: string, grantedModes: string[]) => grantedModes.includes(mode);
+
+export const intersectModes = (requestedModes: string[], grantedModes: string[]) =>
+  requestedModes.filter(mode => grantedModes.includes(mode));
 
 // Run the calls with the same key one after the other. Returns the function releasing the lock.
 export const createLock = () => {

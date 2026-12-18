@@ -155,7 +155,10 @@ const add = async (search?: string) => {
               { label: 'Read and write', value: true }
             ])
           : false;
-    need = { shapeTreeUri: candidate.uri, accessMode: write ? ['acl:Read', 'acl:Write'] : 'acl:Read' };
+    need = {
+      shapeTreeUri: candidate.uri,
+      accessMode: write ? ['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'] : 'acl:Read'
+    };
   }
 
   await writeManifest(addNeed(manifest, need, necessity));

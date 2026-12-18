@@ -4,7 +4,7 @@ import { arrayOf, getDatasetFromUri, getId, getParentContainerUri } from '@semap
 import { MIME_TYPES } from '@semapps/mime-types';
 import { parseHeader, negotiateContentType, parseJson, parseTurtle } from '@semapps/middlewares';
 import { ServiceSchema } from 'moleculer';
-import { isModeGranted } from '../../../utils.ts';
+import { getModesScope, isModeGranted, toSaiModes } from '../../../utils.ts';
 
 const DelegationEndpointSchema = {
   name: 'delegation-endpoint' as const,
@@ -83,6 +83,22 @@ const DelegationEndpointSchema = {
           originalGrant['interop:scopeOfGrant'] === 'interop:AllFromRegistry' &&
           delegatedGrant['interop:scopeOfGrant'] === 'interop:SelectedFromRegistry';
 
+        // Grants of servers which still use acl:Write and acl:Append
+        delegatedGrant['interop:accessMode'] = toSaiModes(
+          delegatedGrant['interop:accessMode'],
+          getModesScope(delegatedGrant['interop:scopeOfGrant'])
+        );
+        if (delegatedGrant['interop:creatorAccessMode'])
+          delegatedGrant['interop:creatorAccessMode'] = toSaiModes(
+            delegatedGrant['interop:creatorAccessMode'],
+            'resource'
+          );
+        const originalModes = toSaiModes(
+          originalGrant['interop:accessMode'],
+          getModesScope(originalGrant['interop:scopeOfGrant'])
+        );
+        const originalCreatorModes = toSaiModes(originalGrant['interop:creatorAccessMode'], 'resource');
+
         if (
           originalGrant['interop:dataOwner'] !== delegatedGrant['interop:dataOwner'] ||
           (originalGrant['interop:scopeOfGrant'] !== delegatedGrant['interop:scopeOfGrant'] && !isNarrowed) ||
@@ -93,14 +109,9 @@ const DelegationEndpointSchema = {
               ? getParentContainerUri(uri) === originalGrant['interop:hasDataRegistration']
               : arrayOf(originalGrant['interop:hasDataInstance']).includes(uri)
           ) ||
-          !arrayOf(delegatedGrant['interop:accessMode']).every(mode =>
-            isModeGranted(mode, arrayOf(originalGrant['interop:accessMode']))
-          ) ||
+          !arrayOf(delegatedGrant['interop:accessMode']).every(mode => isModeGranted(mode, originalModes)) ||
           !arrayOf(delegatedGrant['interop:creatorAccessMode']).every(mode =>
-            isModeGranted(mode, [
-              ...arrayOf(originalGrant['interop:accessMode']),
-              ...arrayOf(originalGrant['interop:creatorAccessMode'])
-            ])
+            isModeGranted(mode, [...originalModes, ...originalCreatorModes])
           )
         ) {
           throw new MoleculerError('Delegated grant does not match original grant', 400, 'BAD REQUEST');

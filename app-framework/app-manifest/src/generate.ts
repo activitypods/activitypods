@@ -10,6 +10,19 @@ import {
   type Translatable
 } from './manifest.ts';
 
+// SAI modes are exclusive: acl:Write and acl:Append are converted, but still used to compute the URIs of the needs
+const toSaiModes = (modes: string[], onResource: boolean) =>
+  [
+    ...new Set(
+      modes.flatMap(mode => {
+        if (mode === 'acl:Write')
+          return onResource ? ['acl:Update', 'acl:Delete'] : ['acl:Create', 'acl:Update', 'acl:Delete'];
+        if (mode === 'acl:Append') return onResource ? ['acl:Update'] : ['acl:Create'];
+        return [mode];
+      })
+    )
+  ].sort();
+
 export const CLIENT_DOCUMENT = 'app.json';
 
 const NECESSITIES: Record<Necessity, string> = {
@@ -68,7 +81,8 @@ const translated = (value: Translatable) =>
     : Object.entries(value).map(([language, text]) => ({ '@value': text, '@language': language }));
 
 // OIDC expects a single name
-const defaultText = (value: Translatable) => (typeof value === 'string' ? value : (value.en ?? Object.values(value)[0]));
+const defaultText = (value: Translatable) =>
+  typeof value === 'string' ? value : (value.en ?? Object.values(value)[0]);
 
 /**
  * Generate the documents to serve, by path relative to the base URL.
@@ -136,8 +150,8 @@ export const generateDocuments = (
           id: url(path),
           type: 'interop:AccessNeed',
           'interop:registeredShapeTree': need.shapeTreeUri,
-          'interop:accessMode': accessMode,
-          ...(creatorAccessMode && { 'interop:creatorAccessMode': creatorAccessMode }),
+          'interop:accessMode': toSaiModes(accessMode, preferredScope === 'interop:SelectedFromRegistry'),
+          ...(creatorAccessMode && { 'interop:creatorAccessMode': toSaiModes(creatorAccessMode, true) }),
           'interop:accessNecessity': NECESSITIES[necessity],
           'interop:preferredScope': preferredScope,
           ...(need.singleInstance && { 'interop:singleInstance': true }),

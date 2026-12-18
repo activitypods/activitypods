@@ -197,7 +197,9 @@ describe('Test the authorization endpoint', () => {
 
     const { authorizations } = await getAuthorizations(alice, { shapeTree: EVENT_SHAPE_TREE, podWebId: groupWebId });
     const membersAuthorization = authorizations.find((a: any) => a.grantee === memberRoleUri);
-    expect(membersAuthorization.accessModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Write']));
+    expect(membersAuthorization.accessModes).toEqual(
+      expect.arrayContaining(['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'])
+    );
 
     groupEvent2Uri = await createEvent(groupWebId, 'acme', 'Picnic');
     await expect(hasRights(bob, groupEvent2Uri, { read: true, write: true })).resolves.toMatchObject({
@@ -215,7 +217,9 @@ describe('Test the authorization endpoint', () => {
     expect(adminRoles).toHaveLength(2);
     for (const roleUri of adminRoles) {
       const authorization = authorizations.find((a: any) => a.grantee === roleUri);
-      expect(authorization.accessModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Write']));
+      expect(authorization.accessModes).toEqual(
+        expect.arrayContaining(['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'])
+      );
     }
   });
 
@@ -240,7 +244,7 @@ describe('Test the authorization endpoint', () => {
 
     // A resource can be shared, and its own authorizations removed
     const { roles, delegateModes } = await getAuthorizations(bob, { resource: groupEvent2Uri });
-    expect(delegateModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Write']));
+    expect(delegateModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete']));
     const update = (authorization: any) =>
       updateAuthorizations(bob, { resourceUri: groupEvent2Uri, authorizations: [authorization] });
     await update({ grantee: alice.id, accessModes: ['acl:Read'] });
@@ -250,7 +254,7 @@ describe('Test the authorization endpoint', () => {
     await update({ grantee: alice.id, accessModes: [] });
     await expect(getAuthorizations(alice, { resource: groupEvent2Uri })).resolves.toMatchObject({ authorizations: [] });
 
-    // The SAI modes are covered by acl:Write
+    // Some of the modes of the member
     await update({ grantee: alice.id, accessModes: ['acl:Read', 'acl:Update', 'acl:Delete'] });
     const { authorizations } = await getAuthorizations(alice, { resource: groupEvent2Uri });
     expect(authorizations[0].accessModes.sort()).toEqual(['acl:Delete', 'acl:Read', 'acl:Update']);

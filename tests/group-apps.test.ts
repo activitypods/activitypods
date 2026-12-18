@@ -138,8 +138,10 @@ describe('Test the access of the applications of the members to the data of a gr
     await waitForExpect(async () => {
       const grants = await getAppGrants();
       expect(grants.map((grant: any) => arrayOf(grant['interop:accessMode']).sort())).toContainEqual([
+        'acl:Create',
+        'acl:Delete',
         'acl:Read',
-        'acl:Write'
+        'acl:Update'
       ]);
       // A single grant, from the role giving the most rights, so that the app may let the admin manage the access
       expect(grants).toHaveLength(1);

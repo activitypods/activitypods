@@ -4,7 +4,7 @@ import { ACTIVITY_TYPES } from '@semapps/activitypub';
 import { ServiceSchema } from 'moleculer';
 import { getScopeOfGrant } from './access-grants.ts';
 import { copyGrant, delegationOf } from './delegated-access-grants.ts';
-import { arraysEqual, createLock, intersectModes } from '../../../utils.ts';
+import { arraysEqual, createLock, intersectModes, getGrantModes } from '../../../utils.ts';
 
 const INTEROP = 'http://www.w3.org/ns/solid/interop#';
 
@@ -183,11 +183,11 @@ const RoleAccessSchema = {
 
         const expected = receivedGrants.flatMap((grant: any) => {
           const authModes = arrayOf(authorization['interop:accessMode']);
-          const grantModes = arrayOf(grant['interop:accessMode']);
+          const { modes: grantModes, creatorModes: grantCreatorModes } = getGrantModes(grant);
           const accessModes = intersectModes(authModes, grantModes);
           const creatorAccessModes = intersectModes(
             [...authModes, ...arrayOf(authorization['interop:creatorAccessMode'])],
-            [...grantModes, ...arrayOf(grant['interop:creatorAccessMode'])]
+            [...grantModes, ...grantCreatorModes]
           ).filter(mode => !accessModes.includes(mode));
           if (accessModes.length === 0 && creatorAccessModes.length === 0) return [];
 

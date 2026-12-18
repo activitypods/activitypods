@@ -93,7 +93,13 @@ describe('Test app installation', () => {
       type: 'interop:AccessNeed',
       'interop:registeredShapeTree': urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event'),
       'interop:accessNecessity': 'interop:AccessRequired',
-      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Write', 'acl:Control'])
+      'interop:accessMode': expect.arrayContaining([
+        'acl:Read',
+        'acl:Create',
+        'acl:Update',
+        'acl:Delete',
+        'acl:Control'
+      ])
     });
 
     // OPTIONAL ACCESS NEEDS
@@ -115,7 +121,7 @@ describe('Test app installation', () => {
       type: 'interop:AccessNeed',
       'interop:registeredShapeTree': urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/vcard/Location'),
       'interop:accessNecessity': 'interop:AccessOptional',
-      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Append'])
+      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Create'])
     });
   });
 
@@ -190,7 +196,13 @@ describe('Test app installation', () => {
       'interop:grantedBy': alice.id,
       'interop:grantee': APP_URI,
       'interop:granteeType': 'interop:Application',
-      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Write', 'acl:Control']),
+      'interop:accessMode': expect.arrayContaining([
+        'acl:Read',
+        'acl:Create',
+        'acl:Update',
+        'acl:Delete',
+        'acl:Control'
+      ]),
       'interop:satisfiesAccessNeed': requiredAccessNeedUri,
       'interop:scopeOfGrant': 'interop:AllFromRegistry'
     });
@@ -203,7 +215,7 @@ describe('Test app installation', () => {
       'interop:grantedBy': alice.id,
       'interop:grantee': APP_URI,
       'interop:granteeType': 'interop:Application',
-      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Append']),
+      'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Create']),
       'interop:satisfiesAccessNeed': optionalAccessNeedUri,
       'interop:scopeOfGrant': 'interop:AllFromRegistry'
     });
@@ -222,12 +234,18 @@ describe('Test app installation', () => {
 
     expect(authorizations).toContainEqual(
       expect.objectContaining({
-        'interop:accessMode': expect.arrayContaining(['acl:Write', 'acl:Read', 'acl:Control']),
+        'interop:accessMode': expect.arrayContaining([
+          'acl:Read',
+          'acl:Create',
+          'acl:Update',
+          'acl:Delete',
+          'acl:Control'
+        ]),
         'interop:hasDataRegistration': urlJoin(alice.id, 'data/as/event'),
         'interop:registeredShapeTree': urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/as/Event')
       }),
       expect.objectContaining({
-        'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Append']),
+        'interop:accessMode': expect.arrayContaining(['acl:Read', 'acl:Create']),
         'interop:hasDataRegistration': urlJoin(alice.id, 'data/vcard/location'),
         'interop:registeredShapeTree': urlJoin(CONFIG.SHAPE_REPOSITORY_URL, 'shapetrees/vcard/Location')
       })
@@ -295,9 +313,13 @@ describe('Test app installation', () => {
       contentType: MIME_TYPES.JSON
     });
 
+    // acl:Append on a type only gives acl:Create
     await expect(
-      hasPermissions(podProvider, locationUri, { read: true, append: true, write: true, control: true }, APP_URI)
-    ).resolves.toEqual({ read: true, append: true, write: false, control: false });
+      hasPermissions(podProvider, locationUri, { read: true, write: true, control: true }, APP_URI)
+    ).resolves.toEqual({ read: true, write: false, control: false });
+    await expect(
+      hasPermissions(podProvider, urlJoin(alice.id, 'data/vcard/location'), { write: true }, APP_URI, 'container')
+    ).resolves.toEqual({ write: true });
   });
 
   test('Special rights give access to the activities, the WebID and the files', async () => {

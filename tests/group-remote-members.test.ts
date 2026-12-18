@@ -126,7 +126,9 @@ describe('Test the members of a group on another server', () => {
     await waitForExpect(async () => {
       const { ok, body } = await fetchAsBob({ resource: groupEventUri });
       expect(ok).toBe(true);
-      expect(body.delegateModes).toEqual(expect.arrayContaining(['acl:Read', 'acl:Write']));
+      expect(body.delegateModes).toEqual(
+        expect.arrayContaining(['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'])
+      );
     });
 
     await expect(

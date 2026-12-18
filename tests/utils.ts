@@ -126,11 +126,10 @@ const tryUntilTimeout = async (fn: any, maxWait = 5000, waitBetween = 50) => {
   });
 };
 
-const RIGHTS_MODES: Record<string, string> = {
-  read: 'acl:Read',
-  append: 'acl:Append',
-  write: 'acl:Write',
-  control: 'acl:Control'
+// The SAI modes are exclusive: adding to a container is acl:Create, modifying a resource acl:Update
+const RIGHTS_MODES: Record<string, Record<string, string>> = {
+  resource: { read: 'acl:Read', append: 'acl:Update', write: 'acl:Update', control: 'acl:Control' },
+  container: { read: 'acl:Read', append: 'acl:Create', write: 'acl:Create', control: 'acl:Control' }
 };
 
 // Same result as webacl.resource.hasRights, but through all the authorizers
@@ -147,7 +146,7 @@ const hasPermissions = async (
         .filter(right => rights[right])
         .map(async right => [
           right,
-          await broker.call('permissions.has', { uri: resourceUri, type, mode: RIGHTS_MODES[right], webId })
+          await broker.call('permissions.has', { uri: resourceUri, type, mode: RIGHTS_MODES[type][right], webId })
         ])
     )
   );

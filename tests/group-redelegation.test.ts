@@ -248,7 +248,7 @@ describe('Test private data of members shared with a group', () => {
       ).toEqual(
         expect.arrayContaining([
           [[picnicUri], ['acl:Read']],
-          [[eventUri], ['acl:Read', 'acl:Write']]
+          [[eventUri], ['acl:Delete', 'acl:Read', 'acl:Update']]
         ])
       );
     });

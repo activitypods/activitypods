@@ -3,7 +3,7 @@ import { arrayOf, getId, getDatasetFromUri, getSlugFromUri } from '@semapps/ldp'
 import { throw400, throw403 } from '@semapps/middlewares';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
-import { expandPublicGrantee, getPublicAgentClass, isModeGranted } from '../../../utils.ts';
+import { expandPublicGrantee, getPublicAgentClass, isModeGranted, toSaiModes } from '../../../utils.ts';
 
 // May be returned as a string by the triplestore
 const isTrue = (value: any) => `${value}` === 'true';
@@ -78,7 +78,11 @@ const AuthorizationEndpointSchema = {
         const { resourceUri, shapeTreeUri } = ctx.params;
         const authorizations = arrayOf(ctx.params.authorizations).map((authorization: any) => ({
           ...authorization,
-          grantee: expandPublicGrantee(authorization.grantee)
+          grantee: expandPublicGrantee(authorization.grantee),
+          accessModes: toSaiModes(authorization.accessModes, resourceUri ? 'resource' : 'type'),
+          ...(authorization.creatorAccessModes && {
+            creatorAccessModes: toSaiModes(authorization.creatorAccessModes, 'resource')
+          })
         }));
 
         const podWebId = await this.getPodWebId(ctx, resourceUri, shapeTreeUri);

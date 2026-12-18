@@ -217,3 +217,38 @@ test('sharing a resource requires a single instance and a known target', () => {
   );
   assert.doesNotThrow(() => parse({ shapeTreeUri: PROFILE, accessMode: 'acl:Read', singleInstance: true }));
 });
+
+test('acl:Write and acl:Append are converted to the SAI modes, without changing the URIs', () => {
+  const documents: Record<string, any> = generateDocuments(manifest, BASE_URL);
+  const needs = Object.values(documents).filter((d: any) => d.type === 'interop:AccessNeed');
+  const note: any = needs.find((n: any) => n['interop:registeredShapeTree'] === NOTE);
+  assert.deepEqual(note['interop:accessMode'], ['acl:Create', 'acl:Delete', 'acl:Read', 'acl:Update']);
+
+  const single: any = Object.values(
+    generateDocuments(
+      {
+        ...manifest,
+        accessNeeds: {
+          '@user': { required: [{ shapeTreeUri: NOTE, accessMode: ['acl:Append'], singleInstance: true }] }
+        }
+      },
+      BASE_URL
+    )
+  ).find((d: any) => d.type === 'interop:AccessNeed');
+  assert.deepEqual(single['interop:accessMode'], ['acl:Update']);
+
+  const sai: any = Object.values(
+    generateDocuments(
+      {
+        ...manifest,
+        accessNeeds: {
+          '@user': {
+            required: [{ shapeTreeUri: NOTE, accessMode: ['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'] }]
+          }
+        }
+      },
+      BASE_URL
+    )
+  ).find((d: any) => d.type === 'interop:AccessNeed');
+  assert.notEqual(sai.id, note.id);
+});

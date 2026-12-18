@@ -1,7 +1,7 @@
 import { arrayOf, getWebIdFromUri, getDatasetFromUri, isValidIri, hasType, cleanCacheByUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
 import { ServiceSchema } from 'moleculer';
-import { GRANTED_MODES, getPublicAgentClass } from '../../utils.ts';
+import { SAI_MODES, getPublicAgentClass } from '../../utils.ts';
 
 const PUBLIC_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
 const AUTHENTICATED_AGENT = 'http://www.w3.org/ns/auth/acl#AuthenticatedAgent';
@@ -50,7 +50,7 @@ const SaiAuthorizerSchema = {
         const { uri, mode, webId } = ctx.params;
         let type: 'resource' | 'container' = ctx.params.type;
         if (type !== 'resource' && type !== 'container') return undefined;
-        if (!GRANTED_MODES[mode] || !isValidIri(uri)) return undefined;
+        if (!SAI_MODES.includes(mode) || !isValidIri(uri)) return undefined;
 
         const baseUrl = await ctx.call('ldp.getBaseUrl');
         if (!uri.startsWith(baseUrl)) return undefined;
@@ -70,15 +70,11 @@ const SaiAuthorizerSchema = {
           (grant: Grant) => grant.allFromRegistry || (type === 'resource' && grant.instances.includes(uri))
         );
 
-        if (grants.some(grant => grant.modes.some(m => GRANTED_MODES[mode][type].includes(m)))) return true;
+        if (grants.some(grant => grant.modes.includes(mode))) return true;
 
         // An application has the creator rights when acting for the creator
         const creator = webId === ctx.meta.clientId ? ctx.meta.webId : webId !== 'anon' && webId;
-        if (
-          type === 'resource' &&
-          creator &&
-          grants.some(grant => grant.creatorModes.some(m => GRANTED_MODES[mode].resource.includes(m)))
-        ) {
+        if (type === 'resource' && creator && grants.some(grant => grant.creatorModes.includes(mode))) {
           const { creatorUri } = await ctx.call('sai.authorizer.getCreator', { resourceUri: uri });
           return creatorUri === creator;
         }
@@ -302,7 +298,7 @@ const SaiAuthorizerSchema = {
         ctx.meta.dataset = dataset;
       }
       if (name === 'delegated-access-grants' && resource['interop:grantedBy'] === webId) {
-        return ['acl:Read', 'acl:Write', 'acl:Delete'].includes(mode);
+        return ['acl:Read', 'acl:Update', 'acl:Delete'].includes(mode);
       }
 
       if (mode !== 'acl:Read') return false;

@@ -4,7 +4,7 @@ const { MoleculerError } = require('moleculer').Errors;
 import { ACTIVITY_TYPES } from '@semapps/activitypub';
 import { arrayOf, getId, getDatasetFromUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { arraysEqual, expandPublicGrantee, getPublicAgentClass } from '../../../utils.ts';
+import { arraysEqual, expandPublicGrantee, getPublicAgentClass, toSaiModes } from '../../../utils.ts';
 import { ServiceSchema } from 'moleculer';
 
 const FOAF_AGENT = 'http://xmlns.com/foaf/0.1/Agent';
@@ -708,8 +708,8 @@ const RegistrationEndpointSchema = {
             'interop:granteeType': 'interop:Application',
             'interop:registeredShapeTree': accessNeed['interop:registeredShapeTree'],
             'interop:hasDataRegistration': dataRegistrationUri,
-            'interop:accessMode': accessNeed['interop:accessMode'],
-            'interop:creatorAccessMode': accessNeed['interop:creatorAccessMode'],
+            'interop:accessMode': toSaiModes(accessNeed['interop:accessMode'], 'type'),
+            'interop:creatorAccessMode': toSaiModes(accessNeed['interop:creatorAccessMode'], 'resource'),
             'interop:scopeOfAuthorization': 'interop:AllFromRegistry',
             'interop:satisfiesAccessNeed': accessNeedUri
           },

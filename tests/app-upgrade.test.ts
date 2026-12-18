@@ -91,7 +91,7 @@ describe('Test app upgrade', () => {
     });
 
     // We removed acl:Control permissions
-    expect(accessNeed['interop:accessMode']).toEqual(['acl:Read', 'acl:Write']);
+    expect(accessNeed['interop:accessMode']).toEqual(['acl:Create', 'acl:Delete', 'acl:Read', 'acl:Update']);
   });
 
   test('User upgrade and accept all required access needs', async () => {

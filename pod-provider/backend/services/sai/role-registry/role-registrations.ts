@@ -343,7 +343,7 @@ const RoleRegistrationsSchema = {
         await ctx.call(
           'access-authorizations.addForShapeTree',
           // The admins may also share the data, e.g. from an application
-          { ...params, accessModes: ['acl:Read', 'acl:Write'], delegationAllowed: true },
+          { ...params, accessModes: ['acl:Read', 'acl:Create', 'acl:Update', 'acl:Delete'], delegationAllowed: true },
           opts
         );
       } else {

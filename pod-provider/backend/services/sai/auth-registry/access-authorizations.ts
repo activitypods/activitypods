@@ -1,7 +1,7 @@
 const { MoleculerError } = require('moleculer').Errors;
 import { ControlledContainerMixin, arrayOf, getId, getWebIdFromUri } from '@semapps/ldp';
 import { MIME_TYPES } from '@semapps/mime-types';
-import { arraysEqual, getPublicAgentClass } from '../../../utils.ts';
+import { arraysEqual, getPublicAgentClass, getModesScope, toSaiModes } from '../../../utils.ts';
 import ImmutableContainerMixin from '../../../mixins/immutable-container-mixin.ts';
 import { ServiceSchema } from 'moleculer';
 
@@ -47,8 +47,11 @@ const AccessAuthorizationsSchema = {
                   'interop:granteeType': 'interop:Application',
                   'interop:registeredShapeTree': accessNeed['interop:registeredShapeTree'],
                   'interop:hasDataRegistration': dataRegistrationUri,
-                  'interop:accessMode': accessNeed['interop:accessMode'],
-                  'interop:creatorAccessMode': accessNeed['interop:creatorAccessMode'],
+                  'interop:accessMode': toSaiModes(
+                    accessNeed['interop:accessMode'],
+                    getModesScope(accessNeed['interop:preferredScope'])
+                  ),
+                  'interop:creatorAccessMode': toSaiModes(accessNeed['interop:creatorAccessMode'], 'resource'),
                   'interop:scopeOfAuthorization': accessNeed['interop:preferredScope'] || 'interop:All',
                   'interop:satisfiesAccessNeed': accessNeedUri
                 },
@@ -71,8 +74,10 @@ const AccessAuthorizationsSchema = {
       // Add an authorization for a single resource
       // With exclusive, the other resources of the same data registration are not shared anymore with the grantee
       async handler(ctx) {
-        const { resourceUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit, exclusive } =
-          ctx.params;
+        const { resourceUri, grantee, delegationAllowed, delegationLimit, exclusive } = ctx.params;
+        const accessModes = toSaiModes(ctx.params.accessModes, 'resource');
+        const creatorAccessModes =
+          ctx.params.creatorAccessModes && toSaiModes(ctx.params.creatorAccessModes, 'resource');
         const webId = ctx.params.webId || ctx.meta.webId;
 
         const dataRegistration = await ctx.call('data-registrations.getByResourceUri', { resourceUri, webId });
@@ -256,8 +261,10 @@ const AccessAuthorizationsSchema = {
     addForShapeTree: {
       // Add an authorization for all the data of same shape tree
       async handler(ctx) {
-        const { shapeTreeUri, grantee, accessModes, creatorAccessModes, delegationAllowed, delegationLimit } =
-          ctx.params;
+        const { shapeTreeUri, grantee, delegationAllowed, delegationLimit } = ctx.params;
+        const accessModes = toSaiModes(ctx.params.accessModes, 'type');
+        const creatorAccessModes =
+          ctx.params.creatorAccessModes && toSaiModes(ctx.params.creatorAccessModes, 'resource');
         const webId = ctx.params.webId || ctx.meta.webId;
 
         const dataRegistrationUri = await ctx.call('data-registrations.generateFromShapeTree', {

@@ -298,7 +298,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             throw new E.ForbiddenError(`No ${ctx.params.method} call is allowed on the URL ${url}`);
           }
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Write', 'acl:Update', 'acl:Delete']);
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Update', 'acl:Delete']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -316,7 +316,7 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
             context: resource['@context']
           });
 
-          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Write', 'acl:Create']);
+          const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, ['acl:Create']);
 
           if (!resourceTypes.some((t: any) => allowedTypes.includes(t))) {
             throw new E.ForbiddenError(
@@ -376,7 +376,6 @@ const ClientControlMiddleware = ({ baseUrl }: any) => {
 
         if (hasType(activity, 'Create') || hasType(activity, 'Update') || hasType(activity, 'Delete')) {
           const allowedTypes = await getAllowedTypes(ctx, appUri, podWebId, [
-            'acl:Write',
             hasType(activity, 'Create') ? 'acl:Create' : hasType(activity, 'Update') ? 'acl:Update' : 'acl:Delete'
           ]);
           let resourceTypes;

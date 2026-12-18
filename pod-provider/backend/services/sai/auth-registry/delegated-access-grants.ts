@@ -6,7 +6,7 @@ import AccessGrantsMixin from '../../../mixins/access-grants.ts';
 import QueueService from 'moleculer-bull';
 import { ServiceSchema } from 'moleculer';
 import * as CONFIG from '../../../config/config.ts';
-import { arraysEqual, intersectModes, createLock } from '../../../utils.ts';
+import { arraysEqual, intersectModes, createLock, getGrantModes } from '../../../utils.ts';
 import { getScopeOfGrant } from './access-grants.ts';
 
 const scopeAllJobOptions = {
@@ -469,14 +469,15 @@ const DelegatedAccessGrantsSchema = {
           }
         }
 
+        const grantModes = getGrantModes(grant);
         const accessModes = isFromRegistry
-          ? intersectModes(arrayOf(authorization['interop:accessMode']), arrayOf(grant['interop:accessMode']))
+          ? intersectModes(arrayOf(authorization['interop:accessMode']), grantModes.modes)
           : authorization['interop:accessMode'];
         // An app authorized to modify all the data may also modify what the user created
         const creatorAccessModes = isFromRegistry
           ? intersectModes(
               [...arrayOf(authorization['interop:accessMode']), ...arrayOf(authorization['interop:creatorAccessMode'])],
-              [...arrayOf(grant['interop:accessMode']), ...arrayOf(grant['interop:creatorAccessMode'])]
+              [...grantModes.modes, ...grantModes.creatorModes]
             ).filter(mode => !accessModes.includes(mode))
           : authorization['interop:creatorAccessMode'];
 

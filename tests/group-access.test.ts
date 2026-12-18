@@ -139,7 +139,7 @@ describe('Test access to groups data through roles', () => {
 
     for (const { uri, type } of await getRegistries()) {
       await expect(
-        podProvider.call('permissions.has', { uri, type, mode: 'acl:Write', webId: craig.id })
+        podProvider.call('permissions.has', { uri, type, mode: 'acl:Update', webId: craig.id })
       ).resolves.toBe(false);
     }
   });
@@ -254,7 +254,7 @@ describe('Test access to groups data through roles', () => {
     const grants = await getRoleGrants();
     expect(grants).toHaveLength(2);
     for (const grant of grants) {
-      expect(arrayOf(grant['interop:accessMode']).sort()).toEqual(['acl:Read', 'acl:Write']);
+      expect(arrayOf(grant['interop:accessMode']).sort()).toEqual(['acl:Delete', 'acl:Read', 'acl:Update']);
       expect(oldGrants.map((g: any) => g.id)).not.toContain(grant.id);
     }
   });

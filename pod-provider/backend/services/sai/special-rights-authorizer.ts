@@ -2,7 +2,7 @@ import { getWebIdFromUri, isValidIri } from '@semapps/ldp';
 import { ServiceSchema } from 'moleculer';
 
 const READ = ['acl:Read'];
-const WRITE = ['acl:Write', 'acl:Append', 'acl:Update'];
+const WRITE = ['acl:Update'];
 const FULL = [...READ, ...WRITE, 'acl:Create', 'acl:Delete'];
 
 /**
@@ -38,7 +38,8 @@ const SpecialRightsAuthorizerSchema = {
         const { name } = await ctx.call('ldp.registry.getByUri', { containerUri });
 
         if (name === 'crypto.vc.issuer.credential-container') {
-          if (!specialRights.includes('apods:IssueCredentials') || ![...READ, 'acl:Delete'].includes(mode)) return undefined;
+          if (!specialRights.includes('apods:IssueCredentials') || ![...READ, 'acl:Delete'].includes(mode))
+            return undefined;
           return (await ctx.call('app-credentials.getIssuingApp', { resourceUri: uri })) === webId || undefined;
         }
 
@@ -48,7 +49,7 @@ const SpecialRightsAuthorizerSchema = {
   },
   methods: {
     getContainerModes(containerName: string): string[] {
-      return containerName === 'files' ? ['acl:Create', 'acl:Append', 'acl:Write'] : [];
+      return containerName === 'files' ? ['acl:Create', 'acl:Update'] : [];
     },
     getResourceModes(containerName: string, specialRights: string[]): string[] {
       switch (containerName) {

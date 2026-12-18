@@ -18,6 +18,7 @@ const Schema = {
     minPasswordLength: 8, // Same as frontend requirement
     minUsernameLength: 2,
     webIdSelection: ['nick', 'schema:knowsLanguage'],
+    accountData: { version: CONFIG.DATA_VERSION },
     formUrl: CONFIG.FRONTEND_URL ? urlJoin(CONFIG.FRONTEND_URL, 'login') : undefined,
     podProvider: true,
     mail: {

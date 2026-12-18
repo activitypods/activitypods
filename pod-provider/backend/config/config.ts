@@ -4,6 +4,8 @@ require('dotenv-flow').config();
 
 // Set at Docker build time (see docker/backend.dockerfile); undefined when running from sources
 export const ACTIVITYPODS_VERSION = process.env.ACTIVITYPODS_VERSION;
+// Version of the data model of the Pods, set on new accounts. Bump it with each migration.
+export const DATA_VERSION = '2.4.0';
 export const INSTANCE_NAME = process.env.SEMAPPS_INSTANCE_NAME;
 
 export const INSTANCE_DESCRIPTION = {

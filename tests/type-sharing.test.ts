@@ -96,9 +96,20 @@ describe('Test sharing all the data of a given type', () => {
     });
   });
 
-  test('Bob can read the events Alice creates after', async () => {
+  test('Bob can read the events Alice creates after, and receives a Create activity', async () => {
     event2Uri = await createEvent(alice, aliceContainerUri, 'Picnic');
     await expect(hasRights(bob, event2Uri, { read: true })).resolves.toMatchObject({ read: true });
+
+    await waitForExpect(async () => {
+      const inboxMenu = await bob.call('activitypub.collection.get', { resourceUri: bob.inbox });
+      const inbox = await bob.call('activitypub.collection.get', {
+        resourceUri: bob.inbox,
+        afterEq: new URL(inboxMenu.first).searchParams.get('afterEq')
+      });
+      expect(arrayOf(inbox.orderedItems)).toContainEqual(
+        expect.objectContaining({ type: 'Create', actor: alice.id, object: event2Uri })
+      );
+    });
   });
 
   test('The events shared with Alice are not shared with Bob', async () => {

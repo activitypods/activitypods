@@ -282,6 +282,15 @@ describe('Agent', () => {
     await agent.broker.call('events.add', { collectionUri, itemUri: bob.id, webId: alice.id });
     expect(await agent.broker.call('pod-collections.getItems', { collectionUri, webId: alice.id })).toEqual([bob.id]);
 
+    // The app can share the collection it created
+    await agent.broker.call('pod-permissions.add', {
+      uri: collectionUri,
+      agentPredicate: 'acl:agent',
+      agentUri: bob.id,
+      mode: 'acl:Read',
+      webId: alice.id
+    });
+
     // The handler of the updates is called, with the updated event
     await postAsAlice({ type: 'Update', object: { id: eventUri, type: 'Event', name: 'Renamed party' } });
     await tryUntilTimeout(() => {

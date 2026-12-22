@@ -275,12 +275,15 @@ export const stripHtmlTags = (html: string) => {
   }
 };
 
-export const getLangString = (value: string | LangString[], locale: string): string | undefined => {
-  if (Array.isArray(value)) {
-    return (value.find(d => d['@language'] === locale) || value.find(d => d['@language'] === 'en'))?.['@value'];
-  } else {
-    return value;
-  }
+export const getLangString = (value: string | LangString | LangString[], locale: string): string | undefined => {
+  if (!value || typeof value === 'string') return value;
+  const values = arrayOf(value) as (string | LangString)[];
+  const langValue = (v: string | LangString) => (typeof v === 'string' ? v : v['@value']);
+  const match =
+    values.find(v => typeof v !== 'string' && v['@language'] === locale) ||
+    values.find(v => typeof v !== 'string' && v['@language'] === 'en') ||
+    values[0];
+  return match !== undefined ? langValue(match) : undefined;
 };
 
 export const getWebIdFromResourceUri = (resourceUri: string) => {

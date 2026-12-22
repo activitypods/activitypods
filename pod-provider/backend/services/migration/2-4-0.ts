@@ -600,27 +600,42 @@ const Migration240Schema = {
             }
           `
         );
-        if (!registration) continue;
-
-        const oldBaseUrl = oldClientId.replace(/[^/]*$/, '');
-
-        // Same origin as the agent, so deleteAppChannels would also remove its channels once it is notified
-        const channels = await this.select(
+        // The delegated grants of the data shared with the users of the app are stored in the Pod of the data owner,
+        // who may not have registered the app
+        const [delegated] = await this.select(
           ctx,
           dataset,
           `
-            SELECT ?channel WHERE {
-              GRAPH ?channel { ?channel a notify:WebhookChannel2023 ; notify:sendTo ?sendTo }
-              FILTER(STRSTARTS(STR(?sendTo), "${oldBaseUrl}"))
+            SELECT ?grant WHERE {
+              GRAPH ?grant { ?grant a interop:DelegatedAccessGrant ; interop:grantee <${oldClientId}> }
+              FILTER(STRSTARTS(STR(?grant), "${webId}/"))
             }
+            LIMIT 1
           `
         );
-        for (const r of channels) {
-          await ctx.call(
-            'solid-notifications.provider.webhook.delete',
-            { resourceUri: r.channel.value, webId: 'system' },
-            { meta }
+        if (!registration && !delegated) continue;
+
+        const oldBaseUrl = oldClientId.replace(/[^/]*$/, '');
+
+        if (registration) {
+          // Same origin as the agent, so deleteAppChannels would also remove its channels once it is notified
+          const channels = await this.select(
+            ctx,
+            dataset,
+            `
+              SELECT ?channel WHERE {
+                GRAPH ?channel { ?channel a notify:WebhookChannel2023 ; notify:sendTo ?sendTo }
+                FILTER(STRSTARTS(STR(?sendTo), "${oldBaseUrl}"))
+              }
+            `
           );
+          for (const r of channels) {
+            await ctx.call(
+              'solid-notifications.provider.webhook.delete',
+              { resourceUri: r.channel.value, webId: 'system' },
+              { meta }
+            );
+          }
         }
 
         // The resources of the old app server cached in the Pod (app, access needs...)
@@ -670,9 +685,9 @@ const Migration240Schema = {
             dataset,
             `
               SELECT DISTINCT ?need ?shapeTree WHERE {
-                GRAPH ?authorization {
-                  ?authorization a interop:AccessAuthorization ; interop:grantee <${newClientId}> ;
-                    interop:satisfiesAccessNeed ?need ; interop:registeredShapeTree ?shapeTree .
+                GRAPH ?g {
+                  ?x interop:grantee <${newClientId}> ; interop:satisfiesAccessNeed ?need ;
+                    interop:registeredShapeTree ?shapeTree .
                 }
                 FILTER(STRSTARTS(STR(?need), "${oldBaseUrl}"))
               }
@@ -693,12 +708,16 @@ const Migration240Schema = {
             );
           }
 
-          await ctx.call(
-            'registration-endpoint.upgrade',
-            { appUri: newClientId, acceptAllRequirements: true },
-            { meta }
-          );
-          done.push(newClientId);
+          if (registration) {
+            await ctx.call(
+              'registration-endpoint.upgrade',
+              { appUri: newClientId, acceptAllRequirements: true },
+              { meta }
+            );
+            done.push(newClientId);
+          } else {
+            done.push(`${newClientId} (delegated grants)`);
+          }
         } catch (e: any) {
           // The Pod is still migrated: the app can be upgraded later with repair.upgradeAllApps
           this.logger.warn(`${webId}: unable to upgrade ${newClientId}. Error: ${e.message}`);

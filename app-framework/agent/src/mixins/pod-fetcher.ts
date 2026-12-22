@@ -67,7 +67,11 @@ const PodFetcherMixin: Partial<ServiceSchema> = {
           Object.keys(grantOrUri).length > 1
             ? grantOrUri
             : await compact(await this.getJson(ctx, getId(grantOrUri)!), INTEROP_CONTEXT);
-        if (getId(grant['interop:registeredShapeTree']) === shapeTreeUri)
+        // The delegated grants give access to the containers of other Pods
+        if (
+          getId(grant['interop:registeredShapeTree']) === shapeTreeUri &&
+          getId(grant['interop:dataOwner']) === podWebId
+        )
           return getId(grant['interop:hasDataRegistration']);
       }
     }

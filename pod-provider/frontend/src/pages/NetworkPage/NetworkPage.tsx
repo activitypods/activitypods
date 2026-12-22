@@ -1,5 +1,5 @@
 import React from 'react';
-import { useTranslate, SimpleList } from 'react-admin';
+import { useTranslate, useListContext, SimpleList, SimpleListProps } from 'react-admin';
 import { Avatar, useMediaQuery } from '@mui/material';
 import Header from '../../common/Header';
 import { useCheckAuthenticated } from '@semapps/auth-provider';
@@ -10,6 +10,12 @@ import RolesButton from '../../common/buttons/RolesButton';
 import GroupsButton from '../../common/buttons/GroupsButton';
 import ContactRequestsBlock from '../../common/blocks/ContactRequestsBlock';
 import { formatUsername } from '../../utils';
+
+// The user's own profiles (public, private or created for an app) are in the same container
+const ContactsList = ({ webId, ...rest }: SimpleListProps & { webId: string }) => {
+  const { data } = useListContext();
+  return <SimpleList data={data?.filter(record => record.describes !== webId)} {...rest} />;
+};
 
 const NetworkPage = () => {
   // @ts-expect-error TS(2554): Expected 1 arguments, but got 0.
@@ -29,7 +35,8 @@ const NetworkPage = () => {
         perPage={1000}
       >
         <ContactRequestsBlock />
-        <SimpleList
+        <ContactsList
+          webId={identity.id}
           primaryText={record => record['vcard:given-name']}
           secondaryText={record => formatUsername(record.describes)}
           leftAvatar={record => (

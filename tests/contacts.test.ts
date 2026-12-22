@@ -420,8 +420,10 @@ describe('Test contacts features', () => {
       await expect(isInContactsRole(alice, bob)).resolves.toBeFalsy();
     });
 
-    const roles = await alice.call('roles.list', { username: 'alice' });
-    expect(roles.flatMap((role: any) => role.members)).not.toContain(bob.id);
+    await waitForExpect(async () => {
+      const roles = await alice.call('roles.list', { username: 'alice' });
+      expect(roles.flatMap((role: any) => role.members)).not.toContain(bob.id);
+    });
 
     await waitForExpect(async () => {
       // TODO new action to only get most recent item in collection

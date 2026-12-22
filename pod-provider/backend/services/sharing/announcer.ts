@@ -270,7 +270,7 @@ const AnnouncerSchema = {
       async onEmit(ctx: any, activity: any, emitterUri: any) {
         const resourceUri = typeof activity.object === 'string' ? activity.object : activity.object.id;
 
-        const resource = await ctx.call('ldp.resource.get', {
+        let resource = await ctx.call('ldp.resource.get', {
           resourceUri,
           accept: MIME_TYPES.JSON,
           webId: emitterUri
@@ -281,6 +281,16 @@ const AnnouncerSchema = {
          */
 
         if (emitterUri !== resource['dc:creator']) {
+          // The copy may have been stored before the announcers collection was attached (no Update is sent then)
+          if (!resource['apods:announcers']) {
+            await ctx.call('ldp.remote.store', { resourceUri, webId: emitterUri });
+            resource = await ctx.call('ldp.resource.get', {
+              resourceUri,
+              accept: MIME_TYPES.JSON,
+              webId: emitterUri
+            });
+          }
+
           if (!resource['apods:announcers']) {
             // @ts-expect-error TS(2339): Property 'logger' does not exist on type '{ match(... Remove this comment to see the full error message
             this.logger.warn(`No announcers collection attached to object ${resource.id}, skipping...`);

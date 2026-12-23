@@ -8,19 +8,15 @@ Contacts and resources sharing are handled by the Pod provider, so that they wor
 
 ### Where are contacts stored ?
 
-The contacts of a user are listed in the `apods:contacts` collection, attached to their WebID. When a contact is added, their profile is also cached in the user's Pod, in the same container as the user's own profile. Contacts can be grouped by the user in `vcard:Group` resources, which are managed through the Pod provider frontend.
+The contacts of a user are listed in the `apods:contacts` collection, attached to their WebID. When a contact is added, their profile is also cached in the user's Pod, in the same container as the user's own profile. Contacts can be organized by the user with [roles](#roles), which are managed through the Pod provider frontend.
 
-To display the user's contacts, request read access to the corresponding shape trees:
+To display the user's contacts, request read access to the corresponding shape tree:
 
 ```js
 accessNeeds: {
   required: [
     {
       shapeTreeUri: 'https://shapes.activitypods.org/shapetrees/as/Profile',
-      accessMode: 'acl:Read'
-    },
-    {
-      shapeTreeUri: 'https://shapes.activitypods.org/shapetrees/vcard/Group',
       accessMode: 'acl:Read'
     }
   ];
@@ -34,9 +30,6 @@ export default dataProvider({
   resources: {
     contacts: {
       shapeTreeUri: 'https://shapes.activitypods.org/shapetrees/as/Profile'
-    },
-    groups: {
-      shapeTreeUri: 'https://shapes.activitypods.org/shapetrees/vcard/Group'
     }
   }
   // ...
@@ -59,6 +52,24 @@ const contactsUris = await ctx.call('pod-collections.getItems', {
   webId
 });
 ```
+
+### Roles
+
+Users can give roles to their contacts, for example "Family" or "Colleagues". All the contacts are in a default "Contacts" role.
+
+To read them, ask for the `interop:ReadRoles` special right, then fetch the `/.account/<username>/roles` endpoint of the user's Pod provider:
+
+```js
+import { fetchWithSession } from '@activitypods/refine-providers';
+
+const { json: roles } = await fetchWithSession(
+  'https://mypod.store/.account/alice/roles',
+  {},
+  authProvider.getSession()
+);
+```
+
+Each role has a `uri`, a `label` and the WebIDs of its `members`.
 
 ### Contact requests
 
@@ -192,7 +203,7 @@ export const ShareList = ({ record }) => {
 };
 ```
 
-Contact groups are available in the same way with the `groups` resource.
+You can also let users choose one of their [roles](#roles), and send the activity to its members.
 
 #### On the Pod provider
 

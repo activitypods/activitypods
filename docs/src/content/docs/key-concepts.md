@@ -63,7 +63,7 @@ When an application asks for a shape tree that no other application has used bef
 
 Each application declares its **access needs**: the shape trees it wants to read or write, and the special rights it needs. Some of them are required, others are optional.
 
-When a user opens an application for the first time, they are redirected to their Pod provider, which displays these access needs. If the user accepts, the Pod provider stores an **application registration** and creates **access grants** for the application, then gives it the corresponding permissions with [Web Access Control](/architecture/authorization/). When a new version of the application requires more rights, the user is asked again.
+When a user opens an application for the first time, they are redirected to their Pod provider, which displays these access needs. If the user accepts, the Pod provider stores an **application registration** and creates **access grants** for the application. They are [checked](/architecture/authorization/) each time the application reads or writes data. When a new version of the application requires more rights, the user is asked again.
 
 ```mermaid
 sequenceDiagram
@@ -77,7 +77,7 @@ sequenceDiagram
   Provider->>Desc: Fetch app description and access needs
   Provider->>User: Display the authorization screen
   User->>Provider: Accept
-  Provider->>Provider: Create the application registration,<br/>access grants and WAC permissions
+  Provider->>Provider: Create the application registration<br/>and the access grants
   opt If the app has a backend
     Provider->>Back: Create activity (application registration)
   end

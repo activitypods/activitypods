@@ -81,8 +81,8 @@ Since we don't support RDF documents, we use a custom `solid:hasTypeRegistration
       {
          "id":"https://mypod.store/sro/data/da9c1935-1c9d-4660-81de-183657c2a7a7",
          "type":"solid:TypeRegistration",
-         "solid:forClass":"vcard:Group",
-         "solid:instanceContainer":"https://mypod.store/sro/data/vcard/group"
+         "solid:forClass":"as:Event",
+         "solid:instanceContainer":"https://mypod.store/sro/data/as/event"
       },
       ...
    ]

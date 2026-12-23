@@ -16,13 +16,13 @@ export const STORAGE_KEY_REDIRECT = 'activitypods.redirect';
 type SolidOidcIdTokenPayload = {
   webid: string;
   iss: string;
-  aud: string;
+  aud: string | string[];
   exp: number;
   iat: number;
   [key: string]: unknown;
 };
 
-const readSession = (): AuthSession | undefined => {
+const parseSession = (clientId: string): AuthSession | undefined => {
   const token = localStorage.getItem(STORAGE_KEY_TOKEN);
   if (!token) return undefined;
 
@@ -30,6 +30,8 @@ const readSession = (): AuthSession | undefined => {
     const payload = jwtDecode<SolidOidcIdTokenPayload>(token);
     if (payload.exp && Date.now() >= payload.exp * 1000) return undefined;
     if (!payload.webid) return undefined;
+    // Token issued before the app changed its client ID
+    if (![payload.aud].flat().includes(clientId)) return undefined;
     return { token, webId: payload.webid };
   } catch {
     return undefined;
@@ -40,13 +42,6 @@ const clearSession = () => {
   localStorage.removeItem(STORAGE_KEY_TOKEN);
   localStorage.removeItem(STORAGE_KEY_CODE_VERIFIER);
   localStorage.removeItem(STORAGE_KEY_REDIRECT);
-};
-
-// Unlike logout(), doesn't go back to the Pod provider
-const dropSession = async () => {
-  const session = readSession();
-  clearSession();
-  if (session) await clearAppGrants(session.webId);
 };
 
 // Checked once per token: a token may be refused long before it expires (e.g. the Pod provider was reset)
@@ -85,6 +80,15 @@ const authProvider = ({
   allowAnonymous = false,
   appStatusCheckInterval = 120_000
 }: AuthProviderConfig): AuthProvider => {
+  const readSession = () => parseSession(clientId);
+
+  // Unlike logout(), doesn't go back to the Pod provider
+  const dropSession = async () => {
+    const session = readSession();
+    clearSession();
+    if (session) await clearAppGrants(session.webId);
+  };
+
   const getRedirectUri = () => redirectUri || `${window.location.origin}/login`;
   const getExpiredSessionUri = () => {
     const url = new URL(getRedirectUri(), window.location.origin);

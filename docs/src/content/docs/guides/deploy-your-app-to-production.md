@@ -8,22 +8,23 @@ This guide will show you how to deploy an app. It assumes that you used the [app
 
 The app boilerplate repository includes a [Docker configuration](https://github.com/activitypods/app-boilerplate/blob/master/docker-compose-prod.yml) with everything that is needed for a deployment to production:
 
-- Your app's backend
-- Your app's frontend
-- [Traefik](https://traefik.io) to orchestrate domain names and SSL certificates
-- [Apache Jena Fuseki](https://jena.apache.org/documentation/fuseki2/) to store semantic data
-- [Redis](https://redis.io) used for cache, jobs queue and by the OIDC provider
-- [Arena](https://github.com/bee-queue/arena) to watch the jobs queue
+- Your app: a single container, in which the agent also serves the frontend
+- [Traefik](https://traefik.io) to handle the domain name and the SSL certificate
+
+There is no database to install: the data of your users is stored in their Pods.
+
+## Before you start
+
+- **Choose your domain name carefully.** The URL of the app is its identifier for the Pod providers. If you change it later, it will be considered as another app, and your users will have to authorize it again.
+- **Check your shape trees.** If you [created a shape tree](../add-new-types-of-data-to-your-app/#publishing-your-shape-tree), it must be published, and there should be no `http://localhost:30916` URL left in your code.
 
 ## Installation steps
 
-A Linux server with 4Gb of RAM is required for Fuseki to work properly, otherwise there is a high risk that it runs out of memory and gets killed.
+You need a Linux server, with the ports 80 and 443 open.
 
 ### Point your domain to your server IP
 
-You will need only one domain name. By default, the frontend will be in the root directory of the domain, while the backend will be in the `/api` directory (and the `/.well-known` path will also point to the backend).
-
-Go to your domain provider and point your domain name to your server IP (with a A-type registration).
+You will need only one domain name. Go to your domain provider and point your domain name to your server IP (with a A-type registration).
 
 ### Clone your app repository
 
@@ -36,7 +37,7 @@ cd my-app
 
 ### Install Docker
 
-We have prepared a script for this:
+We have prepared a script for Ubuntu:
 
 ```bash
 ./install-docker.sh
@@ -51,84 +52,67 @@ Copy the `.env.production` file to a `.env.production.local` file (`cp .env.prod
 ```dotenv title=".env.production.local"
 # Mandatory information
 DOMAIN_NAME=exampleapp.com
-BACKEND_PATH=/api
-APP_NAME="Example app"
-APP_DESCRIPTION="Boilerplate for ActivityPods apps"
-APP_LANG=en
 LETSENCRYPT_EMAIL=
-FUSEKI_PASSWORD=
+
+# Interface language: en or fr
+APP_LANG=en
 
 # If you want to enforce a Pod provider for this app
-POD_PROVIDER_BASE_URL=
+POD_PROVIDER_URL=
 
 # If you want to publish the image to a Docker registry
-BACKEND_DOCKER_IMAGE=
-FRONTEND_DOCKER_IMAGE=
+DOCKER_IMAGE=example-app
 ```
 
-:::caution
-You can ignore the two last environment variables, unless you want to publish Docker images (see below).
-:::
+If `POD_PROVIDER_URL` is empty, the users choose their Pod provider on the login page.
 
 ### Deploy to production
 
-Make sure you have `make` installed, then you can now launch the Docker containers with this command:
+Make sure you have `make` installed, then build the image of your app and launch the containers:
 
 ```bash
+make build-prod
 make start-prod
 ```
 
-If there is a problem, you can see the backend logs with the `make logs-backend-prod` command. Errors will be displayed here. You can also call `make attach-backend-prod`, which will give you access to your app's [Moleculer](https://moleculer.services/) CLI.
+Your app should now be available at the domain you chose, and its description at the `/app.json` path.
 
-### Explore your server
-
-The frontend should now be available at the domain you chose.
-
-The backend app is visible in the `/api/app` path.
-
-Fuseki provides also a frontend to see the datasets. It is available on port 3030 of your server. The login is "admin" and the password is the one you chose on the environment variables.
-
-You can also see the jobs queue by connecting to Arena on port 4567 of your server.
-
-## Alternative: Build Docker images
-
-If you want to deploy several applications on the same server, we make it easy to publish the Docker images of your app's backend and frontend, and then use them.
-
-First edit the `.env.production.local` file and enter, at the bottom, the name of the images you want to publish.
-
-```dotenv title=".env.production.local"
-# If you want to publish the image to a Docker registry
-BACKEND_DOCKER_IMAGE=
-FRONTEND_DOCKER_IMAGE=
-```
-
-:::note
-You will need to create an account on [Docker Hub](https://hub.docker.com/). The name of your Docker image will look like `my-docker-hub-username/my-app-backend`
-:::
-
-The following commands will publish your images to Docker Hub:
-
-```bash
-make publish-backend-latest
-make publish-frontend-latest
-```
-
-You can then use these images in your own docker-compose.yml file.
+If there is a problem, you can see the logs of the app with the `make logs-prod` command.
 
 ## Maintenance
 
-### Datasets compaction
+### Back up the data of the agent
 
-It is required to regularly compact the datasets generated by Fuseki, otherwise they may grow very large. Unfortunately, due to the extension we developed to handle WAC permissions, it is required to stop Fuseki, compact it and launch it again.
+The `data/app` directory contains the key of the agent, the list of its users and its timers. Back it up regularly, and keep it private: with this key, anyone can act on behalf of your app.
 
-We provide a script to do this which can be run like this:
+### Update your app
 
 ```bash
-./compact-datasets.sh
+git pull
+make build-prod
+make start-prod
 ```
 
-To call it every Tuesday night at 4am, you can set a cron job by calling `crontab -e` and entering a new line like this (make sure you set the absolute path to the compact-datasets.sh script):
+The `DOMAIN_NAME`, `APP_LANG` and `POD_PROVIDER_URL` variables are included in the frontend when it is built. If you change one of them, you also need to run these two `make` commands.
 
-```cron
-0 4 * * TUE /ABSOLUTE_PATH_TO/compact-datasets.sh >> ~/cron.log 2>&1
+If you changed the access needs of your app, your users may be asked for their consent. See [Changing the access needs](../add-new-types-of-data-to-your-app/#changing-the-access-needs).
+
+## Alternative: Publish a Docker image
+
+You can also build the image on your machine and publish it to a Docker registry, for example if you want to run several apps on the same server, with your own docker-compose.yml file.
+
+In the `.env.production.local` file, set `DOCKER_IMAGE` to the name of the image. With [Docker Hub](https://hub.docker.com/), it will look like `my-docker-hub-username/my-app`. Then run:
+
+```bash
+make publish
 ```
+
+:::caution
+Since the domain name is included in the frontend, the image only works for the `DOMAIN_NAME` with which it was built.
+:::
+
+When you run this image, the container needs:
+
+- The `PUBLIC_URL` environment variable, with the full URL of the app (for example `https://exampleapp.com`)
+- A volume mounted on `/data`, to keep the data of the agent
+- A reverse proxy that handles the SSL certificate and forwards the requests to the port 4000

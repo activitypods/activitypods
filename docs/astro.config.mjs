@@ -6,6 +6,7 @@ import mermaid from 'astro-mermaid';
 export default defineConfig({
   site: 'https://docs.activitypods.org',
   redirects: {
+    '/guides/create-an-app-without-a-backend': '/reference/frontend/app-manifest',
     '/app-framework/backend/introduction': '/app-framework/agent/introduction',
     '/app-framework/backend/application-registration': '/app-framework/agent/introduction',
     '/app-framework/backend/reading-and-writing-resources': '/app-framework/agent/reading-and-writing-resources',

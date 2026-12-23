@@ -4,7 +4,7 @@ sidebar:
   order: 3
 ---
 
-Declare an app and its access needs in an `app-manifest.json` file, and generate the documents read by the Pod provider. See the guide [Create an app without a backend](/guides/create-an-app-without-a-backend/) for a step-by-step introduction.
+Declare an app and its access needs in an `app-manifest.json` file, and generate the documents read by the Pod provider. The [app boilerplate](/guides/create-your-first-social-app/) already includes it.
 
 It requires Node 20 or later. The Vite plugin requires Vite 5 or later.
 
@@ -158,3 +158,22 @@ The app must use these URLs, relative to the URL of the app:
 These are the defaults of the [auth provider](/app-framework/frontend/auth-provider/) and of the `LoginPage` component.
 
 The Pod provider's frontend reads these documents from another origin, so they must be served with the header `Access-Control-Allow-Origin: *`.
+
+## Apps without a backend
+
+If your app only reads and writes the data of the logged-in user, the frontend is enough: the generated documents can be served as static files. Without a backend, your app can't:
+
+- Do anything when the user is not using it, such as sending notifications or reacting to activities.
+- Access the data other users have shared, as this requires signing requests.
+- Store data of its own, outside of the Pods of its users.
+
+If you need any of these, use the [agent](/app-framework/agent/introduction/).
+
+To deploy the app, set `PUBLIC_URL` when building, then serve the output directory with any static web server:
+
+```bash
+PUBLIC_URL=https://example.app yarn build
+serve -s dist --cors
+```
+
+The `--cors` option of `serve` adds the header `Access-Control-Allow-Origin: *`. With another web server, configure it yourself.

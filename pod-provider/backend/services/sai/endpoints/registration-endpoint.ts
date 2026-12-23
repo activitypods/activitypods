@@ -207,6 +207,9 @@ const RegistrationEndpointSchema = {
           specialRightsUris: acceptedSpecialRights
         });
 
+        // The app is only stored by the hooks of the registration, which may be left untouched
+        await ctx.call('ldp.remote.store', { resourceUri: appUri, webId });
+
         await this.authorizeNeeds(ctx, appUri, webId, acceptedAccessNeeds, selectedResources);
 
         for (const { storage, accessNeedGroups } of groupStorages) {

@@ -103,4 +103,14 @@ describe('Test app upgrade', () => {
       })
     ).resolves.not.toThrow();
   });
+
+  test('The app is stored again on upgrade, even if nothing changed', async () => {
+    await alice.call('triplestore.update', { query: `DROP GRAPH <${APP_URI}>`, dataset: 'alice', webId: 'system' });
+
+    await alice.call('registration-endpoint.upgrade', { appUri: APP_URI, acceptAllRequirements: true });
+
+    await expect(alice.call('ldp.remote.getStored', { resourceUri: APP_URI, webId: alice.id })).resolves.toMatchObject({
+      'interop:applicationName': 'Example App v2'
+    });
+  });
 });

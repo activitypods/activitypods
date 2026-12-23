@@ -1,6 +1,6 @@
 {
   "name": "@activitypods/refine-providers",
-  "version": "2.4.1",
+  "version": "2.4.2",
   "private": false,
   "type": "module",
   "description": "Refine data and auth providers for ActivityPods",

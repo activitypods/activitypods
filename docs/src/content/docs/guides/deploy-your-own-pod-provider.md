@@ -92,7 +92,7 @@ make start
 
 If there is a problem, you can see the backend logs with the `make logs` command. Errors will be displayed here. You can also call `make attach`, which will give you access to ActivityPods' Moleculer CLI ([Moleculer](https://moleculer.services/) is the microservice framework that all ActivityPods services run on.)
 
-:::warning
+:::caution
 If you are on Windows, please note that you might have to enable host networking on your docker engine to get the pod provider backend expose its port.
 :::
 
@@ -100,7 +100,11 @@ If you are on Windows, please note that you might have to enable host networking
 
 The frontend should now be available at the domain you chose. You can try to create an user.
 
-You can also see the jobs queue by connecting to Arena on port 4567 of your server.
+The debug tools are only published on the localhost of the server. To see the jobs queue with Arena, open an SSH tunnel, then go to http://localhost:4567:
+
+```bash
+ssh -L 4567:localhost:4567 user@mypod.store
+```
 
 ## Maintenance
 
@@ -114,6 +118,8 @@ You will need to manually open the 9100 port of node-exporter with this command:
 iptables -A INPUT -p tcp --dport 9100 -j ACCEPT
 ```
 
+The metrics of cadvisor (port 8090) and Traefik (port 8080) are only published on the localhost of the server. If Prometheus runs on another server, it must reach them through an SSH tunnel or a private network.
+
 You can then use these scrape configurations:
 
 ```yml
@@ -125,9 +131,9 @@ scrape_configs:
   - job_name: cadvisor
     static_configs:
       - targets:
-          - mypod.store:8090
+          - localhost:8090
   - job_name: traefik
     static_configs:
       - targets:
-          - mypod.store:8080
+          - localhost:8080
 ```

@@ -16,7 +16,7 @@ The [Solid Application Interoperability](https://solid.github.io/data-interopera
 
 - A [shape tree](https://shapetrees.org/) allows shapes to be linked together: for example, a project can be automatically linked to some issues and documents, so that when a user shares a project with another user, the issues and documents are also shared.
 
-:::info
+:::note
 In the current version of ActivityPods, shape trees are limited: they cannot reference other shapes. So in the example above, if you give an application access to all of your projects, you must also give it access to all of your issues and documents. But in the future, we will support more complex shape trees.
 :::
 
@@ -26,7 +26,7 @@ So if you want your application to handle a new type of data, you either have to
 
 Shape trees must be located in a public URL, but they can be located anywhere on the web. To make it easier, we provide a shape repository for applications that need them.
 
-If you access the [activitypods/shapes](https://github.com/activitypods/shapes) GitHub repository, you will find a [list of shape trees](https://github.com/activitypods/shapes/tree/master/src/shapetrees) that are already available and used by other ActivityPods applications. Here's for example what the shape tree for ActivityStreams events looks like:
+If you access the [activitypods/shapes](https://github.com/activitypods/shapes) GitHub repository, you will find a [list of shape trees](https://github.com/activitypods/shapes/tree/master/packages/shape-definitions/source/shapetrees) that are already available and used by other ActivityPods applications. Here's for example what the shape tree for ActivityStreams events looks like:
 
 ```ttl title="Event.ttl"
 PREFIX : <>
@@ -73,13 +73,13 @@ By default, the Pod provider and application use the public shape repository loc
 
 You will then need to restart the pod provider and your application for the new environment variables to take effect. If you have already created a user, we recommend starting over with a new user and storage to use your local repo.
 
-:::info
+:::note
 We would be happy to automate this with some bash scripts so that it's easy to switch between the production shape repo and your local repo ([#402](https://github.com/activitypods/activitypods/issues/402)), and also to automatically update the shape trees URL in the Pod provider ([#401](https://github.com/activitypods/activitypods/issues/401)). PR welcomes!
 :::
 
 ### Adding your new shape tree
 
-You are now ready to create your own shape and shape tree. Add it to a directory with the ontology prefix. For example, to create a shape for [FOAF projects](http://xmlns.com/foaf/spec/#term_Project), create a `Project.ttl` file in a new `/src/shapetrees/foaf` directory that looks like this:
+You are now ready to create your own shape and shape tree. Add it to a directory with the ontology prefix. For example, to create a shape for [FOAF projects](http://xmlns.com/foaf/spec/#term_Project), create a `Project.ttl` file in a new `/packages/shape-definitions/source/shapetrees/foaf` directory that looks like this:
 
 ```ttl title="Project.ttl" {4,6,9,10,11}
 PREFIX : <>
@@ -95,7 +95,7 @@ PREFIX foaf: <http://xmlns.com/foaf/0.1/>
   skos:prefLabel "Projects"@en, "Projets"@fr .
 ```
 
-Next create the actual shape by creating another `Project.ttl` file, that will be located in a new `/src/shapes/foaf` directory:
+Next create the actual shape by creating another `Project.ttl` file, that will be located in a new `/packages/shape-definitions/source/shapes/foaf` directory:
 
 ```ttl title="Project.ttl" {3,5,7}
 PREFIX : <>

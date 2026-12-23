@@ -41,7 +41,7 @@ make start
 
 This will also launch Jena Fuseki (the triplestore used to store semantic data) and Redis, which are needed by the Pod provider and will also be used by the application.
 
-:::warning
+:::caution
 If you are on Windows, please note that you might have to enable host networking on your docker engine to get the pod provider backend expose its port.
 :::
 

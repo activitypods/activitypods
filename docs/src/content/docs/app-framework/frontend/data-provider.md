@@ -4,14 +4,15 @@ sidebar:
   order: 2
 ---
 
-The data provider reads and writes resources on the Pod of the logged user. It finds the container of each resource by looking at the user's type index, so the app must have declared the corresponding [access needs](../../backend/application-registration/), and the user must have granted them.
+The data provider reads and writes resources on the Pod of the logged user. It finds the container of each resource by looking at the user's type index, so the app must have declared the corresponding [access needs](/reference/frontend/app-manifest/#access-needs), and the user must have granted them.
 
 ## Configuration
 
 ```ts
 import { authProvider, dataProvider } from '@activitypods/refine-providers';
+import { clientId } from 'virtual:app-manifest';
 
-const apAuthProvider = authProvider({ clientId: 'http://localhost:3001/app' });
+const apAuthProvider = authProvider({ clientId });
 
 export default dataProvider({
   authProvider: apAuthProvider,
@@ -25,11 +26,11 @@ export default dataProvider({
       types: ['as:Note']
     }
   },
-  jsonContext: ['https://www.w3.org/ns/activitystreams', 'http://localhost:3001/.well-known/context.jsonld']
+  jsonContext: ['https://www.w3.org/ns/activitystreams', { vcard: 'http://www.w3.org/2006/vcard/ns#' }]
 });
 ```
 
-The keys of `resources` are the names of your Refine resources. The `jsonContext` is used to compact the resources and to expand the types. Add your backend's context to it if your app uses other ontologies than ActivityStreams.
+The keys of `resources` are the names of your Refine resources. The `jsonContext` is used to compact the resources and to expand the types. Add the prefixes of the ontologies used by your app, besides ActivityStreams.
 
 Records are JSON-LD objects compacted with this context. Their `id` is the URI of the resource, so you will see encoded URIs in your app routes.
 

@@ -88,7 +88,7 @@ await ctx.call('pod-outbox.post', {
     target: bobUri,
     to: bobUri
   },
-  actorUri: aliceUri
+  webId: aliceUri
 });
 ```
 
@@ -262,5 +262,5 @@ The notification is sent to the recipients directly, so that they receive it eve
 
 ### Limitations
 
-- There is currently no way to stop sharing a resource.
+- An activity cannot be used to stop sharing a resource. The user must remove the access on the [share screen](#on-the-pod-provider) of their Pod provider.
 - Collections attached to a resource after it has been shared, such as `replies` or `likes`, are not added to the copies stored in the recipients' Pods. Their URIs are predictable (`<resourceUri>/replies`, `<resourceUri>/likes`), so you can compute them instead of reading them from the copy.

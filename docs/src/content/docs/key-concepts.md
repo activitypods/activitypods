@@ -18,8 +18,8 @@ flowchart TB
   end
   appA["App A<br/>frontend + backend"]
   appB["App B<br/>frontend only"]
-  appA <-- "LDP, SPARQL, activities" --> alice
-  appB <-- "LDP, SPARQL, activities" --> alice
+  appA <-- "LDP, activities" --> alice
+  appB <-- "LDP, activities" --> alice
   alice <-- "ActivityPub" --> bob
 ```
 
@@ -32,7 +32,7 @@ A Pod is the personal storage of a user. It contains:
 - **Collections**, such as the user's contacts or the list of resources shared with them.
 - **Registries**, which keep track of the applications the user has installed and of the rights given to them.
 
-Every user has a dedicated dataset in the triplestore, and the data can be queried with SPARQL.
+Every user has a dedicated dataset in the triplestore, which they can query with SPARQL. Applications cannot: they only read the data they were given access to.
 
 ## Pod provider
 

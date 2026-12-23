@@ -11,7 +11,9 @@ The auth, data and live providers to connect a [Refine](https://refine.dev) app 
 Create a Refine auth provider using the Solid-OIDC flow.
 
 ```ts
-const apAuthProvider = authProvider({ clientId: 'http://localhost:3001/app' });
+import { clientId } from 'virtual:app-manifest';
+
+const apAuthProvider = authProvider({ clientId });
 ```
 
 ### Options
@@ -19,7 +21,7 @@ const apAuthProvider = authProvider({ clientId: 'http://localhost:3001/app' });
 | Property                 | Type              | Default           | Description                                                                                                                           |
 | ------------------------ | ----------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `clientId`               | `String`          | **required**      | URI of the app, used as the Solid-OIDC `client_id`                                                                                    |
-| `redirectUri`            | `String`          | `${origin}/login` | URL where the Pod provider redirects after login. It must be one of the `redirectUris` declared by the app                            |
+| `redirectUri`            | `String`          | `${origin}/login` | URL where the Pod provider redirects after login. It must be declared in the client ID document                                       |
 | `allowAnonymous`         | `Boolean`         | `false`           | If `false`, `check()` redirects to `/login` when there is no session                                                                  |
 | `appStatusCheckInterval` | `Number \| false` | `120000`          | Interval in ms between checks of the access needs, also done when the tab becomes visible. Pass `false` if you use `BackgroundChecks` |
 

@@ -163,7 +163,7 @@ If the app is not registered or if its access needs changed, the user is redirec
 
 ## `useResourceRedirect`
 
-Handle the links coming from the data browser of the Pod provider. The boilerplate uses it on the `/r` route, which is advertised as the `resource_url` in its [nodeinfo](https://github.com/activitypods/app-boilerplate/blob/master/backend/services/core/nodeinfo.service.js).
+Handle the links opening a resource, or a type of resource, in the app. The Pod provider sends the user to the `/r` route of the app, so use this hook there.
 
 ```ts
 useResourceRedirect({ resources, jsonContext });

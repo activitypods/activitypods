@@ -4,24 +4,23 @@ sidebar:
   order: 1
 ---
 
-Users log in to ActivityPods apps with [Solid-OIDC](https://solidproject.org/TR/oidc): they choose their Pod provider, log in there, and come back to the app. The first time, the Pod provider also asks them to grant the app the access needs it declared (see [application registration](../../backend/application-registration/)).
+Users log in to ActivityPods apps with [Solid-OIDC](https://solidproject.org/TR/oidc): they choose their Pod provider, log in there, and come back to the app. The first time, the Pod provider also asks them to grant the app the access needs it declared (see [access needs](/reference/frontend/app-manifest/#access-needs)).
 
 ## Configuration
 
 ```ts
 import { authProvider } from '@activitypods/refine-providers';
+import { clientId } from 'virtual:app-manifest';
 
 export default authProvider({
-  // The URI of your app, as declared by its backend
-  clientId: 'http://localhost:3001/app',
+  // The URI of your app, for example http://localhost:4000/app.json
+  clientId,
   // Optional. Defaults to `${window.location.origin}/login`
-  redirectUri: 'http://localhost:4001/login'
+  redirectUri: 'http://localhost:4000/login'
 });
 ```
 
-The `redirectUri` must be one of the `redirectUris` declared in the `oidc` settings of your backend's [AppService](../../backend/application-registration/).
-
-If your app has no backend, its client ID comes from [`@activitypods/app-manifest`](/guides/create-an-app-without-a-backend/).
+The client ID comes from the Vite plugin of [`@activitypods/app-manifest`](/reference/frontend/app-manifest/#client-id), whether your app has a backend or not. The generated client ID document only declares the `/login` route, so keep the default `redirectUri` if you use it.
 
 ## Login page
 

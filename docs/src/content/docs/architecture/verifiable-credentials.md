@@ -27,6 +27,8 @@ Every Pod exposes a subset of the [VC API v0.3](https://w3c-ccg.github.io/vc-api
 
 Requests can be authenticated with the token of the Pod provider frontend, or with the Solid-OIDC token of an application. In both cases, the credentials are issued and signed in the name of the user.
 
+To issue credentials, create presentations or sign objects, an application needs the `apods:IssueCredentials` special right. It cannot give more rights than it has, and the credentials it issues are marked with its client ID (`as:generator`).
+
 ## Issuing a credential
 
 Post the credential to the `credentials/issue` endpoint. Only `credentialSubject` is required: the `@context`, `type` and `issuer` are added if they are missing.

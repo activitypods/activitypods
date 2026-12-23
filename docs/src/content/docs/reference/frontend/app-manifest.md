@@ -36,7 +36,7 @@ The [agent](/reference/agent/agent/) reads the same manifest, and serves the cli
 
 | Property           | Type                 | Description                                                                           |
 | ------------------ | -------------------- | ------------------------------------------------------------------------------------- |
-| `name`             | `String`             | **Required.** Name of the app. It can't be translated                                 |
+| `name`             | `String` or `Object` | **Required.** Name of the app, or an object with one name per language                |
 | `description`      | `String` or `Object` | **Required.** Description of the app, or an object with one description per language  |
 | `accessNeeds`      | `Object`             | **Required.** Lists of `required` and `optional` [access needs](#access-needs)        |
 | `author`           | `String`             | URI of the author of the app                                                          |

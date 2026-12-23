@@ -127,7 +127,7 @@ We provide a script to do this which can be run like this:
 ./compact-datasets.sh
 ```
 
-To call it every Thursday night at 4am, you can set a cron job by calling `crontab -e` and entering a new line like this (make sure you set the absolute path to the compact-datasets.sh script):
+To call it every Tuesday night at 4am, you can set a cron job by calling `crontab -e` and entering a new line like this (make sure you set the absolute path to the compact-datasets.sh script):
 
 ```cron
 0 4 * * TUE /ABSOLUTE_PATH_TO/compact-datasets.sh >> ~/cron.log 2>&1
